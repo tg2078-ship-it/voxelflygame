@@ -351,6 +351,9 @@ dialog.pause-backdrop .pause-panel {max-height:100%;overflow:auto}
 
 .flight-active-effects,.flight-conditions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;color:#ecf5ee;background:#132a33e8;border-radius:4px}
 .flight-active-effects:empty {display:none}
+.safe-cockpit .storm-callout {border-color:#e3b065;background:#382919;color:#ffebc5}
+.safe-cockpit .storm-callout[data-evading="true"] {border-color:#81bba5;background:#152d29;color:#e0faf0}
+.safe-cockpit .storm-callout small {color:inherit}
 
 @media (pointer: coarse) {
     .airrun .classic-hangar button {min-width:44px;min-height:44px}

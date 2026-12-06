@@ -1,4 +1,5 @@
 import type { HUD } from './types';
+import { LIGHTNING } from './tuning';
 export function FlightGuidance({ hud }: { hud: HUD }) {
     const next = hud.navigation, screen = next?.screen;
     const choice = hud.choice;
@@ -22,6 +23,14 @@ export function FlightGuidance({ hud }: { hud: HUD }) {
 }
 export function CourseCallout({hud, ko}: {hud: HUD; ko: boolean}) {
     const t = (k: string, e: string) => ko ? k : e;
+    if (hud.stormStrike) {
+        const { seconds, evading } = hud.stormStrike;
+        return <div className="course-callout storm-callout" data-evading={evading}>
+            <div>{t('낙뢰까지', 'Lightning in')} <b>{seconds.toFixed(1)} s</b></div>
+            <small>{evading ? t('그대로 선회 유지', 'Hold your turn')
+                : t(`좌우로 초속 ${LIGHTNING.lateralEscapeSpeed}m 이상 이동`, `Move sideways at ${LIGHTNING.lateralEscapeSpeed} m/s or faster`)}</small>
+        </div>;
+    }
     const next = hud.navigation, ring = hud.ringSight;
     let label = ko ? hud.route : hud.routeEn, metres = next?.distance;
     if (hud.choice) {

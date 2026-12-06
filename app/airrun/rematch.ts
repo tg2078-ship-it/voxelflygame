@@ -92,7 +92,7 @@ export function* readControls(stream: string): Generator<Input> {
 export function validTrace(value: unknown): value is FlightTrace {
     if (!value || typeof value !== 'object') return false;
     const t = value as FlightTrace;
-    if ((t.edition !== 8 && t.edition !== 9 && t.edition !== COURSE_EDITION) || !['endless', 'sortie', 'daily'].includes(t.mode)
+    if ((t.edition !== 8 && t.edition !== 9 && t.edition !== 10 && t.edition !== COURSE_EDITION) || !['endless', 'sortie', 'daily'].includes(t.mode)
         || !Number.isInteger(t.seed) || t.seed < 0 || t.seed > 0xffffffff || typeof t.plane !== 'string'
         || !Number.isInteger(t.level) || t.level < 1 || t.level > 20
         || !['relaxed', 'rookie', 'standard', 'expert'].includes(t.difficulty)

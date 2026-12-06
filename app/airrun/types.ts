@@ -246,6 +246,7 @@ export interface Weather {
     snow: boolean;
 }
 export interface HUD {
+    stormStrike?: { seconds: number; evading: boolean };
     handling?: {corner?:'ready'|'exit';heat:number;lock:number;dodge:number;warning:boolean;rescue:boolean};
     ringPass?: { offset: number; award: number; streak: number; speedBonus?: number };
     coach?: import('./flight-school').CoachHUD;
