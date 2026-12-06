@@ -82,7 +82,7 @@ export class FlightFX {
             T.BufferGeometry,
             string,
             number
-        ][] = [['coin', new T.CylinderGeometry(1, 1, .20, 12), '#ffd176', .45], ['crystal', new T.OctahedronGeometry(1.2), '#b3edff', .65], ['ring', new T.TorusGeometry(1, .083, 12, 48), '#ffcc63', 1.2], ['shield', new T.IcosahedronGeometry(1.5, 0), '#54e7dc', .8], ['multiplier', new T.OctahedronGeometry(1.7), '#ffd47a', .7], ['slow', new T.TorusGeometry(1.3, .32, 4, 12), '#95b7ff', .75], ['turbo', new T.ConeGeometry(1.1, 2.8, 4), '#ff9856', .75], ['repair', new T.BoxGeometry(1.6, 1.6, 1.6), '#8fe7ac', .75]];
+        ][] = [['coin', new T.CylinderGeometry(.72, .72, .12, 16), '#ffd176', .45], ['crystal', new T.OctahedronGeometry(1.2), '#b3edff', .65], ['ring', new T.TorusGeometry(1, .083, 12, 48), '#ffcc63', 1.2], ['shield', new T.IcosahedronGeometry(1.5, 0), '#54e7dc', .8], ['multiplier', new T.OctahedronGeometry(1.7), '#ffd47a', .7], ['slow', new T.TorusGeometry(1.3, .32, 4, 12), '#95b7ff', .75], ['turbo', new T.ConeGeometry(1.1, 2.8, 4), '#ff9856', .75], ['repair', new T.BoxGeometry(1.6, 1.6, 1.6), '#8fe7ac', .75]];
         for (const [kind, geometry, color, glow] of specs) {
             let shape = geometry;
             if (kind === 'repair') {
@@ -108,6 +108,17 @@ export class FlightFX {
                 shape.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
             }
             const material = kind === 'ring' ? new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) : new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: glow, roughness: kind === 'coin' ? .22 : .38, metalness: kind === 'coin' ? .82 : .3 });
+            if (kind === 'coin') {
+                material.transparent = true;
+                material.opacity = .64;
+                material.depthWrite = false;
+                material.onBeforeCompile = shader => {
+                    shader.vertexShader = 'varying float coinDepth;\n' + shader.vertexShader.replace(
+                        '#include <project_vertex>', '#include <project_vertex>\ncoinDepth = -mvPosition.z;');
+                    shader.fragmentShader = 'varying float coinDepth;\n' + shader.fragmentShader.replace(
+                        '#include <alphatest_fragment>', 'diffuseColor.a *= smoothstep(4.0, 23.0, coinDepth);\n#include <alphatest_fragment>');
+                };
+            }
             const mesh = new T.InstancedMesh(shape, material, 220);
             mesh.frustumCulled = false;
             this.items.set(kind, mesh);

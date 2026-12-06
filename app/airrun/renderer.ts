@@ -98,7 +98,7 @@ export class AirrunRenderer {
     lastRun = '';
     lastERequest = 0;
     lastBankRequest = 0;
-    resumeTime = 0;
+    resumeDeadline = 0;
     lastCountdown = 0;
     frames = 0;
     fpsStart = 0;
@@ -241,7 +241,7 @@ export class AirrunRenderer {
         };
         const clear = () => { this.held.clear(); this.dragPoints.clear(); this.pinch = 0; this.orbit.yawVelocity = this.orbit.pitchVelocity = 0; releaseInput(); if (useAirrun.getState().phase === 'preflight')
             this.pauseAfterPreparation = true;
-            if (useAirrun.getState().phase === 'paused') useAirrun.setState({resumeCountdown: 0});
+            if (useAirrun.getState().phase === 'paused') { this.resumeDeadline = 0; useAirrun.setState({resumeCountdown: 0}); }
             else useAirrun.getState().pause(); };
         const visibility = () => {
             this.lastFrame = 0; this.accumulator = 0; this.presentationElapsed = 0;
@@ -741,7 +741,6 @@ export class AirrunRenderer {
             s = useAirrun.getState();
         }
         if (s.phase !== this.lastPhase) {
-            if (s.phase === 'flying' && this.lastPhase === 'paused' && document.activeElement instanceof HTMLElement) document.activeElement.blur();
             if (s.phase === 'opening') {
                 this.entryFrameAt = ms;
                 this.airport?.openBay(false);
@@ -766,15 +765,14 @@ export class AirrunRenderer {
             this.lastPhase = s.phase;
         }
         if (s.phase === 'paused' && s.resumeCountdown > 0) {
-            this.resumeTime += dt;
-            if (this.resumeTime >= 1) {
-                this.resumeTime -= 1;
-                const next = s.resumeCountdown - 1;
-                useAirrun.setState({ resumeCountdown: next, ...(next <= 0 ? { phase: s.pausedPhase } : {}) });
-            }
+            // A UI countdown follows the display clock even when rendering is slow.
+            if (!this.resumeDeadline) this.resumeDeadline = ms + s.resumeCountdown * 1000;
+            const next = Math.max(0, Math.ceil((this.resumeDeadline - ms) / 1000));
+            if (next !== s.resumeCountdown)
+                useAirrun.setState({ resumeCountdown: next, ...(next === 0 ? { phase: s.pausedPhase } : {}) });
+        } else {
+            this.resumeDeadline = 0;
         }
-        else
-            this.resumeTime = 0;
         const live = ['flying', 'takeoff', 'crashing'].includes(s.phase), sim = this.sim;
         if (sim && (s.bankRequest ?? 0) !== (this.lastBankRequest ?? 0)) {
             this.lastBankRequest = s.bankRequest;

@@ -74,7 +74,7 @@ const archive = renderToStaticMarkup(<ModelArchive catalog={catalog} save={save}
 check(archive.includes('403') && archive.includes('271') && archive.includes('Edition12'), 'archive uses the Edition12 inventory');
 check(archive.includes('Edition12 실제 게임 모델 렌더') && archive.includes('움직이는 모델만'), 'preview provenance and animation filter are visible');
 const hud = renderToStaticMarkup(<FlightDeck hud={sim.hud({ x: 0, y: 0, boost: false, brake: false, gear: 3 })} ko hyper={<button>E</button>} onPause={() => {}}/>);
-check(hud.includes('AIRSPEED') && hud.includes('기체 상태') && hud.includes('f6-sector') && hud.includes('비행 작전') && hud.includes('FIND YOUR FLOW'), 'flight instruments are driven by the real HUD');
+check(hud.includes('AIRSPEED') && hud.includes('기체 상태') && hud.includes('f6-sector') && hud.includes('비행 작전') && hud.includes('course-callout'), 'flight instruments are driven by the real HUD');
 const library = new ModelLibrary(); library.byId = new Map(catalog);
 const sourcePlacement = { model: 'plaza_fountain', x: 17, y: 2, z: 300, sx: .7, sy: 1.2, sz: .8, yaw: .7, collision: false, role: 'collection', move: { axis: 'z' as const, amplitude: 7, frequency: .4, phase: .3 } };
 const transform = new T.Object3D(); transform.position.set(sourcePlacement.x, sourcePlacement.y, sim.z - sourcePlacement.z - Math.sin(sim.motionTime * .4 + .3) * 7);
