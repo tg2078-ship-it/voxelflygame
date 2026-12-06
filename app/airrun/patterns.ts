@@ -1,3 +1,4 @@
+import { ROUTE } from './tuning';
 import type { ThemeId, Placement, RoutePoint, Encounter, Pickup, ItemKind, AssetMeta } from './types';
 import { encounterFamily, scenicDistrict } from './environment-palette';
 import { isWatercraft } from './model-kind';
@@ -142,7 +143,8 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
     const offsets = [0];
     for (let i = 1; i < p.steps.length; i++) {
         const beat = p.generation?.beats?.[i - 1] ?? 1;
-        offsets.push(offsets[i - 1] + Math.max(p.generation?.minimumSpacing ?? 150, spacing * beat));
+        const leg = p.generation ? Math.min(ROUTE.maxLeg[p.generation.difficulty], spacing * beat) : spacing * beat;
+        offsets.push(offsets[i - 1] + Math.max(p.generation?.minimumSpacing ?? 150, leg));
     }
     const rawLength = lead + offsets[offsets.length - 1] + (p.generation ? 95 : 125), length = alignChunks ? Math.ceil(rawLength / 128) * 128 : rawLength;
     const rewardStep = Math.floor(hash(seed + serial * 277) * p.steps.length);
@@ -215,12 +217,14 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         // Keep a wing-safe lane even when the course marker is near the centre.
         const opposite = x - Math.sign(x || 1) * Math.max(2 * Math.abs(x), span * .34 + 22);
         let y = Math.min(AIRSPACE.ceiling - 5, safeY), width = Math.max(span * (technical ? 1.47 : 1.65), technical ? 21 : 25), height = technical && k !== 'coast' ? 15 : 18;
+        const pressure = p.generation?.pressure;
+        if (pressure) width = pressure.width;
         let floor = 5, ceiling = AIRSPACE.ceiling - 3;
         if (['arch', 'tunnel', 'under', 'bridge'].includes(action)) {
             const model = action === 'bridge' || action === 'under' ? stepFamily.bridge : stepFamily.gate;
             const meta = catalog.byId.get(model)!, ap = aperture(meta), base = groundAt(x, z, k, seed, variant);
             const rotated = ap.axis === 'X', openingWidth = ap.size[rotated ? 2 : 0];
-            const targetWidth = Math.max(span * (technical ? 1.5 : 1.65), 18), targetHeight = 7;
+            const targetWidth = pressure ? pressure.width : Math.max(span * (technical ? 1.5 : 1.65), 18), targetHeight = 7;
             const scale = Math.max(targetWidth / Math.max(.1, openingWidth), targetHeight / Math.max(.1, ap.size[1]), (12 - base) / Math.max(1, ap.center[1] - meta.bounds.min[1]), 1);
             const realOpening = (meta.clearances.length > 0 || !!PORTAL_PROFILES[model]) && model !== 'canyon_bridge' && scale <= 2.7 && ap.size[1] > 0 && base + (ap.center[1] - meta.bounds.min[1]) * scale < AIRSPACE.ceiling - 4;
             if (realOpening) {
@@ -275,6 +279,14 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
             if (dividerWidth >= 2)
                 hero(coastal ? 'offshore_navigation_beacon' : stepFamily.spire, 0, z - 30, coastal ? Math.min(10, dividerWidth) : dividerWidth, 54, 18, 'course divider');
         }
+        if (pressure && serial > 1) {
+            // Layer optional moving traffic and an outside flank onto the same decision.
+            // The existing collision-proxy sweep still protects both marked routes.
+            if (action !== 'mover' && action !== 'cross' && hash(seed + id + j * 587) < pressure.moving)
+                mover(opposite, y, z + ROUTE.movingOffset, rand() * Math.PI * 2);
+            if (hash(seed + serial * 401 + j * 613) < pressure.compound)
+                hero(stepFamily.wall, x + Math.sign(x || 1) * (width / 2 + ROUTE.sideBuffer), z + ROUTE.compoundOffset, ROUTE.flank.width, ROUTE.flank.height, ROUTE.flank.depth, 'outer flank');
+        }
         const riskX = x + (x > 0 ? -Math.min(8, width * .25) : Math.min(8, width * .25));
         const riskY = clamp(y - (['over', 'roof'].includes(action) ? 3 : 5), Math.max(9, floor), Math.min(ceiling, y));
         route.push({ z, x, y, width, height, dangerX: riskX, dangerY: riskY, role: action });
@@ -296,6 +308,10 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
             const fraction = n / (trailCount + 1), bend = fraction * fraction * (3 - 2 * fraction);
             pickups.push({ id: ++id, kind: 'coin', x: mix(previous.x, x, bend), y: mix(previous.y, y, bend),
                 z: z - approach * (1 - fraction) - 9, radius: 2.8, collected: false, risk: false });
+        }
+        if (pressure?.rhythm === 'reward' && j === rewardStep) {
+            const approachCoins = pickups.slice(-trailCount);
+            for (const coin of approachCoins.slice(-ROUTE.rewardCrystals)) coin.kind = 'crystal';
         }
         // One deliberate reward line, rather than a ring on every obstacle.
         if (j === rewardStep) {
@@ -343,7 +359,7 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
     };
     // Decorative slalom flanks must leave the entire bend open, including the
     // space after a route marker where the pilot starts changing direction.
-    const rejectedFlanks = new Set(placements.filter(o => ['course flank', 'course divider', 'moving', 'light hazard'].includes(o.role) && !corridorClear(o)));
+    const rejectedFlanks = new Set(placements.filter(o => ['course flank', 'outer flank', 'course divider', 'moving', 'light hazard'].includes(o.role) && !corridorClear(o)));
     const rejectedGroups = new Set([...rejectedFlanks].map(o => o.group).filter(Boolean));
     for (let i = placements.length - 1; i >= 0; i--)
         if (rejectedFlanks.has(placements[i]) || placements[i].group && rejectedGroups.has(placements[i].group)) placements.splice(i, 1);

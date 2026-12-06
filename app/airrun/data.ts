@@ -1,8 +1,8 @@
-import { FLIGHT } from './tuning';
+import { ECONOMY, FLIGHT } from './tuning';
 import type { Aircraft, Theme, Settings, PracticeConfig, Metrics, Save, ThemeId, WeatherKind } from './types';
 export const VERSION = '15.0.0';
 export const AIRFRAME_REVISION = 'atelier-2';
-export const COURSE_EDITION = 9;
+export const COURSE_EDITION = 10;
 export const WORLD_IMAGE_REVISION = 'v13-flightworks';
 export const AIRCRAFT: Aircraft[] = [
     {
@@ -46,7 +46,7 @@ export const AIRCRAFT: Aircraft[] = [
         "kind": "클래식 복엽기",
         "kindEn": "CLASSIC BIPLANE",
         "grade": "B",
-        "price": 1500,
+        "price": ECONOMY.firstPurchase.stearman.price,
         "speed": 1.02,
         "accel": 1.08,
         "handling": 1.1,
@@ -114,7 +114,7 @@ export const AIRCRAFT: Aircraft[] = [
         "kind": "균형 제트기",
         "kindEn": "JET TRAINER",
         "grade": "S",
-        "price": 10000,
+        "price": ECONOMY.firstPurchase.albatros.price,
         "speed": 1.14,
         "accel": 1.36,
         "handling": 1.32,
@@ -416,17 +416,26 @@ export function baseSpeed(distance: number) {
     const headroom = FLIGHT.baseLimit - FLIGHT.start;
     return FLIGHT.start + headroom * Math.tanh(gain / headroom);
 }
+export function cruiseSpeed(distance: number, factor: number) {
+    return Math.min(FLIGHT.cruiseLimit, baseSpeed(distance) * factor);
+}
+export function targetSpeed(distance: number, factor: number, throttle: number) {
+    return Math.min(FLIGHT.burstLimit, cruiseSpeed(distance, factor) * throttle);
+}
 export function stats(p: Aircraft, level: number) {
-    const steps = clamp(level, 1, 20) - 1;
-    const grade = { C: 0, B: 1, A: 2, S: 3 }[p.grade];
+    const steps = clamp(level, 1, ECONOMY.levelCap[p.grade]) - 1, grade = ECONOMY.gradeIndex[p.grade];
+    const premium = (p.speed + grade * ECONOMY.gradeSpeed) * (1 + steps * ECONOMY.speedStep) - 1;
     return {
-        speed: 1.15 * (p.speed + grade*.035) * (1+.031*steps),
-        accel: (p.accel + grade*.09) * (1+.075*steps),
-        handling: (p.handling + grade*.055) * (1+.055*steps),
-        hp: Math.round(p.hp * (1+.085*steps)),
+        speed: ECONOMY.speedBase * (1 + premium / (1 + ECONOMY.speedReturn * Math.abs(premium))),
+        accel: 1 + ECONOMY.accelSpread * (p.accel - 1) + grade * ECONOMY.gradeAccel + steps * ECONOMY.accelStep,
+        handling: 1 + ECONOMY.handlingSpread * (p.handling - 1) + grade * ECONOMY.gradeHandling + steps * ECONOMY.handlingStep,
+        hp: Math.round(p.hp * (1 + steps * ECONOMY.hpStep)),
+        efficiency: 1 + grade * ECONOMY.gradeCooling + steps * ECONOMY.coolingStep,
     };
 }
-export function upgradeCost(p: Aircraft, l: number) { return 5 * Math.round(({ C: 45, B: 70, A: 110, S: 160 }[p.grade]) * l * (1 + .04 * (l - 1)) / 5); }
+export function upgradeCost(p: Aircraft, level: number) {
+    return ECONOMY.priceRound * Math.round(ECONOMY.priceUnit[p.grade] * level * (1 + ECONOMY.priceGrowth * (level - 1)) / ECONOMY.priceRound);
+}
 export function hash(n: number) { n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
 export function rng(seed: number) { let n = seed >>> 0; return () => { n += 0x6d2b79f5; let t = n; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const themeCache = new Map<string, {
@@ -472,7 +481,7 @@ export function themeAt(seed: number, slot: number): {
     return result;
 }
 export function emptyMetrics(): Metrics { return { minorHits: 0, recoveryDistance: 0, highRisk: 0, cleanDistance: 0, distance: 0, bonus: 0, coins: 0, rings: 0, crystals: 0, near: 0, narrow: 0, low: 0, boost: 0, maxCombo: 0, damage: 0, repair: 0, shieldBlocks: 0, brakePass: 0, directionPass: 0, riskPaths: 0, safePaths: 0, nightRings: 0, multRings: 0, slowPass: 0, turboNear: 0, bridgePass: 0, roofPass: 0, cityPass: 0, canyonPass: 0, forestNear: 0, coastLow: 0, postShield: 0, postRepair: 0, postE: 0, rainDistance: 0, snowSafe: 0, fogPass: 0, stormNear: 0, dayDistance: 0, nightDistance: 0, weatherCoins: {}, effects: [], weathers: [], themes: [], landmarks: [], themeTime: {}, time: 0 }; }
-export function freshSave(): Save { return { schema: 3, balanceEdition: 7, nickname: '', coins: 0, owned: ['skyhawk'], levels: { skyhawk: 1 }, selected: 'skyhawk', skins: {}, skinSelected: {}, settings: { ...DEFAULT_SETTINGS }, quests: [], questSerial: 1, tickets: 0, career: 0, careerProgress: 0, careerDetail: {}, achievements: [], legacyPaid: [], landmarks: {}, discoveries: {}, totals: {}, bests: {}, runs: [], settled: [], checkpoint: null, upgraded: {}, validFlights: {}, planeDistance: {} }; }
+export function freshSave(): Save { return { schema: 3, balanceEdition: ECONOMY.edition, nickname: '', coins: 0, owned: ['skyhawk'], levels: { skyhawk: 1 }, selected: 'skyhawk', skins: {}, skinSelected: {}, settings: { ...DEFAULT_SETTINGS }, quests: [], questSerial: 1, tickets: 0, career: 0, careerProgress: 0, careerDetail: {}, achievements: [], legacyPaid: [], landmarks: {}, discoveries: {}, totals: {}, bests: {}, runs: [], settled: [], checkpoint: null, upgraded: {}, validFlights: {}, planeDistance: {} }; }
 export const fmt = (n: number) => Math.floor(n).toLocaleString('en-US');
 export const distance = (d: number) => d < 1000 ? `${Math.floor(d)} m` : `${(d / 1000).toFixed(2)} km`;
 export const duration = (s: number) => `${Math.floor(s / 60).toString().padStart(2, '0')}:${Math.floor(s % 60).toString().padStart(2, '0')}`;

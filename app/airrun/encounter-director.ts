@@ -1,3 +1,4 @@
+import { ROUTE, coursePressure } from './tuning';
 import { clamp, rng, THEMES } from './data';
 import type { Action, Pattern } from './patterns';
 import type { ThemeId } from './types';
@@ -46,6 +47,7 @@ export interface ProceduralGeneration {
     intensity: number;
     lead: number;
     spacing: number;
+    pressure?: ReturnType<typeof coursePressure>;
     beats?: number[];
     minimumSpacing?: number;
 }
@@ -109,7 +111,7 @@ function salt(text: string) {
  * PATTERNS or provide a safe fixed opening. Simulation validates the built
  * geometry and retries with attempt+1 when a particular aircraft cannot pass.
  */
-export function proceduralPattern(theme: ThemeId, variant: number, seed: number, serial: number, progressMeters: number, attempt = 0, difficulty: Difficulty = 'standard'): ProceduralPattern {
+export function proceduralPattern(theme: ThemeId, variant: number, seed: number, serial: number, progressMeters: number, attempt = 0, difficulty: Difficulty = 'standard', seconds = 0, span = 0): ProceduralPattern {
     const themeInfo = THEMES.find(t => t.id === theme);
     if (!themeInfo) throw new RangeError('Unknown procedural theme');
     const profile = DIFFICULTIES[difficulty];
@@ -118,7 +120,8 @@ export function proceduralPattern(theme: ThemeId, variant: number, seed: number,
     const retry = Number.isFinite(attempt) ? Math.max(0, Math.floor(attempt)) : 0;
     const resolvedVariant = theme === 'korea' ? Math.round(clamp(Number.isFinite(variant) ? variant : 0, 0, 3)) : 0;
     const progress = Number.isFinite(progressMeters) ? Math.max(0, progressMeters) : 0;
-    const intensity = Math.sqrt(clamp(progress / 60000, 0, 1));
+    const pressure = coursePressure(progress, difficulty, seconds, span);
+    const intensity = pressure.index / (1 + pressure.index);
     const random = rng((seed >>> 0) ^ salt(`${theme}:${resolvedVariant}`) ^ Math.imul(counter + 1, 0x45d9f3b) ^ Math.imul(retry + 1, 0x27d4eb2d));
     const vocabulary = theme === 'korea' ? KOREAN_GRAMMARS[resolvedVariant] : GRAMMARS[theme];
     const choose = <T,>(options: readonly T[]) => options[Math.floor(random() * options.length)];
@@ -170,7 +173,7 @@ export function proceduralPattern(theme: ThemeId, variant: number, seed: number,
         previousY = clamp(y, 14, 46);
         return [action, x, Math.round(previousY * 10) / 10];
     });
-    const spacing = Math.round(Math.max(difficulty==='expert' ? 133 : difficulty==='standard' ? 142 : 150, profile.spacing * (inland ? .89 : 1) * (1 - intensity * .16) * (.94 + random() * .12)));
+    const spacing = Math.round(pressure.spacing * (1 + (random() * 2 - 1) * ROUTE.jitter));
     const lead = Math.round((counter === 0 ? profile.initialLead : profile.lead * (1 - intensity * .12)) * (.84 + random() * .36));
     const district = 1 + Math.floor(random() * 12);
     const labels = actions.map(action => THEME_LABELS[theme]?.[action] ?? LABELS[action]);
@@ -202,7 +205,7 @@ export function proceduralPattern(theme: ThemeId, variant: number, seed: number,
         name: `${themeInfo.name} · ${labels.map(label => label[0]).join(' → ')}`,
         en: `${themeInfo.en} · ${labels.map(label => label[1]).join(' → ')}`,
         steps, spacing,
-        generation: { procedural: true, difficulty, intensity, lead, spacing, minimumSpacing: technical ? (inland ? 136 : 145) : 150,
+        generation: { procedural: true, difficulty, intensity, lead, spacing, pressure, minimumSpacing: technical ? (inland ? 136 : 145) : 150,
             beats },
     };
 }

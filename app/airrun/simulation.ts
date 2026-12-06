@@ -2,7 +2,7 @@ import { BankExit } from './bank-exit';
 import { PassageRally } from './passage-rally';
 import { InputRecorder } from './rematch';
 import { LIGHTNING, FLIGHT, BOOST, DODGE, IMPACT, POINTS, flightReward } from './tuning';
-import { COURSE_EDITION, AIRCRAFT, baseSpeed, stats, themeAt, THEMES, damp, clamp, smooth, mix, GEAR_RATIOS, hash, emptyMetrics } from './data';
+import { COURSE_EDITION, AIRCRAFT, cruiseSpeed, targetSpeed, stats, themeAt, THEMES, damp, clamp, smooth, mix, GEAR_RATIOS, hash, emptyMetrics } from './data';
 import { journeyTheme, journeyThemes, JOURNEY_MARKS } from './journey';
 import { FormationFlight, type FormationEvent } from './formation';
 import { RushDrive } from './rush';
@@ -150,15 +150,15 @@ export class FlightSimulation {
     readonly corner = new BankExit();
     latestModel = '';
     surveyMilestones = new Map<ThemeId, number>();
-    constructor(config: RunConfig) { this.config = config; this.sortie = config.mode === 'sortie' ? new SortieDirector() : undefined; this.difficulty = config.mode === 'daily' ? 'standard' : config.settings.difficulty ?? 'standard'; this.plane = AIRCRAFT.find(p => p.id === config.plane) ?? AIRCRAFT[0]; this.performance = stats(this.plane, config.level); this.performance.speed *= DIFFICULTIES[this.difficulty].speedMultiplier; this.hp = this.maxHp = this.performance.hp; this.speed = baseSpeed(0) * this.performance.speed; this.theme = config.practice?.theme ?? 'coast'; this.variant = config.practice?.variant ?? 0; this.discoveredModels.add(this.plane.model); if (!config.practice && (config.mode ?? 'endless') === 'endless') {
+    constructor(config: RunConfig) { this.config = config; this.sortie = config.mode === 'sortie' ? new SortieDirector() : undefined; this.difficulty = config.mode === 'daily' ? 'standard' : config.settings.difficulty ?? 'standard'; this.plane = AIRCRAFT.find(p => p.id === config.plane) ?? AIRCRAFT[0]; this.performance = stats(this.plane, config.level); this.performance.speed *= DIFFICULTIES[this.difficulty].speedMultiplier; this.hp = this.maxHp = this.performance.hp; this.speed = cruiseSpeed(0, this.performance.speed); this.theme = config.practice?.theme ?? 'coast'; this.variant = config.practice?.variant ?? 0; this.discoveredModels.add(this.plane.model); if (!config.practice && (config.mode ?? 'endless') === 'endless') {
             this.formation = new FormationFlight(config.seed, this.difficulty);
         }
         if (this.difficulty === 'standard' || this.difficulty === 'expert') {
-            this.rally = new PassageRally(this.performance.speed * (this.difficulty === 'expert' ? 1.12 : 1.06));
+            this.rally = new PassageRally(this.performance.speed, (this.difficulty === 'expert' ? 1.12 : 1.06));
         }
         this.module = systemSpec(this.plane);
         if (config.coach && !this.sortie && !config.practice && config.mode!=='daily') this.coach=new FlightSchool();
-        this.generate(); this.adventure = new FlightAdventure(config.seed, award => this.adventureAward(award), points => Math.floor(points * (this.effects.has('multiplier') ? 2 : 1))); this.adventure.advance(this.adventureFrame({ x: 0, y: 0, boost: false, brake: false, gear: 3 }, false)); if (this.sortie) this.contract = new FlightContract(config.contractId ?? 'precision', baseSpeed(0) * this.performance.speed, this.difficulty); this.recorder.record(0, this, this.roll); }
+        this.generate(); this.adventure = new FlightAdventure(config.seed, award => this.adventureAward(award), points => Math.floor(points * (this.effects.has('multiplier') ? 2 : 1))); this.adventure.advance(this.adventureFrame({ x: 0, y: 0, boost: false, brake: false, gear: 3 }, false)); if (this.sortie) this.contract = new FlightContract(config.contractId ?? 'precision', cruiseSpeed(0, this.performance.speed), this.difficulty); this.recorder.record(0, this, this.roll); }
     private adventureAward(award: AdventureAward) {
         const before = this.bonus;
         // Flow was quoted when each action happened; banking must not apply a
@@ -239,9 +239,10 @@ export class FlightSimulation {
     generate(required = 0) {
         const ahead = Math.max(1050, this.speed * 8, required);
         while (this.nextStart < this.z + ahead) {
-            const courseSpeed = this.sortie ? baseSpeed(this.nextStart) * this.performance.speed * 1.6875 : this.speed;
+            const courseSpeed = this.sortie ? targetSpeed(this.nextStart, this.performance.speed, FLIGHT.maxBurstFactor) : this.speed;
             const { theme, variant } = this.courseTheme(this.nextStart, this.time + (this.nextStart - this.z) / Math.max(40, courseSpeed));
-            let pattern = proceduralPattern(theme.id, variant, this.config.seed, this.serial, this.nextStart, 0, this.difficulty);
+            const seconds = courseClock(this.nextStart, this.performance.speed);
+            let pattern = proceduralPattern(theme.id, variant, this.config.seed, this.serial, this.nextStart, 0, this.difficulty, seconds, this.plane.span);
             const build = (p: typeof pattern) => {
                 if (this.sortie) {
                     const forecast = courseClock(this.nextStart, this.performance.speed);
@@ -249,13 +250,15 @@ export class FlightSimulation {
                     p = { ...p, generation: { ...p.generation, spacing: p.generation.spacing * stage.spacingMultiplier,
                         lead: p.generation.lead * (this.serial === 0 ? 1 : stage.spacingMultiplier) } };
                 }
-                // As speed grows without a cap, retain time to react and steer.
-                // Stretch the generated geography before moving physical openings.
-                const paced = courseSpeed > 65 ? { ...p, generation: { ...p.generation,
-                    minimumSpacing: courseSpeed * (.65 + 2.4 / this.performance.handling),
-                    lead: Math.max(p.generation.lead, courseSpeed * (.9 + 2 / this.performance.handling)),
-                    spacing: Math.max(p.generation.spacing, courseSpeed * (.65 + 2.4 / this.performance.handling)),
-                } } : p;
+                // A runway laid out while braking must also be flyable at maximum boost.
+                // The hard physical ceiling bounds future acceleration on both sides of a seam.
+                const minimum = FLIGHT.burstLimit * FLIGHT.minReaction;
+                const steering = courseSpeed * (.65 + 2.4 / this.performance.handling);
+                const spacing = Math.max(minimum, courseSpeed > FLIGHT.burstLimit ? steering : 0);
+                const previousZ = this.encounters.at(-1)?.route.at(-1)?.z ?? 0;
+                const paced = { ...p, generation: { ...p.generation, minimumSpacing: spacing,
+                    lead: Math.max(p.generation.lead, previousZ + spacing - this.nextStart),
+                } };
                 return buildEncounter(paced, this.nextStart, this.config.seed, { byId: this.config.catalog }, this.plane.span, this.serial + 1, this.lastRequired, !!this.sortie);
             };
             let e = build(pattern);
@@ -264,13 +267,13 @@ export class FlightSimulation {
                 // Regenerate the grammar against this aircraft's actual handling.
                 // The opening follows the same seed rules as every later sector.
                 for (let attempt = 1; attempt <= 8; attempt++) {
-                    const p = proceduralPattern(theme.id, variant, this.config.seed, this.serial, this.nextStart, attempt, this.difficulty);
+                    const p = proceduralPattern(theme.id, variant, this.config.seed, this.serial, this.nextStart, attempt, this.difficulty, seconds, this.plane.span);
                     const candidate = build(p);
                     if (validateReachability(candidate, courseSpeed, this.performance.handling, this.plane.span, { ...this.lastRequired, z: this.nextStart })) {
                         e = candidate; pattern = p; break;
                     }
                 }
-                // Extremely high, unbounded speeds require smaller compulsory changes, not denser hazards.
+                // A short approach can require a shallower turn or climb even below the speed cap.
                 if (!validateReachability(e, courseSpeed, this.performance.handling, this.plane.span, { x: this.lastRequired.x, y: this.lastRequired.y, z: this.nextStart })) {
                     let px = this.lastRequired.x, py = this.lastRequired.y, pz = this.nextStart;
                     for (const r of e.route) {
@@ -293,7 +296,8 @@ export class FlightSimulation {
                                     o.sy *= ratio;
                                     o.y = newBase - m.bounds.min[1] * o.sy;
                                 }
-                                else if (o.anchored && o.role === 'roof') {
+                                else if (o.anchored && (o.role === 'roof' || o.role === r.role && ['arch', 'tunnel', 'under', 'bridge'].includes(o.role))) {
+                                    // A solid model with no usable opening is a flyover. Keep its roof below the relocated waypoint.
                                     const m = this.config.catalog.get(o.model)!;
                                     const base = o.supported ? o.y + m.bounds.min[1] * o.sy : groundAt(o.x, o.z, e.theme, this.config.seed, e.variant);
                                     const top = o.y + m.bounds.max[1] * o.sy;
@@ -406,7 +410,7 @@ export class FlightSimulation {
         }
         this.weather = this.weatherController.get(this.time, dt, this.theme, this.config.seed, this.config.practice);
         const w = this.weather;
-        const baseline = baseSpeed(this.z) * this.performance.speed;
+        const baseline = cruiseSpeed(this.z, this.performance.speed);
         let control = this.config.settings.control === 'gear' ? GEAR_RATIOS[clamp(input.gear, 1, 5) - 1] : input.boost === input.brake ? 1 : input.boost ? FLIGHT.boost : FLIGHT.brake;
         const rushing = this.rush.hud().remaining > 0 && !this.eRemaining;
         this.boosting = (control > 1 || rushing && control >= 1) && !(input.boost && input.brake);
@@ -421,7 +425,7 @@ export class FlightSimulation {
             control = Math.min(1,control);
             this.boosting = false;
         } else {
-            this.boostHeat = clamp(this.boostHeat + dt * ((this.boosting ? BOOST.heatPerSecond : control < 1 ? -BOOST.brakeCooling : -BOOST.passiveCooling) - (inWake ? BOOST.slipstreamCooling : 0)),0,1);
+            this.boostHeat = clamp(this.boostHeat + dt * ((this.boosting ? BOOST.heatPerSecond / this.performance.efficiency : control < 1 ? -BOOST.brakeCooling : -BOOST.passiveCooling) - (inWake ? BOOST.slipstreamCooling : 0)),0,1);
             if (this.boostHeat >= 1) {
                 this.lockedUntil = this.time + BOOST.lockout;
                 this.boosting = false;
@@ -438,9 +442,9 @@ export class FlightSimulation {
             this.notify('코너 탈출 · 재가속', 'CORNER EXIT · ACCELERATING', 'corner-exit');
         }
         const exitDrive = this.corner.active(this.time) && control >= 1 ? 1.22 : 1;
-        const modifier = activeE ? 1.2 : control * (this.time < this.lockedUntil ? 1 : Math.max(exitDrive, this.effects.has('turbo') ? 1.25 : 1, rushing && control >= 1 ? 1.18 : 1)) * slow;
+        const modifier = activeE ? FLIGHT.hyper : control * (this.time < this.lockedUntil ? 1 : Math.max(exitDrive, this.effects.has('turbo') ? 1.25 : 1, rushing && control >= 1 ? 1.18 : 1)) * slow;
         const slipstream = this.module?.id==='turbine' && !activeE && this.time<this.moduleUntil ? 1+this.module.strength/100 : 1;
-        const target = Math.min(FLIGHT.baseLimit * this.performance.speed * FLIGHT.maxBurstFactor, baseline * modifier * slipstream);
+        const target = Math.min(FLIGHT.burstLimit, baseline * modifier * slipstream);
         const speedK = activeE ? 4 : (target < this.speed ? 4.2 : 2.2) * this.performance.accel;
         this.speed = damp(this.speed, target, speedK, dt);
         this.z += this.speed * dt;
@@ -812,7 +816,7 @@ export class FlightSimulation {
         this.metrics.maxCombo = Math.max(this.metrics.maxCombo, this.combo);
         this.metrics[kind]++;
         this.cool(kind==='near' ? BOOST.nearCooling : BOOST.narrowCooling);
-        const high = this.speed >= baseSpeed(this.z) * this.performance.speed * 1.12;
+        const high = this.speed >= cruiseSpeed(this.z, this.performance.speed) * 1.12;
         if (high)
             this.metrics.highRisk++;
         if (kind === 'near' && this.effects.has('turbo'))
@@ -973,7 +977,7 @@ export class FlightSimulation {
             this.choiceRetryAt = this.time + .5;
             const previous = encounter.route[index - 1] ?? { ...(encounter.entry ?? { x: 0, y: 24 }), z: encounter.start };
             const next = encounter.route[index + 1] ?? { x: route.x, y: route.y, z: encounter.start + encounter.length };
-            const candidate = createRouteChoice(route, id, { plane: this.plane, speed: Math.max(this.speed, baseSpeed(next.z) * this.performance.speed * 1.25), handling: this.performance.handling, previous, next, catalog: this.config.catalog, proxies: this.config.proxies, obstacles: this.obstacles, ground: (x, z) => groundAt(x, z, encounter.theme, this.config.seed, encounter.variant) });
+            const candidate = createRouteChoice(route, id, { plane: this.plane, speed: Math.max(this.speed, targetSpeed(next.z, this.performance.speed, 1.25)), handling: this.performance.handling, previous, next, catalog: this.config.catalog, proxies: this.config.proxies, obstacles: this.obstacles, ground: (x, z) => groundAt(x, z, encounter.theme, this.config.seed, encounter.variant) });
             if (candidate) { this.choices.set(id, candidate); return candidate; }
             return undefined;
         }

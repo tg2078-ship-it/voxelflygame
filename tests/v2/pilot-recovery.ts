@@ -4,7 +4,7 @@ import { parseSave, recoverPilot } from '../../app/airrun/state';
 import { freshSave } from '../../app/airrun/data';
 
 const pilot = ensureQuests(freshSave());
-Object.assign(pilot,{ nickname:'SKIPPER', coins:1740, owned:['skyhawk','beaver'], levels:{skyhawk:4,beaver:7}, selected:'beaver' });
+Object.assign(pilot,{ nickname:'SKIPPER', coins:1740, owned:['skyhawk','beaver'], levels:{skyhawk:4,beaver:5}, selected:'beaver' });
 const patches = [
     {nickname:'TOO LONG TO FIT THIS PILOT NAME'}, {quests:pilot.quests.slice(1)},
     {levels:{...pilot.levels,extra:0},owned:[...pilot.owned,'obsolete']},

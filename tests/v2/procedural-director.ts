@@ -34,7 +34,8 @@ for (const theme of THEMES) {
         const later = proceduralPattern(theme.id, variant, seed, 4, 60000, 0, mode);
         const openingAtDistance = proceduralPattern(theme.id, variant, seed, 0, 60000, 0, mode);
         check(openingAtDistance.spacing <= first.spacing && later.generation.lead < first.generation.lead, 'distance increases pressure and subsequent segments remove the opening grace');
-        equal(proceduralPattern(theme.id, variant, seed, 4, 1e12, 0, mode), later, 'procedural intensity remains bounded at extreme distances');
+        const distant = proceduralPattern(theme.id, variant, seed, 4, 1e12, 0, mode);
+        check(distant.generation.intensity > later.generation.intensity && distant.generation.intensity < 1, 'long-range pressure continues while manoeuvre amplitudes stay bounded');
         const retry = proceduralPattern(theme.id, variant, seed, 0, 0, 1, mode);
         check(JSON.stringify(retry.steps) !== JSON.stringify(first.steps), 'a failed geometry attempt has a distinct deterministic retry');
         if (theme.id === 'volcano') check(first.steps.every(([action]) => action !== 'crane' && action !== 'mover' && action !== 'roof'), 'volcano grammar excludes industrial or residential obstacles');

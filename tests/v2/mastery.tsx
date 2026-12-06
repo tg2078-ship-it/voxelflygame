@@ -32,7 +32,7 @@ for(const plane of ['skyhawk','falcon','amphibian']){
     assert.deepEqual(a.encounters,b.encounters);checks++;
     check(a.encounters.every(e=>{const n=e.route.filter(p=>p.role!=='orientation').length;return n>=2&&n<=5;}),'Seeded rematches retain actual procedural geometry');
 }
-const time=courseClock(10000,1);courseClock(50000,1.5);check(courseClock(10000,1)===time&&courseClock(10000,2)===time/2,'Cruise clock is independent of call order and live controls');
+const time=courseClock(10000,1);courseClock(50000,1.5);check(courseClock(10000,1)===time&&courseClock(10000,2)>time/2 && courseClock(10000,2)<time,'Cruise clock is independent of call order and live controls');
 const recorder=new ReplayRecorder();
 for(let frame=0;frame<=60*180;frame++)recorder.record(frame/60,{x:Math.sin(frame/90)*10,y:24,z:frame/60*40},0);
 const replay=recorder.result();

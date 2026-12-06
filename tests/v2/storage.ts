@@ -27,7 +27,7 @@ old.achievements = ['combo10', 'rings30'];
 check(oldParser(old), 'legacy fixture validates');
 const migrated = parseSave(old)!;
 check(migrated, 'legacy migrates');
-check(migrated.coins === 3456 && migrated.levels.falcon === 8 && migrated.owned.length === 8, 'currency and levels preserved');
+check(migrated.coins === 7246 && migrated.levels.falcon === 8 && migrated.owned.length === 8, 'currency and levels preserved');
 check(migrated.skins.skyhawk.includes('ocean') && migrated.skinSelected.skyhawk === 'ocean', 'livery preserved');
 check(migrated.bests.all.distance === 50000 && migrated.bests.allE.distance === 60000, 'records preserved');
 check(migrated.achievements.includes('combo-2') && migrated.achievements.includes('rings-2'), 'paid achievement IDs migrate');

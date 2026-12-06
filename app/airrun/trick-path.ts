@@ -1,5 +1,6 @@
 import { AIRSPACE } from './graphics';
-import { baseSpeed, clamp, damp, mix, smooth } from './data';
+import { FLIGHT } from './tuning';
+import { targetSpeed, clamp, damp, mix, smooth } from './data';
 import { collisionBounds, obstacleContact, sweepAABB, type ProxyData } from './collision';
 import type { AssetMeta, Box, Obstacle, RoutePoint, Vec } from './types';
 export interface TrickKnot extends Vec {
@@ -51,7 +52,7 @@ export function predictTrickDistances(c: Pick<PathContext, 'start' | 'speed' | '
     let z = c.start.z, v = c.speed;
     for (let frame = 1; frame <= 1080; frame++) {
         const t = frame / 60;
-        v = damp(v, baseSpeed(z) * c.performance.speed * (t <= 15 ? 1.2 : 1), t <= 15 ? 4 : 2.2, 1 / 60);
+        v = damp(v, targetSpeed(z, c.performance.speed, t <= 15 ? FLIGHT.hyper : 1), t <= 15 ? 4 : 2.2, 1 / 60);
         z += v / 60;
         if (frame % 6 === 0)
             points.push({ x: 0, y: 0, z, t });

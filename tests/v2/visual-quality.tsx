@@ -24,12 +24,12 @@ Object.assign(globalThis, { devicePixelRatio: 1, innerWidth: 1920, innerHeight: 
 
 // Old saves get a one-time display migration without losing pilot progress.
 const legacy = ensureQuests(freshSave()); legacy.nickname = 'DETAIL PILOT'; legacy.coins = 17891;
-legacy.levels.skyhawk = 7; legacy.bests.all = { distance: 9217, score: 15400, combo: 9 };
+legacy.balanceEdition = 7; legacy.levels.skyhawk = 7; legacy.bests.all = { distance: 9217, score: 15400, combo: 9 };
 legacy.settings.quality = 'balanced'; legacy.settings.adaptiveResolution = true;
 delete (legacy.settings as Partial<Settings>).resolutionScale;
 const migrated = parseSave(legacy)!;
 check(migrated?.settings.quality === 'high' && migrated.settings.resolutionScale === 1.25 && !migrated.settings.adaptiveResolution, 'old automatic low-quality settings migrate once');
-check(migrated.coins === legacy.coins && migrated.levels.skyhawk === 7 && migrated.bests.all.score === 15400 && migrated.nickname === legacy.nickname, 'display migration preserves records, currency and upgrades');
+check(migrated.coins === legacy.coins + 260 + 325 && migrated.levels.skyhawk === 5 && migrated.bests.all.score === 15400 && migrated.nickname === legacy.nickname, 'display and training migrations preserve records and refund retired levels');
 check(legacy.settings.quality === 'balanced' && legacy.settings.adaptiveResolution, 'import validation does not mutate the input backup');
 const invalidLegacy = structuredClone(legacy); Object.assign(invalidLegacy.settings, {adaptiveResolution:'broken'});
 check(parseSave(invalidLegacy) === null, 'migration does not conceal corrupt legacy fields');

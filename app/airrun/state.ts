@@ -1,7 +1,7 @@
 import { hangarEntryPhase } from './flight-presentation';
 import { validRally } from './passage-rally';
 import {validTrace} from './rematch';
-import { flightReward } from './tuning';
+import { ECONOMY, flightReward } from './tuning';
 import { create } from 'zustand';
 import { CONTRACTS, contractTargets, validContract, validReplay, type ContractId } from './mastery';
 import { AIRCRAFT, DEFAULT_SETTINGS, freshSave, emptyMetrics, stats, baseSpeed, upgradeCost, SKINS, THEMES } from './data';
@@ -165,7 +165,9 @@ export function validateResult(value: unknown): value is RunResult {
         // Historical contracts were signed against the aircraft and speed table of that edition.
         const speed = (v.courseEdition ?? 1) <= 6
             ? 40 * plane.speed * (1+.015*(v.level-1)) * (v.difficulty === 'expert' ? (v.courseEdition === 6 ? 1.15 : 1.12) : v.difficulty === 'relaxed' ? .88 : 1)
-            : baseSpeed(0) * stats(plane, v.level).speed * (DIFFICULTIES[v.difficulty ?? 'standard']?.speedMultiplier ?? 1);
+            : baseSpeed(0) * ((v.courseEdition ?? 1) <= 9
+                ? ECONOMY.speedBase * (plane.speed + ECONOMY.gradeIndex[plane.grade] * ECONOMY.gradeSpeed) * (1 + ECONOMY.legacySpeedStep * (v.level - 1))
+                : stats(plane, v.level).speed) * (DIFFICULTIES[v.difficulty ?? 'standard']?.speedMultiplier ?? 1);
         if (JSON.stringify(v.contract.targets) !== JSON.stringify(contractTargets(v.contract.id, speed, v.difficulty ?? 'standard'))) return false;
     }
     if (v.replay !== undefined && (v.mode !== 'sortie' || !v.sortie?.completed || v.eUsed || v.interrupted || v.seed === undefined || v.level === undefined || !validReplay(v.replay, v.metrics.time, v.distance))) return false;
@@ -189,6 +191,27 @@ export function validateResult(value: unknown): value is RunResult {
         return false;
     return true;
 }
+// Keep historical purchases at their new cap and return every unconverted coin.
+function convertTraining(save: Save, legacy = false): Save {
+    if (!legacy && save.balanceEdition === ECONOMY.edition) return save;
+    const levels = { ...save.levels };
+    let refund = 0;
+    for (const plane of AIRCRAFT) {
+        if (!save.owned.includes(plane.id)) continue;
+        if (plane.id === 'stearman' || plane.id === 'albatros') {
+            const price = ECONOMY.firstPurchase[plane.id];
+            refund += price.previous - price.price;
+        }
+        const previous = levels[plane.id] ?? 1;
+        const retained = Math.min(previous, ECONOMY.levelCap[plane.grade]);
+        for (let level = 1; level < previous; level++) {
+            const paid = legacy ? ECONOMY.legacyUnit[plane.grade] * level : upgradeCost(plane, level);
+            refund += Math.max(0, paid - (level < retained ? upgradeCost(plane, level) : 0));
+        }
+        levels[plane.id] = retained;
+    }
+    return { ...save, balanceEdition: ECONOMY.edition, levels, coins: save.coins + refund };
+}
 export function parseSave(value: unknown): Save | null {
     if (!isObject(value))
         return null;
@@ -207,7 +230,7 @@ export function parseSave(value: unknown): Save | null {
         s.runs = old.runs.map(convert);
         if (old.checkpoint)
             s.checkpoint = convert(old.checkpoint);
-        return ensureQuests(s);
+        return ensureQuests(convertTraining(s, true));
     }
     const input = value as unknown as Save;
     if (input.schema !== 3 || typeof input.nickname !== 'string' || input.nickname.length > 16 || !Number.isSafeInteger(input.coins) || input.coins < 0 || !Array.isArray(input.owned) || !input.owned.includes('skyhawk') || new Set(input.owned).size !== input.owned.length || !input.owned.every((id) => AIRCRAFT.some(p => p.id === id)) || !isObject(input.levels) || !input.owned.every((id: string) => Number.isInteger(input.levels[id]) && input.levels[id] >= 1 && input.levels[id] <= 20) || !AIRCRAFT.some(p => p.id === input.selected) || !isObject(input.settings))
@@ -243,7 +266,8 @@ export function parseSave(value: unknown): Save | null {
         se.adaptiveResolution = false;
         if (se.quality === 'balanced') se.quality = 'high';
     }
-    return structuredClone({ ...input, balanceEdition: 7, settings: se });
+    if (input.balanceEdition === ECONOMY.edition && input.owned.some(id => input.levels[id] > ECONOMY.levelCap[AIRCRAFT.find(p => p.id === id)!.grade])) return null;
+    return structuredClone(convertTraining({ ...input, settings: se }));
 }
 /** Strict parsing still guards complete imports and score records. Recovery runs
  * only for a recognizable pilot and validates fields against the same schema. */
@@ -260,11 +284,12 @@ export function recoverPilot(raw: unknown): {save: Save; fields: string[]} | nul
     if (!isObject(raw) || raw.schema !== 3 || !Array.isArray(raw.owned) && !isObject(raw.levels)) return null;
     const base = ensureQuests(freshSave());
     if (raw.balanceEdition === undefined) delete base.balanceEdition;
+    else if (Number.isSafeInteger(raw.balanceEdition)) base.balanceEdition = Number(raw.balanceEdition);
     const known = new Set(AIRCRAFT.map(plane => plane.id));
     const owned = Array.isArray(raw.owned) ? raw.owned.filter((id): id is string => typeof id === 'string' && known.has(id)) : [];
     const levels = isObject(raw.levels) ? raw.levels : {};
     base.owned = [...new Set(['skyhawk', ...owned, ...Object.keys(levels).filter(id => known.has(id) && Number.isInteger(levels[id]) && Number(levels[id]) > 0)])];
-    base.levels = Object.fromEntries(base.owned.map(id => [id, Number.isInteger(levels[id]) ? Math.max(1, Math.min(20, Number(levels[id]))) : 1]));
+    base.levels = Object.fromEntries(base.owned.map(id => [id, Number.isInteger(levels[id]) ? Math.max(1, Math.min(raw.balanceEdition === ECONOMY.edition ? ECONOMY.levelCap[AIRCRAFT.find(p => p.id === id)!.grade] : 20, Number(levels[id]))) : 1]));
     base.selected = typeof raw.selected === 'string' && base.owned.includes(raw.selected) ? raw.selected : 'skyhawk';
     base.nickname = typeof raw.nickname === 'string' ? raw.nickname.slice(0,16) : '';
     base.coins = Number.isSafeInteger(raw.coins) && Number(raw.coins) >= 0 ? Number(raw.coins) : 0;
@@ -440,7 +465,7 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
         if (!inLobby())
             return;
         const s = get().save, p = AIRCRAFT.find(p => p.id === s.selected)!, l = s.levels[p.id] ?? 1, cost = upgradeCost(p, l);
-        if (!s.owned.includes(p.id) || l >= 20)
+        if (!s.owned.includes(p.id) || l >= ECONOMY.levelCap[p.grade])
             return;
         if (s.coins < cost) {
             set({ notice: '코인이 부족합니다. / Not enough coins.' });

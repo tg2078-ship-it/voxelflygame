@@ -1,4 +1,4 @@
-import { COURSE_EDITION, baseSpeed } from './data';
+import { COURSE_EDITION, cruiseSpeed } from './data';
 import type { Difficulty } from './encounter-director';
 import type { RunResult, Vec } from './types';
 
@@ -46,17 +46,21 @@ export function validContract(value: unknown, evidence?: ContractEvidence): valu
 }
 
 /** An input-independent cruise clock makes a seed a reproducible course. */
-const cruiseSeconds = [0];
-const integrate = (z: number, step: number) => step / 6 * (1 / baseSpeed(z) + 4 / baseSpeed(z + step / 2) + 1 / baseSpeed(z + step));
+const cruiseClocks = new Map<number, number[]>();
 export function courseClock(distance: number, speedFactor: number): number {
     if (!Number.isFinite(distance) || distance <= 0 || !Number.isFinite(speedFactor) || speedFactor <= 0) return 0;
-    if (distance > 1e7) return distance / (baseSpeed(distance / 2) * speedFactor);
-    const cell = Math.floor(distance / 200);
-    while (cruiseSeconds.length <= cell) {
-        const index = cruiseSeconds.length - 1;
-        cruiseSeconds.push(cruiseSeconds[index] + integrate(index * 200, 200));
+    const grid = 200, limit = 200000;
+    const bounded = Math.min(distance, limit);
+    const integrate = (z: number, step: number) => step / 6 * (1 / cruiseSpeed(z, speedFactor)
+        + 4 / cruiseSpeed(z + step / 2, speedFactor) + 1 / cruiseSpeed(z + step, speedFactor));
+    const clock = cruiseClocks.get(speedFactor) ?? [0];
+    cruiseClocks.set(speedFactor, clock);
+    const cell = Math.floor(bounded / grid);
+    while (clock.length <= cell) {
+        const i = clock.length - 1;
+        clock.push(clock[i] + integrate(i * grid, grid));
     }
-    return (cruiseSeconds[cell] + integrate(cell * 200, distance - cell * 200)) / speedFactor;
+    return clock[cell] + integrate(cell * grid, bounded - cell * grid) + (distance - bounded) / cruiseSpeed(bounded, speedFactor);
 }
 
 /** Half-second, rounded local samples. No input history or remote telemetry. */

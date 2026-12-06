@@ -22,9 +22,9 @@ eq(ACHIEVEMENTS.length, 40, '40 achievement tiers');
 eq(baseSpeed(0)*stats(AIRCRAFT[0],1).speed, 46, 'standard starter cruise');
 check(baseSpeed(100000) > baseSpeed(50000), 'long-range cruise approaches its asymptote monotonically');
 const max = stats(AIRCRAFT[0], 20);
-eq(max.hp, 262, 'level20 durability');
-check(Math.abs(max.handling - 2.045) < 1e-10, 'level20 handling +104.5%');
-check(Math.abs(max.accel - 2.425) < 1e-10, 'level20 acceleration +142.5%');
+eq(max.hp, 113, 'C-class durability stops at its training cap');
+eq(max.handling, stats(AIRCRAFT[0], 5).handling, 'historical C levels clamp to the handling cap');
+eq(max.accel, stats(AIRCRAFT[0], 5).accel, 'historical C levels clamp to the acceleration cap');
 eq(upgradeCost(AIRCRAFT[0], 1), 45, 'first C upgrade');
 eq(upgradeCost(AIRCRAFT[7], 19), 5230, 'S level19 upgrade');
 for (const p of PATTERNS) {

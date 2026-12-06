@@ -1,4 +1,4 @@
-import { baseSpeed } from './data';
+import { cruiseSpeed } from './data';
 
 export interface RallySplit {
     elapsedMs: number;
@@ -37,14 +37,14 @@ export class PassageRally {
     private wins = 0;
     private best?: RallySplit;
 
-    constructor(private readonly paceFactor: number) {}
+    constructor(private readonly paceFactor: number, private readonly paceTarget = 1) {}
 
     reset() {
         this.chain = this.precise = this.par = 0;
         this.revealUntil = 0;
     }
     private legTime(z: number) {
-        const cruise = baseSpeed((this.lastZ + z) / 2) * this.paceFactor;
+        const cruise = cruiseSpeed((this.lastZ + z) / 2, this.paceFactor) * this.paceTarget;
         return Math.max(0, z - this.lastZ) / cruise;
     }
     private split(time: number, target: number): RallySplit {

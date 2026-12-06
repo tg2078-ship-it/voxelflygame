@@ -1,4 +1,5 @@
 'use client';
+import { ECONOMY } from './tuning';
 import { useEffect, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Coins, Compass, Gauge, Lock, Move, Plane, RotateCcw, Shield, Sparkles, Target, Trophy, Wrench, Zap, Keyboard, Timer, Flag } from 'lucide-react';
 import Image from './model-image';
@@ -30,7 +31,8 @@ export function HangarDashboard({ state, ko, launching, onLaunch, onPanel, onVie
     useEffect(() => { const timer = setInterval(() => setDaily(dailyRoute()), 30000); return () => clearInterval(timer); }, []);
     const plane = AIRCRAFT.find(item => item.id === state.save.selected)!;
     const level = state.save.levels[plane.id] ?? 1, owned = state.save.owned.includes(plane.id);
-    const current = stats(plane, level), next = stats(plane, Math.min(20, level + 1));
+    const cap = ECONOMY.levelCap[plane.grade];
+    const current = stats(plane, level), next = stats(plane, Math.min(cap, level + 1));
     const mission = CAREER[state.save.career], chapter = Math.min(CHAPTERS.length - 1, Math.floor(state.save.career / 5));
     const ready = state.save.quests.filter(quest => quest.progress >= (QUESTS.find(item => item.id === quest.id)?.target ?? Infinity)).length;
     const careerProgress = mission ? clamp(state.save.careerProgress / mission.target, 0, 1) : 1;
@@ -44,12 +46,13 @@ export function HangarDashboard({ state, ko, launching, onLaunch, onPanel, onVie
     const selectedIndex = AIRCRAFT.indexOf(plane);
     const selectPlane = (id: string) => { state.select(id); if (!state.save.owned.includes(id)) setConsoleTab('airframe'); };
     const changePlane = (direction: number) => selectPlane(AIRCRAFT[(selectedIndex + direction + AIRCRAFT.length) % AIRCRAFT.length].id);
-    const maintenanceCost = owned ? level < 20 ? upgradeCost(plane, level) : 0 : plane.price;
+    const maintenanceCost = owned ? level < cap ? upgradeCost(plane, level) : 0 : plane.price;
     const shortfall = Math.max(0, maintenanceCost - state.save.coins);
     const values = [
         { label: t('출발 순항 속도', 'DEPARTURE CRUISE'), value: Math.round(cruise*current.speed), delta: Math.round(cruise*next.speed)-Math.round(cruise*current.speed), max: 350, icon: Gauge, unit: 'km/h' },
         { label: t('가속 반응', 'ENGINE RESPONSE'), value: current.accel, delta: next.accel - current.accel, max: 2.8, icon: Zap, unit: '×' },
         { label: t('조종성', 'HANDLING'), value: current.handling, delta: next.handling - current.handling, max: 2.8, icon: Compass, unit: '×' },
+        { label: t('부스트 지속', 'BOOST ENDURANCE'), value: current.efficiency, delta: next.efficiency-current.efficiency, max: 1.6, icon: Timer, unit: '×' },
         { label: t('내구도', 'AIRFRAME'), value: current.hp, delta: next.hp - current.hp, max: 320, icon: Shield, unit: 'HP' },
     ];
     return <><div className="ops-dashboard classic-hangar">
@@ -60,12 +63,12 @@ export function HangarDashboard({ state, ko, launching, onLaunch, onPanel, onVie
             <div className="ops-stage-footer"><span><Move size={14}/>{t('드래그해 둘러보기', 'DRAG TO EXPLORE')}</span><div className="inspection-controls">{(['front', 'side', 'rear', 'top'] as const).map((view, i) => <button key={view} onClick={() => onView(view)}>{t(['정면', '측면', '후면', '윗면'][i], view.toUpperCase())}</button>)}<button aria-label={t('기체 확대', 'Zoom in')} onClick={() => onZoom(-.08)}>＋</button><button aria-label={t('기체 축소', 'Zoom out')} onClick={() => onZoom(.08)}>−</button><button aria-label={t('시점 초기화', 'Reset aircraft view')} onClick={() => onView('reset')}><RotateCcw size={14}/></button></div></div>
         </div>
         </div><div className="ops-right-stack"><div className="ops-console-tabs" aria-label={t('운항 콘솔', 'Operations console')}><button className={consoleTab === 'flight' ? 'selected' : ''} aria-pressed={consoleTab === 'flight'} onClick={() => setConsoleTab('flight')}><Compass size={15}/>{t('출격 계획', 'FLIGHT PLAN')}</button><button className={consoleTab === 'airframe' ? 'selected' : ''} aria-pressed={consoleTab === 'airframe'} onClick={() => setConsoleTab('airframe')}><Wrench size={15}/>{t('기체 정비', 'AIRFRAME')}<small>LV. {level}</small></button></div><aside hidden={consoleTab !== 'airframe'} className="ops-flight-console">
-            <section className="ops-airframe-card aircraft-spec"><div className="ops-console-heading"><span className="ops-kicker">AIRFRAME PERFORMANCE</span><span>{owned ? 'LV. ' + level : t('미해금', 'LOCKED')}<small> / 20</small></span></div>
-                <div className="ops-performance-grid">{values.map(item => <div className="ops-performance" key={item.label}><div><item.icon size={15}/><span>{item.label}</span></div><b>{item.value.toFixed(item.unit === '×' ? 2 : 0)}<small>{item.unit}</small></b><div className="ops-performance-track"><i style={{ width: clamp(item.value / item.max * 100, 0, 100) + '%' }}/></div>{owned && level < 20 && <em>+{item.delta.toFixed(item.unit === '×' ? 2 : 0)} {t('다음 강화', 'NEXT UPGRADE')}</em>}</div>)}</div>
+            <section className="ops-airframe-card aircraft-spec"><div className="ops-console-heading"><span className="ops-kicker">AIRFRAME PERFORMANCE</span><span>{owned ? 'LV. ' + level : t('미해금', 'LOCKED')}<small> / {cap}</small></span></div>
+                <div className="ops-performance-grid">{values.map(item => <div className="ops-performance" key={item.label}><div><item.icon size={15}/><span>{item.label}</span></div><b>{item.value.toFixed(item.unit === '×' ? 2 : 0)}<small>{item.unit}</small></b><div className="ops-performance-track"><i style={{ width: clamp(item.value / item.max * 100, 0, 100) + '%' }}/></div>{owned && level < cap && <em>+{item.delta.toFixed(item.unit === '×' ? 2 : 0)} {t('다음 강화', 'NEXT UPGRADE')}</em>}</div>)}</div>
                 {gradeModule && <div className="hangar-module"><Zap size={18}/><div><b>{plane.grade} · {ko?gradeModule.name:gradeModule.en}</b><small>{ko?gradeModule.ko:gradeModule.description}</small></div></div>}
                 {!owned && <div className="purchase-compare"><Gauge size={15}/><span>{t('기본 Skyhawk와 비교','Compared with stock Skyhawk')}<b>{Math.round((current.speed-stats(AIRCRAFT[0],1).speed)*cruise)>=0?'+':''}{Math.round((current.speed-stats(AIRCRAFT[0],1).speed)*cruise)} km/h · {current.hp-100>=0?'+':''}{current.hp-100} HP</b></span></div>}
                 <p className="ops-performance-explainer">{t('가속·조종성이 높을수록 속도·방향 변화에 빠르게 반응합니다. 큰 날개는 더 넓은 통과 공간이 필요합니다.', 'Higher response and handling react faster to speed and direction changes. Wider wings need more room through a passage.')}</p><div className="ops-airframe-footnote"><span>{t('날개폭', 'SPAN')} <b>{plane.span.toFixed(1)} M</b></span><span>{t('길이', 'LENGTH')} <b>{plane.length.toFixed(1)} M</b></span></div>
-                {owned ? <button className="ops-maintenance" disabled={level >= 20 || state.save.coins < upgradeCost(plane, level)} onClick={() => state.upgrade()}><Wrench size={17}/><span>{level >= 20 ? t('최고 레벨 달성', 'FULLY UPGRADED') : t('기체 업그레이드', 'UPGRADE AIRFRAME')}</span>{level < 20 && <b><Coins size={14}/>{fmt(upgradeCost(plane, level))}</b>}</button> : <button className="ops-maintenance purchase" disabled={state.save.coins < plane.price} onClick={() => state.purchase()}><Lock size={16}/><span>{t('이 기체 해금하기', 'UNLOCK AIRCRAFT')}</span><b><Coins size={14}/>{fmt(plane.price)}</b></button>}
+                {owned ? <button className="ops-maintenance" disabled={level >= cap || state.save.coins < upgradeCost(plane, level)} onClick={() => state.upgrade()}><Wrench size={17}/><span>{level >= cap ? t('최고 레벨 달성', 'FULLY UPGRADED') : t('기체 업그레이드', 'UPGRADE AIRFRAME')}</span>{level < cap && <b><Coins size={14}/>{fmt(upgradeCost(plane, level))}</b>}</button> : <button className="ops-maintenance purchase" disabled={state.save.coins < plane.price} onClick={() => state.purchase()}><Lock size={16}/><span>{t('이 기체 해금하기', 'UNLOCK AIRCRAFT')}</span><b><Coins size={14}/>{fmt(plane.price)}</b></button>}
                 {maintenanceCost > 0 && <div className={'ops-cost-summary ' + (shortfall > 0 ? 'shortfall' : '')} aria-live="polite"><span>{t('보유 코인', 'YOUR COINS')}<b>{fmt(state.save.coins)}</b></span><span>{shortfall > 0 ? t('추가로 필요해요', 'STILL NEEDED') : t(owned ? '강화 후 잔액' : '해금 후 잔액', owned ? 'BALANCE AFTER UPGRADE' : 'BALANCE AFTER UNLOCK')}<b>{fmt(shortfall > 0 ? shortfall : state.save.coins - maintenanceCost)}</b></span></div>}
             </section>
             <button className="ops-next-goal" onClick={() => onPanel('challenges')}><div className="ops-goal-ring"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><circle cx="24" cy="24" r="20" strokeDasharray={126} strokeDashoffset={126 * (1 - careerProgress)}/></svg><Target size={19}/></div><div><span>{t('다음 조종사 목표', 'YOUR NEXT MILESTONE')}</span><strong>{mission ? ko ? mission.label : mission.en : t('진로 미션 완주', 'CAREER COMPLETE')}</strong><small>{CHAPTERS[chapter][ko ? 0 : 1]}{mission && ' · ' + fmt(Math.min(state.save.careerProgress, mission.target)) + ' / ' + fmt(mission.target)}</small></div><ArrowUpRight size={18}/></button>
