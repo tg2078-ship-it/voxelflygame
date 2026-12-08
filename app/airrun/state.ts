@@ -1,5 +1,6 @@
 import { hangarEntryPhase } from './flight-presentation';
 import { validRally } from './passage-rally';
+import { validStamps } from './field-course';
 import {validTrace} from './rematch';
 import { ECONOMY, flightReward } from './tuning';
 import { create } from 'zustand';
@@ -16,8 +17,8 @@ import { validDebrief } from './adventure';
 import { DIFFICULTIES } from './encounter-director';
 import { sortieBestKey, validSortieResult } from './sortie';
 export const input: Input = { x: 0, y: 0, boost: false, brake: false, gear: 3 };
-export function releaseInput() { input.x = 0; input.y = 0; input.boost = false; input.brake = false; input.gear = 3; input.pendingGear = 0; delete input.bank; delete input.dodge; delete input.rush; delete input.transmit; }
-export const EMPTY_HUD: HUD = { distance: 0, score: 0, bonus: 0, coins: 0, combo: 0, maxCombo: 0, speed: 144, hp: 100, maxHp: 100, altitude: 23, time: 0, theme: 'coast', variant: 0, weather: { kind: 'clear', cloud: .15, rain: 0, fog: 0, wind: 0, wet: 0, night: 0, lightning: 0, snow: false }, gear: 3, boost: 0, heat: 0, eUsed: false, eRemaining: 0, effects: [], message: '', messageEn: '', messageUntil: 0, route: '', routeEn: '', fps: 0, draws: 0, triangles: 0, metrics: emptyMetrics() };
+export function releaseInput() { input.x = 0; input.y = 0; input.boost = false; input.brake = false; input.gear = 3; input.pendingGear = 0; delete input.perk; delete input.bank; delete input.dodge; delete input.rush; delete input.transmit; }
+export const EMPTY_HUD: HUD = { distance: 0, score: 0, bonus: 0, coins: 0, combo: 0, maxCombo: 0, speed: 144, hp: 100, maxHp: 100, altitude: 23, time: 0, theme: 'coast', variant: 0, weather: { kind: 'clear', cloud: .15, rain: 0, fog: 0, wind: 0, wet: 0, night: 0, lightning: 0, snow: false }, gear: 3, boost: 0, eUsed: false, eRemaining: 0, effects: [], message: '', messageEn: '', messageUntil: 0, route: '', routeEn: '', fps: 0, draws: 0, triangles: 0, metrics: emptyMetrics() };
 let connection: Promise<IDBDatabase> | null = null;
 function database() {
     if (!connection)
@@ -150,6 +151,7 @@ export function validateResult(value: unknown): value is RunResult {
         return false;
     if (v.formation !== undefined && (v.mode !== 'endless' || v.practice || !validFormation(v.formation, v.debrief?.manualSeconds ?? 0) ||
         v.formation.points + (v.debrief?.operationBonus ?? 0) + (v.debrief?.precisionBonus ?? 0) + (v.debrief?.flowBonus ?? 0) > v.bonus)) return false;
+    if(v.fieldStamps !== undefined && !validStamps(v.fieldStamps)) return false;
     if(v.trace!==undefined && (!validTrace(v.trace) || v.trace.edition!==v.courseEdition || v.trace.score!==v.score || v.trace.seed!==v.seed || v.trace.distance!==v.distance || v.trace.plane!==v.planeId || v.trace.mode!==v.mode || v.trace.level!==v.level || v.trace.difficulty!==v.difficulty)) return false;
     if (v.bestRingStreak !== undefined && (!Number.isSafeInteger(v.bestRingStreak) || v.bestRingStreak < 0 || v.bestRingStreak > (v.metrics?.rings ?? 0))) return false;
     if (v.rush !== undefined && (!isObject(v.rush) || !Number.isSafeInteger(v.rush.uses) || v.rush.uses < 0 || v.rush.uses > 100000 || !Number.isSafeInteger(v.rush.distance) || v.rush.distance < 0 || v.rush.distance > v.distance)) return false;
@@ -249,6 +251,7 @@ export function parseSave(value: unknown): Save | null {
     for (const key of ['skins', 'skinSelected', 'landmarks', 'discoveries', 'totals', 'bests', 'upgraded', 'validFlights', 'planeDistance'])
         if (!isObject(value[key]))
             return null;
+    if (input.fieldStamps !== undefined && !validStamps(input.fieldStamps)) return null;
     if (input.modelDiscoveries !== undefined && (!Array.isArray(input.modelDiscoveries) || input.modelDiscoveries.length > 1000 || !input.modelDiscoveries.every(id => typeof id === 'string' && /^[a-z0-9_]{1,120}$/.test(id)))) return null;
     if(input.personalFlights !== undefined && (!isObject(input.personalFlights) || !Object.entries(input.personalFlights).every(([key,t])=>validTrace(t) && key===t.mode && AIRCRAFT.some(p=>p.id===t.plane)))) return null;
     if (input.dailyRecords !== undefined && !validDailyRecords(input.dailyRecords)) return null;
@@ -303,7 +306,7 @@ export function recoverPilot(raw: unknown): {save: Save; fields: string[]} | nul
         candidate[key] = value;
         return true;
     };
-    for (const key of [...Object.keys(base), 'modelDiscoveries', 'dailyRecords', 'personalFlights']) {
+    for (const key of [...Object.keys(base), 'modelDiscoveries', 'fieldStamps', 'dailyRecords', 'personalFlights']) {
         if (['schema','balanceEdition','owned','levels','selected','nickname','coins'].includes(key) || raw[key] === undefined) continue;
         const value = raw[key];
         if (keep(key, value)) continue;

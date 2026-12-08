@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { AIRCRAFT, baseSpeed, DEFAULT_SETTINGS, freshSave, stats } from '../../app/airrun/data';
-import { BOOST, DODGE, FLIGHT, POINTS, difficultyIndex, flightReward } from '../../app/airrun/tuning';
+import { DODGE, FLIGHT, POINTS, difficultyIndex, flightReward } from '../../app/airrun/tuning';
 import { readControls, validTrace } from '../../app/airrun/rematch';
 import { applyRun, ensureQuests } from '../../app/airrun/progression';
 import { parseSave, validateResult } from '../../app/airrun/state';
@@ -15,21 +15,15 @@ function field(){
 }
 const wall=(z:number,small=true):Obstacle=>({id:23,model:meta.id,position:{x:0,y:24,z},size:{x:1,y:1,z:.1},scale:{x:1,y:1,z:1},yaw:0,small,hit:false,scored:false,role:'test'});
 const sim=field(), gas={...controls(),boost:true};
-for(let i=0;i<500;i++)sim.step(1/60,gas);
-assert(sim.lockedUntil>sim.time && !sim.boosting);
-const lockedSpeed=sim.speed;
-for(let i=0;i<20;i++)sim.step(1/60,gas);
-assert(sim.speed<=lockedSpeed+1 && !sim.boosting);
-while(sim.time<sim.lockedUntil+.1)sim.step(1/60,gas);
-assert(sim.boosting && sim.boostHeat<.6);
-const hot=sim.boostHeat;sim.risk(POINTS.near,'near','pole');
-assert(sim.boostHeat<=Math.max(0,hot-BOOST.nearCooling)+1e-8);
+for(let i=0;i<1800;i++){sim.step(1/60,gas); assert(sim.boosting && sim.speed<=FLIGHT.burstLimit);}
+assert.equal(sim.hp,sim.maxHp);
+const cruise=sim.speed;for(let i=0;i<90;i++)sim.step(1/60,controls());assert(sim.speed<cruise);
 assert.equal(Math.round(baseSpeed(1e8)*stats(AIRCRAFT[0],1).speed),90);
 assert(difficultyIndex(100000)>difficultyIndex(60000));
 assert(baseSpeed(60000)<FLIGHT.baseLimit && POINTS.perfectRoll>POINTS.boostedNear && POINTS.boostedNear>POINTS.near && POINTS.near>POINTS.survey);
-const rolled=field();rolled.obstacles=[wall(2.5)];rolled.boostHeat=.75;
+const rolled=field();rolled.obstacles=[wall(2.5)];
 rolled.step(1/60,{...controls(),dodge:true});
-assert.equal(rolled.hp,rolled.maxHp);assert.equal(rolled.bonus,POINTS.perfectRoll);assert(rolled.boostHeat<.4);
+assert.equal(rolled.hp,rolled.maxHp);assert.equal(rolled.bonus,POINTS.perfectRoll);
 const first=rolled.rollStarted;
 for(let i=0;i<40;i++)rolled.step(1/60,{...controls(),dodge:true});
 assert.equal(rolled.rollStarted,first);
@@ -47,15 +41,13 @@ warning.obstacles=[wall(30,false)];
 warning.step(1/60,controls());
 assert(warning.hud(controls()).handling?.warning && cues.includes('terrain-warning'));
 assert(!warning.rescueUsed && !warning.failed);
-const cooling=field();cooling.boostHeat=.8;
-cooling.risk(POINTS.narrow,'narrow','arch');
-assert(Math.abs(cooling.boostHeat-(.8-BOOST.narrowCooling))<1e-9);
+const gates=field();
+gates.risk(POINTS.narrow,'narrow','arch');
 for(let i=0;i<3;i++){
-    cooling.pickups=[{id:100+i,kind:'ring',x:cooling.x,y:cooling.y,z:cooling.z+.35,radius:4,collected:false,risk:false}];
-    cooling.step(1/60,controls());
+    gates.pickups=[{id:100+i,kind:'ring',x:gates.x,y:gates.y,z:gates.z+.35,radius:4,collected:false,risk:false}];
+    gates.step(1/60,controls());
 }
-assert.equal(cooling.hud(controls()).ringPass?.streak,3);
-assert(Math.abs(cooling.boostHeat-(.8-BOOST.narrowCooling-BOOST.ringStreakCooling-3*BOOST.passiveCooling/60))<1e-8);
+assert.equal(gates.hud(controls()).ringPass?.streak,3);
 const rescue=field();rescue.obstacles=[wall(2,false)];rescue.step(1/60,{...controls(),dodge:true});
 assert(rescue.rescueUsed && rescue.hp===1 && !rescue.failed);
 rescue.damage(100);assert(!rescue.failed);
@@ -70,7 +62,7 @@ assert(validateResult(result) && validTrace(trace));
 assert.equal(flightReward(result.distance,result.bonus,result.coins),result.reward);
 const replay=field();
 for(const input of readControls(trace.inputStream))replay.step(1/60,input);
-for(const k of ['x','y','z','speed','boostHeat','rollStarted','bonus','hp'] as const)assert.equal(replay[k],flight[k],k);
+for(const k of ['x','y','z','speed','boost','rollStarted','bonus','hp'] as const)assert.equal(replay[k],flight[k],k);
 const saved=applyRun(ensureQuests(freshSave()),result);
 assert(parseSave(saved) && saved.personalFlights?.endless?.seed===flight.config.seed);
 assert(!saved.runs[0].trace);
@@ -96,6 +88,6 @@ assert.deepEqual(replayEvents,recordedEvents);
 assert.equal(end.reward,final.reward);
 assert(recordedEvents.includes('rescue') && recordedEvents.includes('crash'));
 assert(!validateResult({...final,trace:{...recording,mode:'daily'}}));
-console.log(JSON.stringify({overheat:true, roll:true, rescue:true, replayFrames:trace.frames,
+console.log(JSON.stringify({continuousBoostSeconds:30, roll:true, rescue:true, replayFrames:trace.frames,
     streamBytes:atob(trace.inputStream).length, storedTrace:true, generatedCourseFrames:recording.frames,
     replayedImpact:playback.impact, matchedEvents:replayEvents.length}));

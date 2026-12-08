@@ -32,17 +32,18 @@ export const DIFFICULTIES: Record<Difficulty, DifficultyProfile> = {
     standard: {
         label: '보통', en: 'NORMAL', description: '첫 구간부터 좌우·상하를 연결하는 기본 도전.',
         descriptionEn: 'Link lateral and vertical decisions from the very first section.',
-        xAmplitude: 39, altitudeDelta: 15, spacing: 166, initialLead: 365, lead: 111, speedMultiplier: 1,
+        xAmplitude: 39, altitudeDelta: 15, spacing: 166, initialLead: 302, lead: 111, speedMultiplier: 1,
     },
     expert: {
         label: '극한 비행', en: 'EXPERT', description: '짧은 판단 간격과 큰 경로 변화. 정확한 감속·회피가 필요합니다.',
         descriptionEn: 'Shorter decision gaps and stronger route changes. Brake and dodge precisely.',
-        xAmplitude: 41, altitudeDelta: 17, spacing: 151, initialLead: 335, lead: 104, speedMultiplier: 1.15,
+        xAmplitude: 41, altitudeDelta: 17, spacing: 151, initialLead: 280, lead: 104, speedMultiplier: 1.15,
     },
 };
 
 export interface ProceduralGeneration {
     procedural: true;
+    fieldFeatures?: boolean;
     difficulty: Difficulty;
     intensity: number;
     lead: number;

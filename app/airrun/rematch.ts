@@ -39,7 +39,7 @@ export class InputRecorder {
         input.x = unpackAxis(x);
         input.y = unpackAxis(y);
         if (!this.complete) return;
-        const flags = (input.boost ? FLAGS.boost : 0) | (input.brake ? FLAGS.brake : 0)
+        const flags = ((input.perk ?? 0) << 6) | (input.boost ? FLAGS.boost : 0) | (input.brake ? FLAGS.brake : 0)
             | (input.rush ? FLAGS.rush : 0) | (input.dodge ? FLAGS.dodge : 0)
             | (input.transmit ? FLAGS.transmit : 0) | (input.bank ? FLAGS.bank : 0);
         const word = x | (y << 8) | ((input.gear - 1) << 16) | (flags << 19);
@@ -74,7 +74,7 @@ function* spans(stream: string) {
         const x = raw.charCodeAt(i), y = raw.charCodeAt(i + 1);
         const high = raw.charCodeAt(i + 2) | (raw.charCodeAt(i + 3) << 8);
         const gear = (high & 7) + 1, flags = high >> 3, count = raw.charCodeAt(i + 4);
-        if (x > 254 || y > 254 || gear > 5 || flags > 63 || !count) throw Error('Invalid input span');
+        if (x > 254 || y > 254 || gear > 5 || flags > 255 || !count) throw Error('Invalid input span');
         yield { x: unpackAxis(x), y: unpackAxis(y), gear, flags, count };
     }
 }
@@ -84,6 +84,7 @@ export function* readControls(stream: string): Generator<Input> {
             x, y, gear, boost: !!(flags & FLAGS.boost), brake: !!(flags & FLAGS.brake),
             rush: !!(flags & FLAGS.rush), dodge: !!(flags & FLAGS.dodge),
             transmit: !!(flags & FLAGS.transmit), bank: !!(flags & FLAGS.bank),
+            perk: (flags >> 6 || undefined) as Input['perk'],
         };
         for (let i = 0; i < count; i++) yield { ...input };
     }
@@ -92,7 +93,7 @@ export function* readControls(stream: string): Generator<Input> {
 export function validTrace(value: unknown): value is FlightTrace {
     if (!value || typeof value !== 'object') return false;
     const t = value as FlightTrace;
-    if ((t.edition !== 8 && t.edition !== 9 && t.edition !== 10 && t.edition !== COURSE_EDITION) || !['endless', 'sortie', 'daily'].includes(t.mode)
+    if ((t.edition !== 8 && t.edition !== 9 && t.edition !== 10 && t.edition !== 11 && t.edition !== COURSE_EDITION) || !['endless', 'sortie', 'daily'].includes(t.mode)
         || !Number.isInteger(t.seed) || t.seed < 0 || t.seed > 0xffffffff || typeof t.plane !== 'string'
         || !Number.isInteger(t.level) || t.level < 1 || t.level > 20
         || !['relaxed', 'rookie', 'standard', 'expert'].includes(t.difficulty)
@@ -104,7 +105,10 @@ export function validTrace(value: unknown): value is FlightTrace {
     try {
         // Sum encoded spans without expanding a potentially very long imported recording.
         let frames = 0;
-        for (const span of spans(t.inputStream)) frames += span.count;
+        for (const span of spans(t.inputStream)) {
+            if (t.edition < 12 && span.flags > 63 || span.flags > 255) return false;
+            frames += span.count;
+        }
         return frames === t.frames;
     } catch {
         return false;

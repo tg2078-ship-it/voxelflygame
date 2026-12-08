@@ -13,6 +13,10 @@ export class RushDrive {
         this.seen.add(source);
         if (this.seen.size > 512) this.seen.delete(this.seen.values().next().value!);
         if (this.remaining > 0) return false;
+        return this.recharge(amount);
+    }
+    recharge(amount: number): boolean {
+        if (!Number.isFinite(amount) || amount <= 0) return false;
         const before = this.charge;
         this.charge = Math.min(100, this.charge + amount);
         return before < 100 && this.charge === 100;

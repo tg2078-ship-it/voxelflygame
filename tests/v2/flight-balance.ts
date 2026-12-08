@@ -32,7 +32,7 @@ for (const difficulty of Object.keys(DIFFICULTIES) as Difficulty[]) {
         }
         for (const higher of AIRCRAFT.filter(p => ECONOMY.gradeIndex[p.grade] > ECONOMY.gradeIndex[plane.grade])) {
             const high = stats(higher, 1), low = stats(plane, ECONOMY.levelCap[plane.grade]);
-            assert(['handling','accel','hp','efficiency'].filter(k => high[k as keyof typeof high] > low[k as keyof typeof low]).length >= 2);
+            assert(['handling','accel','hp','boostResponse'].filter(k => high[k as keyof typeof high] > low[k as keyof typeof low]).length >= 2);
         }
     }
 }

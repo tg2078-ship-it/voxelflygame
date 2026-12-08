@@ -53,7 +53,7 @@ export function HangarDashboard({ state, ko, launching, onLaunch, onPanel, onVie
         { label: t('출발 순항 속도', 'DEPARTURE CRUISE'), value: Math.round(cruise*current.speed), delta: Math.round(cruise*next.speed)-Math.round(cruise*current.speed), max: 350, icon: Gauge, unit: 'km/h' },
         { label: t('가속 반응', 'ENGINE RESPONSE'), value: current.accel, delta: next.accel - current.accel, max: 2.8, icon: Zap, unit: '×' },
         { label: t('조종성', 'HANDLING'), value: current.handling, delta: next.handling - current.handling, max: 2.8, icon: Compass, unit: '×' },
-        { label: t('부스트 지속', 'BOOST ENDURANCE'), value: current.efficiency, delta: next.efficiency-current.efficiency, max: 1.6, icon: Timer, unit: '×' },
+        { label: t('부스트 응답', 'BOOST RESPONSE'), value: current.boostResponse, delta: next.boostResponse-current.boostResponse, max: 1.6, icon: Timer, unit: '×' },
         { label: t('내구도', 'AIRFRAME'), value: current.hp, delta: next.hp - current.hp, max: 320, icon: Shield, unit: 'HP' },
     ];
     return <><div className={'ops-dashboard classic-hangar' + (fleetOpen ? ' compact-fleet-open' : '')}>

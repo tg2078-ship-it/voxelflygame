@@ -14,12 +14,8 @@ export const FLIGHT = {
     baseLimit: 90 / 1.15, maxBurstFactor: 1.42, difficultyDistance: 35000,
     boost: 1.35, brake: .7,
 } as const;
-export const BOOST = {
-    heatPerSecond: .155, passiveCooling: .078, brakeCooling: .16, slipstreamCooling: .10,
-    lockout: 3, restartHeat: .40, nearCooling: .25, narrowCooling: .18, ringStreakCooling: .28,
-} as const;
 export const DODGE = {
-    active: .35, cooldown: 4, perfect: .15, perfectCooling: .36, slowTime: .32, timeScale: .55,
+    active: .35, cooldown: 4, perfect: .15, slowTime: .32, timeScale: .55,
 } as const;
 export const IMPACT = {
     grace: 1.5, slowTime: .48, recoveryHeight: 5, groundThreshold: 1.5,
@@ -32,9 +28,9 @@ export const ECONOMY = {
     edition: 8, levelCap: { C: 5, B: 7, A: 9, S: 12 },
     gradeIndex: { C: 0, B: 1, A: 2, S: 3 },
     speedBase: 1.15, gradeSpeed: .035, speedStep: .013, speedReturn: .9,
-    gradeAccel: .29, gradeHandling: .23, gradeCooling: .13,
+    gradeAccel: .29, gradeHandling: .23, gradeBoostResponse: .13,
     accelSpread: .55, handlingSpread: .72,
-    accelStep: .013, handlingStep: .012, hpStep: .032, coolingStep: .008,
+    accelStep: .013, handlingStep: .012, hpStep: .032, boostResponseStep: .008,
     priceUnit: { C: 45, B: 70, A: 110, S: 160 }, priceGrowth: .04, priceRound: 5,
     legacyUnit: { C: 50, B: 80, A: 130, S: 200 },
     legacySpeedStep: .031,
@@ -45,11 +41,11 @@ export const ROUTE = {
     // Each row defines the entry spacing, side clearance and frequency ranges.
     relaxed: { interval: 315, gap: 33, moving: .08, compound: .05, pressure: .62 },
     rookie: { interval: 282, gap: 30, moving: .12, compound: .09, pressure: .82 },
-    standard: { interval: 239, gap: 23, moving: .21, compound: .19, pressure: 1 },
-    expert: { interval: 214, gap: 20.5, moving: .29, compound: .27, pressure: 1.22 },
+    standard: { interval: 225, gap: 21.5, moving: .21, compound: .19, pressure: 1 },
+    expert: { interval: 205, gap: 19.5, moving: .29, compound: .27, pressure: 1.22 },
     spacingLimit: 195, gapLimit: 15, spanClearance: 1.42, compression: .7,
     movingGrowth: .34, compoundGrowth: .42,
-    maxLeg: { relaxed: 430, rookie: 370, standard: 324, expert: 296 },
+    maxLeg: { relaxed: 430, rookie: 370, standard: 288, expert: 265 },
     cycleSeconds: 78, pushEnd: 47, rewardEnd: 63,
     rewardCrystals: 2, rewardSpacing: 1.10, restSpacing: 1.22, rewardChance: .78, restChance: .54,
     jitter: .045, compoundOffset: 34, movingOffset: 22, sideBuffer: 12,
@@ -69,3 +65,18 @@ export function coursePressure(distance: number, difficulty: 'relaxed'|'rookie'|
         compound: (profile.compound + ROUTE.compoundGrowth * (1 - ease)) * chance,
     };
 }
+
+export const FIELD = {
+    draftEvery: 4000, draftSeconds: 3, draftTimeScale: .35,
+    firstFeature: 1650, featureJitter: 480, featureEvery: 5000, featureLength: 1350,
+    featurePasses: 3, featureAward: 850, chasePace: .96, warningDistance: 265,
+    hazardRadius: 9, hazardHeight: 7, hazardOffset: 9, hazardAward: 160, hazardDamage: 14,
+    escapeFactor: .74, verticalEscape: .5, bypassFactor: 2.5,
+    rollRecovery: .72, brakingRudder: 1.22, response: 1.35, magnet: 7,
+    ringAward: 90, crystalAward: 65, rollAward: 220, repair: 30, shieldSeconds: 25, rushCharge: 72,
+    approach: { minLeg:135, modelWidth:27, modelDepth:36, flankHeight:33, roofClearance:9, wingMargin:6,
+        trials:3, secondChance:.62, riseThreshold:28, maxEmpty:215, introClear:145,
+        infillWidth:27, infillDepth:36, infillHeight:39, beginnerEmpty:290, beginnerMargin:5, sideBias:8, flightFloor:15, seamFraction:.60, stationShift:34 },
+    skylineCell: 86, skylineClearance: 16, skylineHeight: 28, skylineHeightVariation: 17,
+    skylineWidth: 37, skylineDepth: 45, densityRadius: 44,
+} as const;

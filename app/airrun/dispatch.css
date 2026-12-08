@@ -204,11 +204,11 @@
 @keyframes sector-approach {0%,32%{border-color:var(--sector-color);box-shadow:0 3px 18px color-mix(in srgb,var(--sector-color) 25%,transparent)}}
 .reduced-motion .f6-topbar .region-entry,.reduced-motion .f6-topbar .region-entry::after{animation:none}
 .maneuver-strip{position:absolute;left:2.8%;bottom:clamp(125px,19vh,230px);width:136px;padding:7px 10px;color:#e5f4e9;background:linear-gradient(110deg,#102a35ee,#142f3ad4);border-left:2px solid #80d8c4;border-radius:2px 6px 6px 2px;font:600 11px/1.4 sans-serif;pointer-events:none;font-variant-numeric:tabular-nums}
-.maneuver-strip>div{display:flex;align-items:center;gap:5px}.maneuver-strip>div>b{margin-left:auto}.maneuver-strip>i{display:block;height:3px;margin:3px 0 5px;background:#697e814d}.maneuver-strip>i>b{display:block;height:100%;background:#ffc773}.maneuver-strip kbd{color:#9ae1d0}.maneuver-strip strong{display:block;color:#ffcc82}.maneuver-strip.locked,.maneuver-strip.warning{border-color:#ff947a}
-@media(pointer:coarse) and (orientation:landscape){.maneuver-strip{left:50%;top:auto;bottom:4px;transform:translateX(-50%);display:flex;align-items:center;width:auto;gap:8px;padding:4px 8px;font-size:10px}.maneuver-strip>i{display:none}.maneuver-strip strong{max-width:95px}}
+.maneuver-strip>div{display:flex;align-items:center;gap:5px}.maneuver-strip>div>b{margin-left:auto}.maneuver-strip kbd{color:#9ae1d0}.maneuver-strip strong{display:block;color:#ffcc82}.maneuver-strip.warning{border-color:#ff947a}
+@media(pointer:coarse) and (orientation:landscape){.maneuver-strip{left:50%;top:auto;bottom:4px;transform:translateX(-50%);display:flex;align-items:center;width:auto;gap:8px;padding:4px 8px;font-size:10px}.maneuver-strip strong{max-width:95px}}
 .flight-deck .maneuver-strip {width:150px;white-space:nowrap}
 .flight-deck .maneuver-strip kbd {display:inline-grid;place-items:center;min-width:18px;width:18px;height:16px;padding:0;border:1px solid #84b4bc7a;border-radius:3px;font:600 10px/1 monospace}
-.maneuver-strip.warning strong,.maneuver-strip.locked strong {white-space:normal}
+.maneuver-strip.warning strong {white-space:normal}
 @media(pointer:coarse) and (orientation:landscape){.flight-deck .maneuver-strip{width:auto}}
 
 .airrun-eleven .rally-clock {gap:8px;padding:5px 9px;border-left:2px solid #88eac6;border-radius:4px;background:linear-gradient(110deg,#0c2531f2,#17333dea);font-variant-numeric:tabular-nums}
@@ -358,3 +358,26 @@ dialog.pause-backdrop .pause-panel {max-height:100%;overflow:auto}
 @media (pointer: coarse) {
     .airrun .classic-hangar button {min-width:44px;min-height:44px}
 }
+
+.safe-cockpit .field-readout {display:flex;align-items:center;align-self:flex-start;gap:12px;min-width:0;max-width:100%;padding:9px 13px;color:#f6fbf4;background:#172d36f5;border:1px solid #739590;border-left:4px solid #82d6bc;border-radius:4px;text-shadow:none}
+.field-readout>svg {width:20px;flex:none;color:#9ce4c3}.field-readout>div {min-width:0}.field-readout strong,.field-readout small {display:block}.field-readout strong {font-size:15px;line-height:1.22}.field-readout small {font-size:11px;line-height:1.35;color:#d9e6dc}.field-readout>b {text-align:right;margin-left:auto;font:600 19px/1.1 ui-monospace,monospace;white-space:nowrap}
+.safe-cockpit .field-readout.hazard {border-color:#b6915e;background:#302a21f7}.field-readout.hazard svg {color:#ffc477}.field-splits {display:flex;gap:3px;margin-top:4px}.field-splits i {flex:1;height:3px;background:#455e60}.field-splits .clear,.field-readout.won .field-splits i {background:#8ae3b8}
+.safe-cockpit .field-draft {position:absolute;pointer-events:auto;bottom:calc(84px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(560px,90%);padding:8px;background:#112730f7;border:1px solid #668b8a;border-radius:6px;text-shadow:none;color:#f0f6ec}
+.field-draft header,.field-draft>div,.field-draft button {display:flex;align-items:center;gap:6px}.field-draft header {padding:0 2px 6px;color:#b4e6d4}.field-draft header small {margin-left:auto;font-variant-numeric:tabular-nums}.field-draft button {min-width:0;flex:1;align-self:stretch;padding:6px 8px;text-align:left;background:#203a44;border:1px solid #60858b;color:#f7f6e9;border-radius:3px;cursor:pointer}.field-draft button:hover,.field-draft button:focus-visible {background:#34545a;outline:2px solid #b4ead5}.field-draft button:active {transform:translateY(1px)}.field-draft kbd {font:600 12px/1.3 monospace;color:#ffd68d}.field-draft button b,.field-draft button small {display:block;line-height:1.3}.field-draft button b {font-size:13px}.field-draft button small {font-size:11px;color:#d3e3dc}
+.field-stamps span {display:inline-flex;align-items:center;gap:5px;padding:5px 8px;color:#a9e4c8}
+@media (max-height:500px) and (orientation:landscape) {
+    .safe-cockpit .field-draft {width:min(490px,calc(100% - 300px));bottom:64px;padding:4px}
+    .field-draft header {font-size:11px;padding:0 3px 3px}.field-draft button {padding:3px 5px}.field-draft button b {font-size:11px}.field-draft button small {font-size:10px}
+    .safe-cockpit .field-readout {padding:5px 7px;gap:5px}.field-readout strong {font-size:12px}.field-readout small {font-size:10px}.field-readout>b {font-size:14px}
+}
+.safe-cockpit .field-nav {align-self:flex-start;min-width:0;max-width:100%;background:#102631ed;border:1px solid #76999770;border-radius:4px;overflow:hidden;border-top:2px solid var(--sector-color,#92d4c2)}
+.safe-cockpit .field-nav .course-callout {background:none;border:0;border-radius:0;box-shadow:none}
+.field-nav ol {display:flex;justify-content:center;margin:0;padding:4px 8px;list-style:none;background:#203d46b8;gap:11px}
+.field-nav li {display:flex;gap:4px;align-items:center;color:#c3d7d6;font-size:11px;white-space:nowrap}.field-nav li:first-child {color:#ffdd9b}.field-nav li span {font:600 15px/1 system-ui}
+.airrun .safe-cockpit .f6-brand .field-odometer {display:block;font:600 16px/1.1 ui-monospace,monospace;letter-spacing:-.06em;white-space:nowrap}
+.airrun .safe-cockpit .field-odometer small {display:block;font:500 10px/1.1 system-ui;color:#bdd8d5;letter-spacing:0;margin-top:3px}
+@media (max-height:500px) {
+    .airrun .safe-cockpit .f6-brand .field-odometer {font-size:12px}
+    .field-nav ol {padding:2px 4px;gap:7px}.field-nav li {font-size:9px}.field-nav li span {font-size:12px}
+}
+@media (max-width:670px) { .airrun .safe-cockpit .f6-brand .field-odometer {display:none} }

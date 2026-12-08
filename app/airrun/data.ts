@@ -2,7 +2,7 @@ import { ECONOMY, FLIGHT } from './tuning';
 import type { Aircraft, Theme, Settings, PracticeConfig, Metrics, Save, ThemeId, WeatherKind } from './types';
 export const VERSION = '15.0.0';
 export const AIRFRAME_REVISION = 'atelier-2';
-export const COURSE_EDITION = 11;
+export const COURSE_EDITION = 12;
 export const WORLD_IMAGE_REVISION = 'v13-flightworks';
 export const AIRCRAFT: Aircraft[] = [
     {
@@ -430,7 +430,7 @@ export function stats(p: Aircraft, level: number) {
         accel: 1 + ECONOMY.accelSpread * (p.accel - 1) + grade * ECONOMY.gradeAccel + steps * ECONOMY.accelStep,
         handling: 1 + ECONOMY.handlingSpread * (p.handling - 1) + grade * ECONOMY.gradeHandling + steps * ECONOMY.handlingStep,
         hp: Math.round(p.hp * (1 + steps * ECONOMY.hpStep)),
-        efficiency: 1 + grade * ECONOMY.gradeCooling + steps * ECONOMY.coolingStep,
+        boostResponse: 1 + grade * ECONOMY.gradeBoostResponse + steps * ECONOMY.boostResponseStep,
     };
 }
 export function upgradeCost(p: Aircraft, level: number) {

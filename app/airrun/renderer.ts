@@ -1,6 +1,6 @@
 import {setAirframeFinish} from './airframe-finish';
 import {sameFlight} from './rematch';
-import {DODGE} from './tuning';
+import { DODGE, FIELD } from './tuning';
 import { CourseBeacons } from './course-beacons';
 import { personalRival } from './mastery';
 import { projectGuidance, projectRingSight } from './guidance-projection';
@@ -48,7 +48,7 @@ function previewVisible(element: HTMLElement) {
     return previewIntersects(rect, clip);
 }
 import { DEPARTURE, hangarEntryPhase, takeoffDistance, readFlightPose, interpolateFlightPose, presentsFlight, airportVisible, type FlightPose } from './flight-presentation';
-import type { Phase } from './types';
+import type { Phase, Settings } from './types';
 export class AirrunRenderer {
     insignia: ChapterInsignia | null = null;
     renderer: T.WebGLRenderer;
@@ -91,6 +91,7 @@ export class AirrunRenderer {
     lastCloud = -1;
     cloudClock: 'flight' | 'lobby' | '' = '';
     gearRetraction = 0;
+    private needsPresentation = false;
     lastQuality = '';
     takeoffTime = 0;
     crashTime = 0;
@@ -264,6 +265,11 @@ export class AirrunRenderer {
                     s.resume();
                 return;
             }
+            if (s.phase==='flying' && this.sim?.loadout.offer && /^(Digit|Numpad)[123]$/.test(code)) {
+                e.preventDefault();
+                if (!e.repeat) input.perk=Number(code.slice(-1)) as 1|2|3;
+                return;
+            }
             if (code === 'KeyR' && !e.repeat && s.phase === 'flying' && this.sim?.formation?.hud()?.offer) {
                 e.preventDefault();
                 input.transmit = true;
@@ -363,6 +369,7 @@ export class AirrunRenderer {
     resize() {
         if (this.disposed)
             return;
+        this.needsPresentation = true;
         const w = this.renderer.domElement.clientWidth || innerWidth, h = this.renderer.domElement.clientHeight || innerHeight;
         this.renderer.setSize(w, h, false);
         this.composer.setSize(w, h);
@@ -791,7 +798,7 @@ export class AirrunRenderer {
         if (sim)
             sim.config.settings = s.save.settings;
         if (sim && s.phase === 'flying' && !this.hyperPreparing) {
-            this.accumulator += dt * (!s.save.settings.reducedMotion && sim.time < sim.slowUntil ? DODGE.timeScale : 1);
+            this.accumulator += dt * (sim.loadout.offer ? FIELD.draftTimeScale : !s.save.settings.reducedMotion && sim.time < sim.slowUntil ? DODGE.timeScale : 1);
             while (this.accumulator >= 1 / 60) {
                 this.previousPose = readFlightPose(sim);
                 sim.step(1 / 60, input);
@@ -818,7 +825,7 @@ export class AirrunRenderer {
                 s.settle(sim.result());
         }
         this.presentationElapsed += dt;
-        if (s.save.settings.targetFPS === 30 && Math.floor(ms / 33.333) === Math.floor((ms - dt * 1000) / 33.333)) return;
+        if (!this.needsPresentation && s.save.settings.targetFPS === 30 && Math.floor(ms / 33.333) === Math.floor((ms - dt * 1000) / 33.333)) return;
         dt = Math.min(.16, this.presentationElapsed); this.presentationElapsed = 0;
         const running = !!sim && (presentsFlight(s.phase, this.streamResume) || s.phase === 'paused' && s.pausedPhase !== 'takeoff');
         const takingOff = s.phase === 'takeoff' || s.phase === 'paused' && s.pausedPhase === 'takeoff';
@@ -914,34 +921,7 @@ export class AirrunRenderer {
         const quiet = ms >= (this.previewQuietUntil ?? 0) && !this.dragPoints?.size && !this.held?.size && !hasInput;
         const previewBudget = (this.lastRenderMilliseconds ?? 0) < 1000 / s.save.settings.targetFPS * .7 || ms - (this.lastPreviewWork ?? -Infinity) >= 1800;
         if (this.studio?.tick(inLobby, ms, quiet && previewBudget)) this.lastPreviewWork = ms;
-        const targetFPS = s.save.settings.targetFPS;
-        this.render(ms / 1000);
-        this.frames++;
-        if (ms - this.fpsStart >= 1000) {
-            this.fps = this.frames * 1000 / (ms - this.fpsStart);
-            this.fpsStart = ms;
-            this.frames = 0;
-            if (s.save.settings.adaptiveResolution && s.phase === 'flying') {
-                this.fpsLowTime = this.fps < targetFPS * .78 ? this.fpsLowTime + 1 : Math.max(0, this.fpsLowTime - 1);
-                const floor = resolutionFloor(s.save.settings, devicePixelRatio);
-                if (this.fpsLowTime >= 3 && this.pixelScale > floor) {
-                    this.pixelScale = Math.max(floor, this.pixelScale - .12);
-                    this.renderer.setPixelRatio(this.pixelScale);
-                    this.composer.setPixelRatio(this.pixelScale);
-                    this.resize();
-                    this.fpsLowTime = 0;
-                }
-                this.fpsGoodTime = this.fps > targetFPS * .93 ? this.fpsGoodTime + 1 : 0;
-                const max = renderPixelRatio(s.save.settings, devicePixelRatio);
-                if (this.fpsGoodTime >= 12 && this.pixelScale < max) {
-                    this.pixelScale = Math.min(max, this.pixelScale + .08);
-                    this.renderer.setPixelRatio(this.pixelScale);
-                    this.composer.setPixelRatio(this.pixelScale);
-                    this.resize();
-                    this.fpsGoodTime = 0;
-                }
-            }
-        }
+        this.presentFrame(ms, s.save.settings, s.phase === 'flying');
         if (sim && !sim.config.practice && s.phase === 'flying' && sim.metrics.themeTime[sim.theme === 'korea' ? `korea:${sim.variant}` : sim.theme] >= 20 && this.lastScreenshotKey !== (sim.theme === 'korea' ? `korea:${sim.variant}` : sim.theme)) {
             this.photoTimer += dt;
             if (this.photoTimer > 1)
@@ -1045,7 +1025,7 @@ export class AirrunRenderer {
             this.camera.position.y += Math.cos(pose.motionTime * 110) * sim.shake * .18;
         }
         if (sim.boost > .02 && !reduced) {
-            const intensity = (.008 + sim.boostHeat * .018) * sim.boost;
+            const intensity = .014 * sim.boost;
             this.camera.position.x += Math.sin(sim.motionTime * 71) * intensity;
             this.camera.position.y += Math.cos(sim.motionTime * 83) * intensity * .7;
         }
@@ -1158,6 +1138,39 @@ export class AirrunRenderer {
         this.grade.uniforms.uE.value = sim?.eRemaining ? Math.min(1, sim.eRemaining) : 0;
         this.grade.uniforms.uRain.value = w.rain;
         this.grade.uniforms.uReduced.value = +useAirrun.getState().save.settings.reducedMotion;
+    }
+    presentFrame(ms: number, settings: Settings, flying: boolean) {
+        const targetFPS = settings.targetFPS;
+        this.frames++;
+        if (ms - this.fpsStart >= 1000) {
+            this.fps = this.frames * 1000 / (ms - this.fpsStart);
+            this.fpsStart = ms;
+            this.frames = 0;
+            if (settings.adaptiveResolution && flying) {
+                this.fpsLowTime = this.fps < targetFPS * .78 ? this.fpsLowTime + 1 : Math.max(0, this.fpsLowTime - 1);
+                const floor = resolutionFloor(settings, devicePixelRatio);
+                if (this.fpsLowTime >= 3 && this.pixelScale > floor) {
+                    this.pixelScale = Math.max(floor, this.pixelScale - .12);
+                    this.renderer.setPixelRatio(this.pixelScale);
+                    this.composer.setPixelRatio(this.pixelScale);
+                    this.resize();
+                    this.fpsLowTime = 0;
+                }
+                this.fpsGoodTime = this.fps > targetFPS * .93 ? this.fpsGoodTime + 1 : 0;
+                const max = renderPixelRatio(settings, devicePixelRatio);
+                if (this.fpsGoodTime >= 12 && this.pixelScale < max) {
+                    this.pixelScale = Math.min(max, this.pixelScale + .08);
+                    this.renderer.setPixelRatio(this.pixelScale);
+                    this.composer.setPixelRatio(this.pixelScale);
+                    this.resize();
+                    this.fpsGoodTime = 0;
+                }
+            }
+        }
+        // A WebGL canvas resize clears the drawing buffer. Present after the
+        // adaptive scaler so the browser never composites the cleared frame.
+        this.render(ms / 1000);
+        this.needsPresentation = false;
     }
     render(time: number) { const began = performance.now(); this.grade.uniforms.uTime.value = time; this.renderer.info.reset(); this.composer.render(); this.lastRenderMilliseconds = performance.now() - began; }
     captureDiscovery() {

@@ -87,11 +87,11 @@ check(terrainCounts[0] < terrainCounts[1] && terrainCounts[1] < terrainCounts[2]
 const sim = createSim({mode: 'daily'}); sim.obstacles = []; sim.encounters = []; sim.pickups = []; sim.nextStart = 1e9;
 const control = controls(); control.boost = true;
 for (let frame = 0; frame < 300; frame++) sim.step(1 / 60, control);
-check(sim.boost > .99 && sim.boostHeat > .7 && sim.hp === sim.maxHp && !sim.failed, 'sustained boost builds heat and exhaust without hull damage before lockout');
+check(sim.boost > .99 && sim.boosting && sim.hp === sim.maxHp && !sim.failed, 'sustained boost produces exhaust without hull damage');
 const fx = new FlightFX(scene); fx.update(sim, .1, new T.Group(), [], 'balanced');
 check(fx.exhaust.visible && fx.vapourHistory.length > 0 && fx.rainGeometry.drawRange.count === GRAPHICS.balanced.rainDrops, 'blue boost and quality particle budgets');
 control.boost = false; for (let frame = 0; frame < 660; frame++) sim.step(1 / 60, control);
-check(sim.boost < .01 && sim.boostHeat < .01, 'released boost fades to normal output'); fx.dispose();
+check(sim.boost < .01 && !sim.boosting, 'released boost fades to normal output'); fx.dispose();
 for (const sensitivity of [.5, 1, 1.5]) {
     const test = createSim({ settings: { ...DEFAULT_SETTINGS, sensitivity } }); test.obstacles = []; test.encounters = []; test.pickups = []; test.nextStart = 1e9;
     const move = controls(); move.x = move.y = 1; for (let frame = 0; frame < 1200; frame++) test.step(1 / 60, move);

@@ -1,4 +1,5 @@
-import { ROUTE } from './tuning';
+import { featureAt } from './field-course';
+import { FIELD, ROUTE } from './tuning';
 import type { ThemeId, Placement, RoutePoint, Encounter, Pickup, ItemKind, AssetMeta } from './types';
 import { encounterFamily, scenicDistrict } from './environment-palette';
 import { isWatercraft } from './model-kind';
@@ -211,7 +212,11 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
     let previous = from;
     for (let j = 0; j < p.steps.length; j++) {
         const stepFamily = j === 0 ? family : encounterFamily(k, variant, serial + j, catalog.byId, patternIndex + Math.floor(hash(seed + (serial * 31 + j) * 479) * 12));
-        const [action, safeX, safeY] = p.steps[j], z = start + lead + offsets[j];
+        const [requestedAction, safeX, safeY] = p.steps[j], z = start + lead + offsets[j];
+        const feature=p.generation?.fieldFeatures ? featureAt(seed,z) : undefined;
+        let action=requestedAction;
+        if (feature?.id==='span') action=j%2 ? 'bridge':'arch';
+        if (feature?.id==='chase') action=j%2 ? 'slalom':'wall';
         const technical = p.generation?.difficulty === 'standard' || p.generation?.difficulty === 'expert';
         const x = safeX * (technical ? (k === 'coast' ? .56 : .62) : .53) + (rand() - .5) * 2;
         // Keep a wing-safe lane even when the course marker is near the centre.
@@ -410,6 +415,48 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
             if (inside) plot(pillar.id, x, point.z + (roll - .5) * 36, scale, 'route shoulder');
         }
     }
+    // Use the space between gates as an approach. A low roof rewards an early
+    // climb; on a turn the outer structure occupies the unused part of the lane.
+    const technical = p.generation?.difficulty==='standard' || p.generation?.difficulty==='expert';
+    const margin = FIELD.approach.wingMargin + (technical ? 0 : FIELD.approach.beginnerMargin);
+    if (p.generation) {
+        const spec=FIELD.approach;
+        const hard=p.generation.difficulty==='expert';
+        let prev={x:from.x,y:from.y,z:start};
+        for (const [index,gate] of route.entries()) {
+            const begin=prev; prev=gate;
+            if (gate.role==='orientation' || gate.z-begin.z<spec.minLeg) continue;
+            const noise=hash(seed+serial*941+index*709);
+            const stations=hard || (technical && noise<spec.secondChance) ? [.31,.72] : [.53];
+            for (const [j,station] of stations.entries()) {
+                const t=station+(noise-.5)*.12, z=mix(begin.z,gate.z,t);
+                const u=clamp((z-begin.z-60)/Math.max(1,gate.z-begin.z-120),0,1);
+                const cx=mix(begin.x,gate.x,u*u*(3-2*u)), cy=mix(begin.y,gate.y,u*u*(3-2*u));
+                const below=technical && cy>=spec.riseThreshold && noise+j>.7 && j===0;
+                const flankModels = k === 'waterfall'
+                    ? [family.spire, 'lookout_tower', 'pine_tree_single', 'rocky_ridge']
+                    : [family.spire, pillarModels[k], family.wall];
+                const deck = below ? [family.roof, place.working[0], family.wall] : flankModels;
+                const firstSide=Math.abs(cx)>spec.sideBias ? (cx>0?-1:1) : (hash(seed+z*.47)>.5?1:-1);
+                for (let attempt=0;attempt<spec.trials;attempt++) {
+                    const side=attempt===1?-firstSide:firstSide;
+                    const model=deck[(index+j+attempt)%deck.length], meta=catalog.byId.get(model);
+                    if (!meta) continue;
+                    const size = meta.bounds.size;
+                    const flank = cx + side * (span * .34 + margin + attempt);
+                    const height = below
+                        ? cy - groundAt(cx,z,k,seed,variant) - spec.roofClearance
+                        : spec.flankHeight + noise * 9;
+                    if (height < 7) continue;
+                    const scale = Math.min(height / size[1], spec.modelWidth / size[0], spec.modelDepth / size[2]);
+                    const edge = side > 0 ? meta.bounds.min[0] : meta.bounds.max[0];
+                    const x = below ? cx : flank - edge * scale;
+                    if (x + meta.bounds.max[0] * scale < -AIRSPACE.softEdge || x + meta.bounds.min[0] * scale > AIRSPACE.softEdge) continue;
+                    if (plot(model,x,z,scale,below?'approach rooftop':'approach bend')) break;
+                }
+            }
+        }
+    }
     const village = k === 'village' || k === 'korea' && variant === 1;
     // Architecture is grouped into recognisable places with deliberate breathing
     // room. Opposing, evenly spaced exhibition rows flatten the entire world.
@@ -498,6 +545,39 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         const landscape = rooted(naturalModel.id, side * (AIRSPACE.halfWidth + 27), z, scale, 'landscape transition', hash(seed + cell * 31) * .4, false);
         landscape.collision = false;
     }
+    // Fill gaps at cockpit height with the local skyline. Setbacks take the
+    // entire mesh bounds into account, including asymmetrical cliff assets.
+    const horizons: Record<ThemeId, readonly string[]> = {
+        coast:['sea_stacks','stormworn_sea_cave','rocky_headland_lighthouse'],
+        village:['hilltop_stone_silo_farm','village_church','village_grain_mill'],
+        city:['triangular_office_tower','curved_glass_office_plaza','tower_block'],
+        ice:['ice_canyon_needle_pair','glacier_cliff','blue_ice_cathedral'],
+        desert:['mesa_cliff','sandstone_spire','wind_carved_canyon_citadel'],
+        forest:['mountain_peak','mountain_forest_firewatch','rocky_ridge'],
+        farm:['farm_water_tower','hilltop_stone_silo_farm','grain_silo'],
+        korea:variant===0 ? ['tower_block','seoul_tower'] : variant===3 ? ['sea_stacks','coastal_bridge'] : ['mountain_temple_main_hall','fortress_wall_gate','rocky_ridge'],
+        river:['rocky_ridge','misty_lake_rock_islets','waterfall_cliff'],
+        landmark:['cliffside_castle','mountain_peak','natural_arch'],
+        aurora:['glacier_cliff','frozen_waterfall_gorge','jagged_ice_spire'],
+        volcano:['columnar_basalt_outcrop','mesa_cliff','rocky_ridge'],
+        waterfall:['alpine_waterfall_traverse','waterfall_cliff','fern_basalt_grotto'],
+    };
+    const skyline = horizons[k];
+    for (let cell=Math.ceil(start/FIELD.skylineCell);cell*FIELD.skylineCell < start+length;cell++) {
+        const roll=hash(seed+cell*823);
+        const z=clamp((cell+.18+.58*roll)*FIELD.skylineCell,start+8,start+length-8);
+        if (placements.some(q=>Math.abs(z-q.z)<FIELD.densityRadius && Math.abs(q.x)<76 &&
+            catalog.byId.get(q.model)!.bounds.size[1]*q.sy>=18)) continue;
+        const meta=catalog.byId.get(skyline[Math.floor(hash(seed+cell*991)*skyline.length)]);
+        if (!meta) continue;
+        const side=hash(seed+cell*409)<.5?-1:1;
+        const scale=Math.min(FIELD.skylineWidth/meta.bounds.size[0],FIELD.skylineDepth/meta.bounds.size[2]);
+        const height=(FIELD.skylineHeight+roll*FIELD.skylineHeightVariation)/meta.bounds.size[1];
+        const groundX=side*(AIRSPACE.halfWidth+FIELD.skylineClearance+roll*6) -
+            (side>0?meta.bounds.min[0]:meta.bounds.max[0])*Math.min(height,scale);
+        const outcrop=rooted(meta.id,groundX,z,Math.min(height,scale), 'sector skyline',0,false);
+        outcrop.collision=false;
+    }
     if (city) {
         const track = catalog.byId.get('rail_track');
         if (track) {
@@ -512,6 +592,55 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         for (let n = 0; n < 4; n++) {
             const car = plot(n === 2 && catalog.byId.has('articulated_city_bus') ? 'articulated_city_bus' : 'road_car', n % 2 ? -5 : 5, start + 70 + n * (length - 150) / 4, 1, 'moving', n % 2 ? Math.PI : 0);
             if (car) { car.small = true; car.move = { axis: 'z', amplitude: 32, frequency: .19, phase: rand() * 6 }; }
+        }
+    }
+    if (p.generation) {
+        const spec=FIELD.approach;
+        const occupied=placements.filter(q=>{
+            if (!q.collision || q.role==='foundation') return false;
+            const meta=catalog.byId.get(q.model)!, b=meta.motionBounds??meta.bounds;
+            const box=transformBox(b.min.map((v,i)=>(v+b.max[i])/2),b.size,q,{x:q.sx,y:q.sy,z:q.sz},q.yaw);
+            return box.max.y>=15 && box.min.y<AIRSPACE.ceiling && box.max.x>=-AIRSPACE.halfWidth && box.min.x<=AIRSPACE.halfWidth;
+        }).map(q=>q.z).sort((a,b)=>a-b);
+        const edge = serial === 1 ? start + spec.introClear : start;
+        const markers = [edge, ...occupied.filter(z => z > edge && z < start + length), start + length];
+        const slimLandmarks: Partial<Record<ThemeId, string>> = {
+            farm: 'farm_water_tower', ice: 'polar_lighthouse', aurora: 'polar_lighthouse',
+            waterfall: 'lookout_tower', forest: 'pine_tree_single', river: 'lookout_tower',
+        };
+        const models = [...new Set([pillarModels[k], slimLandmarks[k], family.spire, family.wall])];
+        const fillAt = (z: number) => {
+            const next = knots.findIndex(p => p.z >= z);
+            if (next < 1) return false;
+            const a = knots[next - 1], b = knots[next];
+            const cx = mix(a.x, b.x, clamp((z - a.z) / Math.max(1, b.z - a.z), 0, 1));
+            const outside = cx > 0 ? -1 : 1;
+            for (const direction of [outside, -outside]) {
+                for (const id of models) {
+                    const meta = id && catalog.byId.get(id);
+                    if (!meta) continue;
+                    const size = meta.bounds.size;
+                    const scale = Math.min(spec.infillWidth / size[0], spec.infillDepth / size[2], spec.infillHeight / size[1]);
+                    const inner = cx + direction * (span * .34 + margin + 2);
+                    if (Math.abs(inner) > AIRSPACE.softEdge) continue;
+                    const x = inner - (direction > 0 ? meta.bounds.min[0] : meta.bounds.max[0]) * scale;
+                    if (groundAt(x, z, k, seed, variant) + size[1] * scale < spec.flightFloor) continue;
+                    if (plot(meta.id, x, z, scale, 'approach landmark')) return true;
+                }
+            }
+            return false;
+        };
+        for (let i = 1; i < markers.length; i++) {
+            const distance = markers[i] - markers[i - 1];
+            // Two adjacent districts both contribute to the gap at their shared edge.
+            const seam = (i === 1 && serial > 1) || i === markers.length - 1;
+            const spacing = (technical ? spec.maxEmpty : spec.beginnerEmpty) * (seam ? spec.seamFraction : 1);
+            const intervals = Math.ceil(distance / spacing);
+            for (let j = 1; j < intervals; j++) {
+                const station = markers[i - 1] + distance * j / intervals;
+                const shift = Math.min(spec.stationShift, distance / intervals / 3);
+                if (!fillAt(station) && !fillAt(station + shift)) fillAt(station - shift);
+            }
         }
     }
     return { entry: { x: from.x, y: from.y }, id: p.id, title: p.name, en: p.en, theme: k, variant, start, length, route, placements, pickups, passed: new Set() };

@@ -1,3 +1,4 @@
+import { FieldEffects } from './field-effects';
 import * as T from 'three';
 import { GRAPHICS } from './graphics';
 import { hash, clamp } from './data';
@@ -73,9 +74,10 @@ export class FlightFX {
     private emitterOrigin = new T.Vector3();
     private exhaustRotation = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2);
     environment: EnvironmentFX;
+    private readonly field = new FieldEffects();
     constructor(scene: T.Scene, catalog?: Map<string, AssetMeta>) {
         scene.add(this.root);
-        this.root.add(this.formation.root, this.recordLine);
+        this.root.add(this.formation.root, this.recordLine, this.field.root);
         this.environment = new EnvironmentFX(this.root, catalog);
         const specs: [
             ItemKind,
@@ -172,16 +174,16 @@ export class FlightFX {
         this.shieldWire = new T.Mesh(new T.IcosahedronGeometry(1.005, 1), new T.MeshBasicMaterial({ color: '#6bdeef', wireframe: true, transparent: true, opacity: .24, blending: T.AdditiveBlending, depthWrite: false }));
         this.root.add(this.shield, this.shieldWire);
         this.exhaustMaterial = new T.ShaderMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide,
-            uniforms: { uTime: { value: 0 }, uBlue: { value: 1 }, uHeat: { value: 0 }, uReduced: { value: 0 } },
+            uniforms: { uTime: { value: 0 }, uBlue: { value: 1 }, uThrust: { value: 0 }, uReduced: { value: 0 } },
             vertexShader: `varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-            fragmentShader: `varying vec2 vUv;uniform float uTime,uBlue,uHeat,uReduced;
+            fragmentShader: `varying vec2 vUv;uniform float uTime,uBlue,uThrust,uReduced;
                 void main(){float clock=uTime*(1.-uReduced);float axial=vUv.y;
                 float taper=1.-smoothstep(.48,1.,axial);
                 float bands=pow(.5+.5*cos(axial*34.-clock*19.),5.);
                 float flutter=.93+.07*sin(clock*47.+axial*21.);
                 vec3 cold=mix(vec3(.75,1.,1.3),vec3(.055,.38,1.1),smoothstep(.08,.88,axial));
                 vec3 hot=mix(vec3(1.5,.91,.38),vec3(1.1,.18,.015),axial);
-                vec3 color=mix(hot,cold,uBlue)*(1.+bands*(.22+uHeat*.24));
+                vec3 color=mix(hot,cold,uBlue)*(1.+bands*(.22+uThrust*.24));
                 gl_FragColor=vec4(color,taper*(.44+bands*.16)*flutter);}` });
         this.exhaust = new T.Mesh(new T.ConeGeometry(.52, 5, 8, 1, true), this.exhaustMaterial);
         this.root.add(this.exhaust);
@@ -224,6 +226,7 @@ export class FlightFX {
         const emitter = renderPose ?? { x: sim.x, y: sim.y, z: sim.z };
         const localZ = sim.z - emitter.z;
         this.time += dt;
+        this.field.update(sim,motionTime);
         const line = sim.recordLine;
         this.recordLine.visible = line !== undefined && line > emitter.z - 35 && line < emitter.z + Math.max(320, sim.speed * 10);
         if (this.recordLine.visible) this.recordLine.position.z = sim.z - line!;
@@ -281,7 +284,7 @@ export class FlightFX {
         this.exhaust.scale.setScalar(sim.eRemaining > 0 ? 1.1 + (reduced ? 0 : Math.sin(sim.time * 43) * .08) : .55 + sim.boost * .42);
         this.exhaustMaterial.uniforms.uTime.value = motionTime;
         this.exhaustMaterial.uniforms.uBlue.value = +(sim.eRemaining > 0 || sim.boost > .08);
-        this.exhaustMaterial.uniforms.uHeat.value = sim.boostHeat;
+        this.exhaustMaterial.uniforms.uThrust.value = sim.boost;
         this.exhaustMaterial.uniforms.uReduced.value = +reduced;
         const damaged = sim.hp / sim.maxHp < .65 || sim.failed;
         this.smokeTrace.update({ x: emitter.x, y: emitter.y, z: emitter.z - 3 }, this.time, damaged);

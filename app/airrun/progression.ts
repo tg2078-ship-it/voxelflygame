@@ -152,6 +152,7 @@ export function applyRun(s: Save, r: RunResult): Save {
         q.detail = v.detail;
     }
     const m = r.metrics;
+    if (r.fieldStamps?.length) next.fieldStamps = [...new Set([...(s.fieldStamps ?? []), ...r.fieldStamps])];
     next.modelDiscoveries = [...new Set([...(next.modelDiscoveries ?? []), ...(r.discoveredModels ?? [])])];
     if (m.distance >= 500 || m.time >= 30) {
         next.tickets = Math.min(3, next.tickets + 1);

@@ -1,9 +1,11 @@
+import { indexEventAudio } from './index-event-audio.mjs';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+indexEventAudio();
 const root = fileURLToPath(new URL('../', import.meta.url));
 const client = path.join(root, 'dist/client');
 const output = path.join(root, 'dist-static');
@@ -24,7 +26,7 @@ await build({
     build: { outDir: output, emptyOutDir: true, target: 'es2022' },
 });
 for (const item of readdirSync(path.join(root, 'public'), { withFileTypes: true })) {
-    const built = path.join(client, item.name);
+    const built = path.join(item.name==='audio' ? path.join(root,'public') : client, item.name);
     if (!existsSync(built)) throw Error('Missing public delivery: ' + item.name);
     cpSync(built, path.join(output, item.name), { recursive: true });
 }

@@ -20,6 +20,21 @@ for (const quality of ['balanced', 'high', 'ultra'] as const) {
     }
 }
 
+// Resizing WebGL empties its back buffer. Both directions must present
+// the newly sized image in the same display frame.
+Object.defineProperty(globalThis, 'devicePixelRatio', {configurable: true, value: 1});
+for (const fast of [false, true]) {
+    const calls: string[] = [];
+    const renderer = Object.assign(Object.create(AirrunRenderer.prototype), {
+        frames: fast ? 60 : 1, fpsStart: 0, fpsLowTime: 2, fpsGoodTime: 11,
+        pixelScale: fast ? .8 : 1,
+        renderer: {setPixelRatio() {}}, composer: {setPixelRatio() {}},
+        resize() { calls.push('clear'); }, render() { calls.push('draw'); },
+    }) as AirrunRenderer;
+    renderer.presentFrame(1000, {...adaptive, targetFPS:60}, true);
+    assert.deepEqual(calls, ['clear', 'draw']);
+}
+
 // Exercise the real camera method at two world origins. Camera and look target
 // must translate together throughout the cinematic, including entry and exit.
 useAirrun.setState({ save: { ...useAirrun.getState().save, settings: { ...DEFAULT_SETTINGS, reducedMotion: false } } });

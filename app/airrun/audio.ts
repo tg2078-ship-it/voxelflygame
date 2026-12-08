@@ -2,6 +2,8 @@ import { assetUrl } from './asset-url';
 import type { Settings } from './types';
 import type { FlightSimulation } from './simulation';
 export class GameAudio {
+    private readonly samples = new Map<string,AudioBuffer>();
+    private duckUntil = 0;
     private failures = new Set<string>();
     constructor(private readonly onFailure?: (files: string[]) => void) {}
     private missing(name: string) {
@@ -63,6 +65,7 @@ export class GameAudio {
                 void element.play().catch(() => { });
             }
             void this.load();
+            void this.loadEvents();
         }
         try {
             await this.context?.resume();
@@ -71,6 +74,24 @@ export class GameAudio {
         for (const stream of this.streams.values())
             if (stream.element.paused)
                 void stream.element.play().catch(() => { });
+    }
+    private async loadEvents() {
+        const c=this.context;
+        if (!c) return;
+        try {
+            const index=await fetch(assetUrl('/audio/event-index.json'));
+            if (!index.ok) return;
+            const names: unknown=await index.json();
+            if (!Array.isArray(names)) return;
+            await Promise.all(names.filter((id): id is string=>typeof id==='string' && /^[a-z0-9-]+$/.test(id)).map(async id=>{
+                try {
+                    const file=await fetch(assetUrl('/audio/sfx/'+id+'.mp3'));
+                    if (!file.ok) throw Error(String(file.status));
+                    const sample=await c.decodeAudioData(await file.arrayBuffer());
+                    if (!this.disposed) this.samples.set(id,sample);
+                } catch { this.missing(id); }
+            }));
+        } catch { /* Older offline deliveries use synthesized events. */ }
     }
     async load() {
         const c = this.context;
@@ -114,12 +135,12 @@ export class GameAudio {
                 g.gain.setTargetAtTime(v, now, .18);
         };
         set(this.master, settings.volume);
-        set(this.music, settings.music * (paused ? .25 : 1));
+        set(this.music, settings.music * (paused ? .25 : now < this.duckUntil ? .48 : 1));
         set(this.sfx, settings.sfx * (paused ? .15 : 1));
         const flow = sim?.adventure.hud()?.flow.value ?? 0;
         const musicIntensity = sim ? Math.min(1, Math.max((sim.speed - 40) / 75, sim.combo / 18, flow / 100 * .85, sim.rush.hud().remaining > 0 ? 1 : 0)) : .05;
-        set(this.streams.get('horizon')?.gain, sim ? .34 : .22);
-        set(this.streams.get('velocity')?.gain, sim ? (musicIntensity * .3 + (sim.eRemaining > 0 ? .32 : 0)) : 0);
+        set(this.streams.get('horizon')?.gain, sim ? .38 - musicIntensity*.19 : .22);
+        set(this.streams.get('velocity')?.gain, sim ? (musicIntensity * .46 + (sim.eRemaining > 0 ? .32 : 0)) : 0);
         set(this.layers.get('rain')?.gain, sim ? sim.weather.rain * .45 : 0);
         set(this.layers.get('wind')?.gain, sim ? Math.min(.30, sim.speed / 250 + sim.boost * .07) : .025);
         set(this.layers.get('propeller')?.gain, sim && !sim.plane.jet ? .16 + sim.boost * .055 : 0);
@@ -142,10 +163,20 @@ export class GameAudio {
             return;
         if (kind === 'coin')
             this.lastCoin = now;
+        if (['crash','e-start','field-clear','damage'].includes(kind)) this.duckUntil=now+.8;
+        const sample=this.samples.get(kind);
+        if (sample) {
+            const source=c.createBufferSource();
+            source.buffer=sample; source.connect(this.sfx);
+            source.onended=()=>source.disconnect();
+            source.start(now);
+            return;
+        }
         const pitches: Record<string, number[]> = {
             'hangar-door':[146.83,220], 'rally-start':[392,587], 'rally-split':[494,740], relay:[587,740,880,1175],
+            'field-clear':[392,494,587,784], 'field-kit':[494,660,880], 'hazard-clear':[440,660],
             apex:[784,988], 'corner-exit':[392,587,880],
-            overheat:[330,196,110], 'perfect-roll':[523,784,1175,1568], dodge:[262,392], rescue:[165,220,440], 'terrain-warning':[698,698],
+            'perfect-roll':[523,784,1175,1568], dodge:[262,392], rescue:[165,220,440], 'terrain-warning':[698,698],
             'record-pass': [523, 659, 784, 1046], 'formation-contact': [440, 554, 740], 'formation-lock': [740, 988],
             'formation-sent': [554, 740, 988, 1109], 'formation-ace': [554, 740, 880, 1109, 1480],
             'formation-lost': [554, 415], 'rush-ready': [659, 988, 1318], rush: [196, 392, 784, 1568], coin: [1046, 1568], crystal: [1318, 1975], ring: [784, 1175, 1568], repair: [523, 659, 784], shield: [440, 880], risk: [330, 660], theme: [523, 784, 1046], discover: [659, 880, 1318], 'sortie-complete': [392, 523, 659, 784, 1046, 1318, 1568], 'sortie-stage': [523, 784, 1046], choice: [784, 1175, 1568], 'operation-complete': [392, 587, 784, 988, 1175, 1568], precision: [1175, 1568, 2349], 'flow-bank': [659, 988, 1318, 1975], 'e-start': [110, 220, 440, 880], 'e-end': [880, 659, 523], damage: [80, 51], crash: [47, 32], pass: [587], ui: [740, 988], approval: [523, 659, 784, 1046], reward: [523, 659, 784, 1046, 1318, 1568], upgrade: [392, 523, 659, 784, 1046], notice: [] };

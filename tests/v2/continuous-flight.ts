@@ -64,7 +64,8 @@ const renderer = Object.assign(Object.create(AirrunRenderer.prototype), {
     held: new Set(), completeLoading() {}, applyQuality() {}, prepareFlight() { departureReloads++; },
 });
 let maxX = 0, maxY = 0;
-for (let frame = 1; frame <= 12000; frame++) {
+// Allow for time spent in real field-upgrade slow motion while still requiring 190 s of physics.
+for (let frame = 1; frame <= 13200; frame++) {
     input.x = Math.sin(frame / 200) > 0 ? 1 : -1; input.y = Math.sin(frame / 320) > 0 ? .7 : -.25;
     if (flight.y < 12) input.y = .7;
     input.boost = frame % 900 < 300; input.brake = false;

@@ -119,6 +119,7 @@ export interface Metrics {
     time: number;
 }
 export interface RunResult {
+    fieldStamps?: string[];
     trace?: import('./rematch').FlightTrace;
     relayClears?: number;
     rally?: import('./passage-rally').RallyResult;
@@ -212,6 +213,7 @@ export interface Save {
         visits: number;
     }>;
     discoveries: Record<string, Discovery>;
+    fieldStamps?: string[];
     modelDiscoveries?: string[];
     totals: Record<string, number>;
     bests: Record<string, Best>;
@@ -223,6 +225,7 @@ export interface Save {
     planeDistance: Record<string, number>;
 }
 export interface Input {
+    perk?: 1 | 2 | 3;
     bank?: boolean;
     dodge?: boolean;
     x: number;
@@ -246,8 +249,12 @@ export interface Weather {
     snow: boolean;
 }
 export interface HUD {
+    flightLine?: {side:number; climb:number; distance:number}[];
+    draft?: {choices: import('./field-course').Perk[]; seconds:number};
+    fieldEvent?: {id:import('./field-course').Feature; passes:number; distance:number; won:boolean; paceDelta?:number};
+    signal?: import('./field-course').Signal & {distance:number};
     stormStrike?: { seconds: number; evading: boolean };
-    handling?: {corner?:'ready'|'exit';heat:number;lock:number;dodge:number;warning:boolean;rescue:boolean};
+    handling?: {corner?:'ready'|'exit';dodge:number;warning:boolean;rescue:boolean};
     ringPass?: { offset: number; award: number; streak: number; speedBonus?: number };
     coach?: import('./flight-school').CoachHUD;
     module?: import('./airframe-systems').ModuleHUD;
@@ -282,7 +289,6 @@ export interface HUD {
     weather: Weather;
     gear: number;
     boost: number;
-    heat: number;
     eUsed: boolean;
     eRemaining: number;
     ePreparing?: boolean;
@@ -377,6 +383,7 @@ export interface Placement {
     move?: Obstacle['moving'];
 }
 export interface Encounter {
+    signal?: import('./field-course').Signal;
     entry?: { x: number; y: number };
     id: string;
     title: string;
