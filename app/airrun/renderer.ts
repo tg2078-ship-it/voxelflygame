@@ -27,7 +27,7 @@ import { createSky, createWater, GradeShader } from './shaders';
 import { cloudField } from './terrain';
 import { useAirrun, input, releaseInput } from './state';
 import { AIRCRAFT, THEMES, SKINS, WORLD_IMAGE_REVISION, smooth, damp, mix, clamp, hash } from './data';
-import { GRAPHICS, renderPixelRatio, resolutionFloor, supportedSamples } from './graphics';
+import { GRAPHICS, compatibleModelLOD, renderPixelRatio, resolutionFloor, supportedSamples } from './graphics';
 import { inspectionPoints, inspectionFit } from './inspection';
 import { lightAt } from './weather';
 import { skyHorizonColor, sunLightColor } from './atmosphere';

@@ -270,12 +270,20 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
                 hero(stepFamily.wall, -x * .65, z + 80, 18, 54, 19, 'course flank');
             }
         }
-        if ((j === 0 && serial === 1 && !opening) || (technical && serial > 1 && j === widestTurn && hash(seed + serial * 247) < .62)) {
+        if ((opening && j === 1) || (j === 0 && serial === 1 && !opening) || (technical && serial > 1 && j === widestTurn && hash(seed + serial * 247) < .62)) {
             // A legible centre divider makes choosing a side matter, even when a
             // small solid arch is flown over. One decision per encounter, not a wall of props.
-            const dividerWidth = Math.min(20, Math.abs(x) * 2 - span * .68 - 6);
-            if (dividerWidth >= 2)
-                hero(coastal ? 'offshore_navigation_beacon' : stepFamily.spire, 0, z - 30, coastal ? Math.min(10, dividerWidth) : dividerWidth, 54, 18, 'course divider');
+            const dividerWidth = Math.min(20, Math.abs(x) * 2 - span * .68 - (opening ? 14 : 6));
+            if (dividerWidth >= 2) {
+                const divider = hero(coastal ? 'offshore_navigation_beacon' : stepFamily.spire, 0, z - 30,
+                    coastal ? Math.min(10, dividerWidth) : dividerWidth, 54, 18, 'course divider');
+                if (opening) {
+                    const { bounds } = catalog.byId.get(divider.model)!;
+                    const base = divider.y + bounds.min[1] * divider.sy;
+                    divider.sy = Math.max(divider.sy, (32 - base) / bounds.size[1]);
+                    divider.y = base - bounds.min[1] * divider.sy;
+                }
+            }
         }
         const riskX = x + (x > 0 ? -Math.min(8, width * .25) : Math.min(8, width * .25));
         const riskY = clamp(y - (['over', 'roof'].includes(action) ? 3 : 5), Math.max(9, floor), Math.min(ceiling, y));
