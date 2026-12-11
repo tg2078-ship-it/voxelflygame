@@ -1,3 +1,4 @@
+import { districtLayout } from './district-layout';
 import type { ThemeId, Placement, RoutePoint, Encounter, Pickup, ItemKind, AssetMeta } from './types';
 import { encounterFamily, scenicDistrict } from './environment-palette';
 import { isWatercraft } from './model-kind';
@@ -137,15 +138,15 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
     const k = p.theme, variant = p.variant, patternIndex = Math.max(0, Number(p.id.split(':').at(-1)) - 1);
     const family = encounterFamily(k, variant, serial, catalog.byId, patternIndex), place = scenicDistrict(k, variant, patternIndex);
     const lead = p.generation?.lead ?? (serial === 1 ? 800 : 155), spacing = p.generation?.spacing ?? Math.max(170, p.spacing * .82);
-    // Distance-based sorties change terrain at encounter boundaries. Preserve
-    // continuous-flight pacing, whose weather and geography use elapsed time.
+    // Align streamed terrain tiles to authored encounter boundaries.
     const offsets = [0];
     for (let i = 1; i < p.steps.length; i++) {
         const beat = p.generation?.beats?.[i - 1] ?? 1;
         offsets.push(offsets[i - 1] + Math.max(p.generation?.minimumSpacing ?? 150, spacing * beat));
     }
     const rawLength = lead + offsets[offsets.length - 1] + (p.generation ? 95 : 125), length = alignChunks ? Math.ceil(rawLength / 128) * 128 : rawLength;
-    const rewardStep = Math.floor(hash(seed + serial * 277) * p.steps.length);
+    const opening = p.generation?.harborDeparture;
+    const rewardStep = opening ? p.steps.length - 1 : Math.floor(hash(seed + serial * 277) * p.steps.length);
     const city = k === 'city' || k === 'korea' && variant === 0;
     const coastal = k === 'coast' || k === 'korea' && variant === 3;
     let id = serial * 1000;
@@ -214,7 +215,8 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         const x = safeX * (technical ? (k === 'coast' ? .56 : .62) : .53) + (rand() - .5) * 2;
         // Keep a wing-safe lane even when the course marker is near the centre.
         const opposite = x - Math.sign(x || 1) * Math.max(2 * Math.abs(x), span * .34 + 22);
-        let y = Math.min(AIRSPACE.ceiling - 5, safeY), width = Math.max(span * (technical ? 1.47 : 1.65), technical ? 21 : 25), height = technical && k !== 'coast' ? 15 : 18;
+        const broadEntry = opening && j === 0;
+        let y = Math.min(AIRSPACE.ceiling - 5, safeY), width = Math.max(span * (broadEntry ? 1.9 : technical ? 1.47 : 1.65), broadEntry ? 29 : technical ? 21 : 25), height = technical && k !== 'coast' ? 15 : 18;
         let floor = 5, ceiling = AIRSPACE.ceiling - 3;
         if (['arch', 'tunnel', 'under', 'bridge'].includes(action)) {
             const model = action === 'bridge' || action === 'under' ? stepFamily.bridge : stepFamily.gate;
@@ -268,7 +270,7 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
                 hero(stepFamily.wall, -x * .65, z + 80, 18, 54, 19, 'course flank');
             }
         }
-        if ((j === 0 && serial === 1) || (technical && serial > 1 && j === widestTurn && hash(seed + serial * 247) < .62)) {
+        if ((j === 0 && serial === 1 && !opening) || (technical && serial > 1 && j === widestTurn && hash(seed + serial * 247) < .62)) {
             // A legible centre divider makes choosing a side matter, even when a
             // small solid arch is flown over. One decision per encounter, not a wall of props.
             const dividerWidth = Math.min(20, Math.abs(x) * 2 - span * .68 - 6);
@@ -330,7 +332,11 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
     }
     // The route is authored first. District plots and their moving traffic must leave its swept envelope open.
     district = true;
-    const knots = [{ x: from.x, y: from.y, z: start }, ...route.flatMap(r => [{ x: r.x, y: r.y, z: r.z - 60 }, { x: r.x, y: r.y, z: r.z + 60 }]), { x: route.at(-1)!.x, y: route.at(-1)!.y, z: start + length }];
+    const knots = [{ x: from.x, y: from.y, z: start }, ...route.flatMap((r, index) => {
+        const approach = Math.min(60, (r.z - (route[index - 1]?.z ?? start)) * .32);
+        const exit = Math.min(60, ((route[index + 1]?.z ?? start + length) - r.z) * .32);
+        return [{ x: r.x, y: r.y, z: r.z - approach }, { x: r.x, y: r.y, z: r.z + exit }];
+    }), { x: route.at(-1)!.x, y: route.at(-1)!.y, z: start + length }];
     const corridorClear = (placement: Placement) => {
         const meta = catalog.byId.get(placement.model)!, m = { bounds: meta.motionBounds ?? meta.bounds };
         const box = transformBox(m.bounds.min.map((v, i) => (v + m.bounds.max[i]) / 2), m.bounds.size,
@@ -347,12 +353,24 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
     const rejectedGroups = new Set([...rejectedFlanks].map(o => o.group).filter(Boolean));
     for (let i = placements.length - 1; i >= 0; i--)
         if (rejectedFlanks.has(placements[i]) || placements[i].group && rejectedGroups.has(placements[i].group)) placements.splice(i, 1);
-    const plot = (model: string, x: number, z: number, scale: number, role = 'district', yaw = 0) => {
+    const plot = (model: string, x: number, z: number, scale: number, role = 'district', yaw = 0,
+        options: { move?: Placement['move']; base?: number; collision?: boolean } = {}) => {
+        const meta = catalog.byId.get(model);
+        if (!meta) return undefined;
         const begin = placements.length;
-        const placed = rooted(model, x, z, scale, role, yaw);
+        const placed = options.base === undefined ? rooted(model, x, z, scale, role, yaw)
+            : put(model, x, options.base - meta.bounds.min[1] * scale, z, scale, scale, scale, role, yaw, false, undefined, true)!;
+        placed.move = options.move;
+        placed.collision = options.collision ?? true;
+        if (!placed.collision) for (const item of placements.slice(begin)) item.collision = false;
         if (placements.slice(begin).some(o => !corridorClear(o))) { placements.splice(begin); return undefined; }
-        const boxFor = (p: Placement) => { const meta = catalog.byId.get(p.model)!, m = { bounds: meta.motionBounds ?? meta.bounds }; return transformBox(m.bounds.min.map((v, i) => (v + m.bounds.max[i]) / 2), m.bounds.size, p, { x: p.sx, y: p.sy, z: p.sz }, p.yaw); };
-        const older = placements.slice(0, begin).filter(o => o.collision).map(boxFor);
+        const boxFor = (p: Placement) => {
+            const meta = catalog.byId.get(p.model)!, bounds = meta.motionBounds ?? meta.bounds;
+            const box = transformBox(bounds.min.map((v, i) => (v + bounds.max[i]) / 2), bounds.size, p, { x: p.sx, y: p.sy, z: p.sz }, p.yaw);
+            if (p.move) { box.min[p.move.axis] -= p.move.amplitude; box.max[p.move.axis] += p.move.amplitude; }
+            return box;
+        };
+        const older = placements.slice(0, begin).filter(o => o.role !== 'rail' && Math.abs(o.z - z) < 240).map(boxFor);
         const overlap = placements.slice(begin).some(o => {
             const b = boxFor(o);
             return older.some(a => Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x) > .2 &&
@@ -393,6 +411,13 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
             const inside = side > 0 ? x + pillar.bounds.min[0] * scale < AIRSPACE.halfWidth : x + pillar.bounds.max[0] * scale > -AIRSPACE.halfWidth;
             if (inside) plot(pillar.id, x, point.z + (roll - .5) * 36, scale, 'route shoulder');
         }
+    }
+    for (const item of districtLayout(k, variant, seed, start, length)) {
+        const meta = catalog.byId.get(item.model);
+        if (!meta) continue;
+        const base = item.site === 'water' || item.site === 'bank' ? WATER_LEVEL - .3 : undefined;
+        const close = Math.abs(item.x) - meta.bounds.size[0] * item.scale * .5 <= AIRSPACE.halfWidth;
+        plot(item.model, item.x, item.z, item.scale, item.role, item.yaw, { base, collision: close && item.role !== 'furnishing' });
     }
     const village = k === 'village' || k === 'korea' && variant === 1;
     // Architecture is grouped into recognisable places with deliberate breathing
@@ -487,15 +512,16 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         if (track) {
             for (let n = 0; n < Math.floor(length / 12); n++)
                 put('rail_track', 18, 1.5 - track.bounds.min[1], start + n * 12, 1, 1, 1, 'rail', 0, false, undefined, true, false);
-            const train = plot(catalog.byId.has('urban_street_tram') ? 'urban_street_tram' : 'city_train', 18, start + length * .36, 1, 'moving');
-            if (train) {
-                train.y += track.bounds.size[1]; train.supported = true; train.supportModel = 'rail_track';
-                train.move = { axis: 'z', amplitude: 38, frequency: .13, phase: rand() * 6 };
-            }
+            const motion = { axis: 'z' as const, amplitude: 38, frequency: .13, phase: rand() * 6 };
+            const train = plot(catalog.byId.has('urban_street_tram') ? 'urban_street_tram' : 'city_train', 18, start + length * .28, 1, 'moving', 0,
+                { base: 1.5 + track.bounds.size[1], move: motion });
+            if (train) { train.supported = true; train.supportModel = 'rail_track'; }
         }
         for (let n = 0; n < 4; n++) {
-            const car = plot(n === 2 && catalog.byId.has('articulated_city_bus') ? 'articulated_city_bus' : 'road_car', n % 2 ? -5 : 5, start + 70 + n * (length - 150) / 4, 1, 'moving', n % 2 ? Math.PI : 0);
-            if (car) { car.small = true; car.move = { axis: 'z', amplitude: 32, frequency: .19, phase: rand() * 6 }; }
+            const car = plot(n === 2 && catalog.byId.has('articulated_city_bus') ? 'articulated_city_bus' : 'road_car', n % 2 ? -5 : 5,
+                start + 70 + n * (length - 150) / 4, 1, 'moving', n % 2 ? Math.PI : 0,
+                { move: { axis: 'z', amplitude: 32, frequency: .19, phase: rand() * 6 } });
+            if (car) car.small = true;
         }
     }
     return { entry: { x: from.x, y: from.y }, id: p.id, title: p.name, en: p.en, theme: k, variant, start, length, route, placements, pickups, passed: new Set() };

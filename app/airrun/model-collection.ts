@@ -71,7 +71,7 @@ export function populateThemeCollection(encounter: Encounter, catalog: Map<strin
     const local = curatedDistrictModels(encounter.theme, encounter.variant, patternIndex, catalog);
     const inventory = themeCollection(encounter.theme, catalog);
     const airfield = /^(airport_|runway|taxiway|aeroway_|hangar_|hero_airfield_|airrun_waypoint_ring|landing_pad_marker_kit)/;
-    const suitable = (meta: AssetMeta) => !airfield.test(meta.id) && !(encounter.theme === 'korea'
+    const suitable = (meta: AssetMeta) => !meta.id.startsWith('diorama_') && !airfield.test(meta.id) && !(encounter.theme === 'korea'
         && (encounter.variant === 1 || encounter.variant === 2) && /seoul_tower|gwangan_bridge|riverside_apartments|harbor_structure/.test(meta.id));
     const present = new Set(encounter.placements.map(p => p.model));
     const ranked = (items: AssetMeta[]) => items.filter(suitable).map(meta => {

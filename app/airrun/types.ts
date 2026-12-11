@@ -2,7 +2,7 @@ import type { AdventureHUD, RunDebrief } from './adventure';
 export type ThemeId = 'coast' | 'village' | 'city' | 'ice' | 'desert' | 'forest' | 'farm' | 'korea' | 'river' | 'landmark' | 'aurora' | 'volcano' | 'waterfall';
 export type FlightMode = 'endless' | 'daily' | 'sortie';
 export interface DailyBest { distance: number; score: number; combo: number; planeId: string; runId: string }
-export interface DailyRouteRecord { normal?: DailyBest; hyper?: DailyBest; attempts: number; updatedAt: string }
+export interface DailyRouteRecord { edition?: number; normal?: DailyBest; hyper?: DailyBest; attempts: number; updatedAt: string }
 export type Phase = 'loading' | 'registration' | 'airport' | 'opening' | 'hangar' | 'preflight' | 'takeoff' | 'flying' | 'paused' | 'crashing' | 'results';
 export type Panel = 'hangar' | 'challenges' | 'atlas' | 'collection' | 'livery' | 'records' | 'settings' | 'controls';
 export type ItemKind = 'coin' | 'crystal' | 'ring' | 'shield' | 'multiplier' | 'slow' | 'turbo' | 'repair';
@@ -189,6 +189,8 @@ export interface Best {
 export interface Save {
     personalFlights?: Partial<Record<FlightMode, import('./rematch').FlightTrace>>;
     dailyRecords?: Record<string, DailyRouteRecord>;
+    legacyDailyRecords?: Record<string, DailyRouteRecord>;
+    legacyPersonalFlights?: Save['personalFlights'];
     schema: 3;
     balanceEdition?: number;
     nickname: string;
@@ -251,6 +253,7 @@ export interface HUD {
     coach?: import('./flight-school').CoachHUD;
     module?: import('./airframe-systems').ModuleHUD;
     regionEntry?: boolean;
+    regionCruiseTime?: number;
     relay?: import('./passage-rally').RelayHUD;
     formationIncoming?: number;
     attitude?: {bank:number; pitch:number; climb:number};

@@ -13,6 +13,10 @@ if (!/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(base)) throw Error('AIRRUN_BASE_PATH must 
 if (!existsSync(path.join(client, 'models/catalog.json'))) throw Error('Run npm run build before building the standalone site.');
 const delivery = JSON.parse(readFileSync(path.join(client, 'models/catalog.json'), 'utf8'));
 if (delivery.assets.length !== 403 || !delivery.delivery?.allCollisionModelsPreserved) throw Error('Missing validated model delivery.');
+const dioramas = JSON.parse(readFileSync(path.join(client, 'models/diorama-catalog.json'), 'utf8')).assets;
+if (dioramas.length !== 8 || dioramas.some(model => [...Object.values(model.exports), model.proxy].some(url => !existsSync(path.join(client, url))))) {
+    throw Error('Missing diorama model delivery.');
+}
 await build({
     configFile: false,
     root: path.join(root, 'standalone'),
@@ -33,6 +37,7 @@ const files = directory => readdirSync(directory, { withFileTypes: true }).flatM
 const all = files(output), largest = Math.max(...all.map(p => statSync(p).size));
 if (all.length > 20000 || largest > 25 * 1024 * 1024) throw Error('Cloudflare Pages CLI limits exceeded.');
 mkdirSync(path.join(root, 'docs/validation'), { recursive: true });
-const report = { version: '15.0.0', type: 'standalone-static', requiresServer: false, basePath: base, files: all.length, bytes: all.reduce((n,p)=>n+statSync(p).size,0), largestFileBytes: largest, models: delivery.assets.length, aircraft: delivery.delivery.highestNativeDetailAircraft, clips: delivery.delivery.clips, cloudflareWranglerLimitsPassed: true, dashboardDragDropSupported: all.length <= 1000 };
+const manifest = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+const report = { version: manifest.version, type: 'standalone-static', requiresServer: false, basePath: base, files: all.length, bytes: all.reduce((n,p)=>n+statSync(p).size,0), largestFileBytes: largest, models: delivery.assets.length, dioramaModels: dioramas.length, aircraft: delivery.delivery.highestNativeDetailAircraft, clips: delivery.delivery.clips, cloudflareWranglerLimitsPassed: true, dashboardDragDropSupported: all.length <= 1000 };
 writeFileSync(path.join(root, 'docs/validation/static-delivery.json'), JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report));

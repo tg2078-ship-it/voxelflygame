@@ -83,9 +83,10 @@ const library = {
     loadProxy: async () => ({}),
 } as unknown as ModelLibrary;
 const stream = new FlightStream(library); stream.update(prepared, true);
-for (const p of prepared.encounters.flatMap(e => e.placements)) { assert(stream.proxyIds.has(p.model), 'actual first-section model is pinned before flight'); checks++; }
+for (const p of prepared.encounters.flatMap(e => e.placements).filter(p => p.collision)) { assert(stream.proxyIds.has(p.model), 'actual first-section collision model is pinned before flight'); checks++; }
 assert(flightDeckAssets('coast', 0, catalog).length < themeCollection('coast', catalog).length * .5, 'coastal departure does not download the entire catalogue'); checks++;
 await Promise.all(stream.pending.values());
+while (prepared.courseTheme(prepared.z + prepared.speed * 40).theme.id === 'coast') prepared.z += 128;
 prepared.time = 150; stream.update(prepared, true);
 const next = themeAt(prepared.config.seed, 1);
 assert(flightDeckAssets(next.theme.id, next.variant, catalog).every(id => stream.proxyIds.has(id)), 'the next theme is still prefetched 45 seconds ahead'); checks++;

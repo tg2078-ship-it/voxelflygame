@@ -40,7 +40,7 @@ export function validFormation(value: unknown, manualSeconds: number): value is 
  * taper to zero before the aircraft enters the protected opening. */
 export class FormationFlight {
     private route: Vec[] = [{ x: 0, y: 24, z: 0 }];
-    private cooldown = 3;
+    private cooldown: number;
     private remaining = 0;
     private signal = 0;
     private aligned = false;
@@ -48,7 +48,7 @@ export class FormationFlight {
     private contacts = 0;
     private transmissions: [number, number, number] = [0, 0, 0];
     pattern: FormationPattern = 'trail';
-    constructor(private seed: number, private difficulty: Difficulty) {}
+    constructor(private seed: number, private difficulty: Difficulty, firstContact = 3) { this.cooldown = firstContact; }
     get approachIn() { return !this.active && this.cooldown > 0 && this.cooldown <= 3 ? this.cooldown : undefined; }
     get joinSide() { return (this.seed + this.contacts) % 2 ? -1 : 1; }
     get active() { return this.remaining > 0; }

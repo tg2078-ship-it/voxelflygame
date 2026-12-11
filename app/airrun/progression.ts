@@ -127,7 +127,10 @@ export function applyRun(s: Save, r: RunResult): Save {
     const next = structuredClone(s);
     if(r.trace) {
         const trace=r.trace, old=next.personalFlights?.[trace.mode];
-        if(!old || !sameFlight(old,trace) || trace.score>old.score) next.personalFlights={...next.personalFlights,[trace.mode]:trace};
+        if (!old || !sameFlight(old, trace) || trace.score > old.score) {
+            if (old && old.edition !== trace.edition) next.legacyPersonalFlights = { ...next.legacyPersonalFlights, [old.mode]: old };
+            next.personalFlights = { ...next.personalFlights, [trace.mode]: trace };
+        }
         r = { ...r };
         delete r.trace;
         delete r.replay;

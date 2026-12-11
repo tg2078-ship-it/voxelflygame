@@ -1,4 +1,4 @@
-import { AIRCRAFT } from './data';
+import { AIRCRAFT, COURSE_EDITION } from './data';
 import type { DailyBest, DailyRouteRecord, RunResult, Save } from './types';
 
 /** The daily boundary is explicit so a device's locale or timezone cannot change its route. */
@@ -45,8 +45,11 @@ export function dailyRoute(now = new Date()) {
     return { key, seed, code: `AR-${key.replaceAll('-', '')}-${seed.toString(16).padStart(8, '0').slice(0, 4).toUpperCase()}`, resetsAt: new Date(midnight).toISOString() };
 }
 
-export function dailyBest(save: Pick<Save, 'dailyRecords'>, key: string, eUsed = false): DailyBest | undefined {
-    return save.dailyRecords?.[key]?.[eUsed ? 'hyper' : 'normal'];
+export function dailyBest(save: Pick<Save, 'dailyRecords' | 'legacyDailyRecords'>, key: string, eUsed = false, edition?: number): DailyBest | undefined {
+    const current = save.dailyRecords?.[key];
+    const record = edition === undefined || current?.edition === edition ? current : save.legacyDailyRecords?.[key];
+    if (edition !== undefined && record?.edition !== edition) return undefined;
+    return record?.[eUsed ? 'hyper' : 'normal'];
 }
 
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v < 1e12;
@@ -59,7 +62,7 @@ function validBest(value: unknown): value is DailyBest {
 /** Invalid backup additions are rejected; old saves without this optional field remain valid. */
 export function validDailyRecords(value: unknown): value is Record<string, DailyRouteRecord> {
     return object(value) && Object.keys(value).length <= DAILY_RECORD_LIMIT && Object.entries(value).every(([key, entry]) => validDailyKey(key)
-        && object(entry) && count(entry.attempts) && entry.attempts > 0 && typeof entry.updatedAt === 'string' && Number.isFinite(Date.parse(entry.updatedAt))
+        && object(entry) && (entry.edition === undefined || count(entry.edition) && entry.edition > 0) && count(entry.attempts) && entry.attempts > 0 && typeof entry.updatedAt === 'string' && Number.isFinite(Date.parse(entry.updatedAt))
         && (entry.normal !== undefined || entry.hyper !== undefined)
         && (entry.normal === undefined || validBest(entry.normal)) && (entry.hyper === undefined || validBest(entry.hyper)));
 }
@@ -68,14 +71,22 @@ export function validDailyRecords(value: unknown): value is Record<string, Daily
 export function recordDailyRun(save: Save, result: RunResult): Save {
     if (result.mode !== 'daily' || result.practice || !validDailyKey(result.dailyKey)) return save;
     const key = result.dailyKey;
-    const previous = save.dailyRecords?.[key];
+    const edition = result.courseEdition;
+    const active = save.dailyRecords?.[key];
+    const archived = save.legacyDailyRecords?.[key];
+    const archiveRun = !!active && active.edition === COURSE_EDITION && edition !== COURSE_EDITION;
+    const previous = archiveRun ? archived : active;
+    const sameEdition = previous?.edition === edition;
     const section = result.eUsed ? 'hyper' : 'normal';
-    const best = previous?.[section];
+    const best = sameEdition ? previous?.[section] : undefined;
     const improves = !best || result.distance > best.distance || (result.distance === best.distance && result.score > best.score);
     const entry: DailyRouteRecord = {
-        ...previous, attempts: (previous?.attempts ?? 0) + 1, updatedAt: result.date,
+        ...(sameEdition ? previous : undefined), edition, attempts: (sameEdition ? previous?.attempts ?? 0 : 0) + 1, updatedAt: result.date,
         ...(improves ? { [section]: { distance: result.distance, score: result.score, combo: result.maxCombo, planeId: result.planeId, runId: result.id } } : {}),
     };
-    const dailyRecords = Object.fromEntries(Object.entries({ ...save.dailyRecords, [key]: entry }).sort(([a], [b]) => b.localeCompare(a)).slice(0, DAILY_RECORD_LIMIT));
-    return { ...save, dailyRecords };
+    const add = (records: Save['dailyRecords'], row: DailyRouteRecord) =>
+        Object.fromEntries(Object.entries({ ...records, [key]: row }).sort(([a], [b]) => b.localeCompare(a)).slice(0, DAILY_RECORD_LIMIT));
+    if (archiveRun) return { ...save, legacyDailyRecords: add(save.legacyDailyRecords, entry) };
+    return { ...save, dailyRecords: add(save.dailyRecords, entry),
+        ...(active && !sameEdition ? { legacyDailyRecords: add(save.legacyDailyRecords, active) } : {}) };
 }

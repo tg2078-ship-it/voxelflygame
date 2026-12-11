@@ -48,6 +48,7 @@ export interface ProceduralGeneration {
     spacing: number;
     beats?: number[];
     minimumSpacing?: number;
+    harborDeparture?: boolean;
 }
 export type ProceduralPattern = Pattern & { generation: ProceduralGeneration };
 
@@ -205,4 +206,14 @@ export function proceduralPattern(theme: ThemeId, variant: number, seed: number,
         generation: { procedural: true, difficulty, intensity, lead, spacing, minimumSpacing: technical ? (inland ? 136 : 145) : 150,
             beats },
     };
+}
+
+/** A broad harbour lane leads into a progressive bend and an optional precision line. */
+export function harborDeparture(pattern: ProceduralPattern, seed: number): ProceduralPattern {
+    const side = ((seed ^ (seed >>> 7)) & 1) ? -1 : 1;
+    const expert = pattern.generation.difficulty === 'expert';
+    return { ...pattern, name: '해안 · 방파제 출항', en: 'COAST · HARBOUR DEPARTURE',
+        steps: [['wall', side * 9, 24], ['slalom', -side * (expert ? 30 : 24), 27], ['over', side * 16, 35]],
+        generation: { ...pattern.generation, harborDeparture: true, lead: Math.max(410, pattern.generation.lead),
+            spacing: Math.max(190, pattern.generation.spacing), beats: [1.14, 1.26] } };
 }

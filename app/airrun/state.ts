@@ -229,6 +229,9 @@ export function parseSave(value: unknown): Save | null {
     if (input.modelDiscoveries !== undefined && (!Array.isArray(input.modelDiscoveries) || input.modelDiscoveries.length > 1000 || !input.modelDiscoveries.every(id => typeof id === 'string' && /^[a-z0-9_]{1,120}$/.test(id)))) return null;
     if(input.personalFlights !== undefined && (!isObject(input.personalFlights) || !Object.entries(input.personalFlights).every(([key,t])=>validTrace(t) && key===t.mode && AIRCRAFT.some(p=>p.id===t.plane)))) return null;
     if (input.dailyRecords !== undefined && !validDailyRecords(input.dailyRecords)) return null;
+    if (input.legacyDailyRecords !== undefined && !validDailyRecords(input.legacyDailyRecords)) return null;
+    if (input.legacyPersonalFlights !== undefined && (!isObject(input.legacyPersonalFlights) ||
+        !Object.entries(input.legacyPersonalFlights).every(([key, t]) => validTrace(t) && key === t.mode))) return null;
     if (!Object.entries(input.landmarks).every(([key, v]) => /^(real|fiction):[a-z0-9_]+$/.test(key) && isObject(v) && typeof v.date === 'string' && Number.isFinite(Date.parse(v.date)) && Number.isInteger(v.visits) && v.visits >= 1))
         return null;
     if (!Object.values(input.careerDetail).every(nonnegative) || !Object.values(input.upgraded).every(v => typeof v === 'boolean') || !Object.values(input.validFlights).every(nonnegative) || !Object.values(input.planeDistance).every(nonnegative) || !Object.values(input.totals).every(nonnegative) || !Object.values(input.bests).every((b) => isObject(b) && ['distance', 'score', 'combo'].every(k => nonnegative(b[k]))) || !Object.values(input.discoveries).every((d) => isObject(d) && (d.image === undefined || imageData(d.image)) && typeof d.date === 'string' && Number.isFinite(Date.parse(d.date)) && nonnegative(d.seconds) && nonnegative(d.flights)))
@@ -278,7 +281,7 @@ export function recoverPilot(raw: unknown): {save: Save; fields: string[]} | nul
         candidate[key] = value;
         return true;
     };
-    for (const key of [...Object.keys(base), 'modelDiscoveries', 'dailyRecords', 'personalFlights']) {
+    for (const key of [...Object.keys(base), 'modelDiscoveries', 'dailyRecords', 'personalFlights', 'legacyDailyRecords', 'legacyPersonalFlights']) {
         if (['schema','balanceEdition','owned','levels','selected','nickname','coins'].includes(key) || raw[key] === undefined) continue;
         const value = raw[key];
         if (keep(key, value)) continue;
@@ -399,7 +402,9 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
                     mutate(s => ({ ...s, checkpoint: null }));
             }
             else if (!hasRaw) {
-                mutate(s => ({ ...s, settings: { ...s.settings, quality: 'high', targetFPS: matchMedia('(pointer:coarse)').matches ? 30 : 60, reducedMotion: matchMedia('(prefers-reduced-motion:reduce)').matches } }));
+                const coarse = matchMedia('(pointer:coarse)').matches;
+                mutate(s => ({ ...s, settings: { ...s.settings, quality: coarse ? 'balanced' : 'high', targetFPS: coarse ? 30 : 60,
+                    reducedMotion: matchMedia('(prefers-reduced-motion:reduce)').matches } }));
             }
             set({ ready: true });
         }
@@ -531,7 +536,7 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
         const vault = r.debrief?.vault;
         const finalized = vault?.pending ? { ...r, debrief: { ...r.debrief!, vault: { ...vault, pending: 0, lost: vault.lost + vault.pending } } } : r;
         const tagged = tagRun(finalized, state);
-        const previous = tagged.mode === 'daily' && tagged.dailyKey ? dailyBest(s, tagged.dailyKey, tagged.eUsed)
+        const previous = tagged.mode === 'daily' && tagged.dailyKey ? dailyBest(s, tagged.dailyKey, tagged.eUsed, tagged.courseEdition)
             : s.bests[tagged.mode === 'sortie' ? sortieBestKey(tagged.difficulty, tagged.eUsed) : tagged.eUsed ? 'allE' : 'all'];
         const newBest = !tagged.practice && (tagged.mode === 'sortie' ? tagged.score > (previous?.score ?? 0) : tagged.distance > (previous?.distance ?? 0));
         const result = { ...tagged, newBest };

@@ -15,7 +15,7 @@ function run(id: string, patch: Partial<Metrics> = {}, eUsed = false): RunResult
 // Data and economy use the authoritative v2 values rather than the previous implementation.
 eq(PATTERNS.length, 168, '168 authored patterns');
 eq(new Set(PATTERNS.map(p => p.id)).size, 168, 'unique authored IDs');
-eq(catalog.size, 407, '403 supplied +4 traffic assets');
+eq(catalog.size, 415, "403 supplied, 4 traffic, and 8 diorama assets");
 eq(QUESTS.length, 64, '64 quest conditions');
 eq(CAREER.length, 20, '20 career missions');
 eq(ACHIEVEMENTS.length, 40, '40 achievement tiers');

@@ -1,8 +1,8 @@
 {
   "profile": "edition12-sites-256MiB",
   "models": 403,
-  "highestNativeDetailModels": 65,
-  "nativeLod1NearModels": 338,
+  "highestNativeDetailModels": 64,
+  "nativeLod1NearModels": 339,
   "highestNativeDetailAircraft": 22,
   "movingModels": 271,
   "clips": 891,
@@ -21,7 +21,7 @@
     },
     "village": {
       "models": 40,
-      "sourceLod0": 2
+      "sourceLod0": 1
     },
     "city": {
       "models": 39,
@@ -45,11 +45,11 @@
     },
     "korean_landmarks": {
       "models": 39,
-      "sourceLod0": 22
+      "sourceLod0": 21
     },
     "ads_signage": {
       "models": 39,
-      "sourceLod0": 6
+      "sourceLod0": 7
     },
     "modules": {
       "models": 29,
@@ -87,6 +87,7 @@
     "hanok_courtyard_rotating_grain_mill",
     "hanok_lattice_shutter_house",
     "heavy_transport",
+    "kinetic_brand_pylon",
     "korean_astronomical_waterclock",
     "korean_fortress_arch_gate",
     "korean_mountain_pagoda_garden",
@@ -106,7 +107,6 @@
     "pitts_s2c",
     "red_barn",
     "rescue_helicopter",
-    "riverside_ferry_gangway",
     "runway_retractable_bollards",
     "sailplane",
     "seoul_tower",
@@ -114,7 +114,6 @@
     "stormworn_sea_cave",
     "temple_drum_carriage",
     "tiltrotor_rescue_vtol",
-    "timber_fence",
     "traditional_rice_huller",
     "turtle_ship_rudder_rig",
     "twin_boom_cargo_scout",
@@ -271,7 +270,6 @@
     "irrigation_lock_pump_house",
     "irrigation_pump",
     "jagged_ice_spire",
-    "kinetic_brand_pylon",
     "kinetic_waypoint_arch",
     "korean_cliff_observation_tower",
     "korean_hanok_courtyard_estate",
@@ -360,6 +358,7 @@
     "retro_aviation_sign_pylon",
     "river_lock",
     "riverside_apartments",
+    "riverside_ferry_gangway",
     "riveted_tunnel_segment",
     "rocky_arch",
     "rocky_headland_lighthouse",
@@ -419,6 +418,7 @@
     "terraced_rice_farm",
     "terraced_vineyard_gateway",
     "tile_roof_granary",
+    "timber_fence",
     "timber_saw_waterwheel",
     "timber_sawmill_complex",
     "tool_shed",
@@ -464,5 +464,5 @@
     "working_hay_baler"
   ],
   "gpuVerified": false,
-  "actualModelBytes": 246412348
+  "actualModelBytes": 246416754
 }

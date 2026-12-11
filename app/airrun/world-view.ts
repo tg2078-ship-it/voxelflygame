@@ -1,3 +1,4 @@
+import { terrainElevation, tileElevation, type TerrainEdges } from './world-ground';
 import * as T from 'three';
 import { ActorBatching } from './actor-batching';
 import { RigidActorBatching } from './rigid-batching';
@@ -6,7 +7,7 @@ import { ModelCompiler } from './model-compiler';
 import { modelDrawGroups, packModelCompileAsync, unpackCompiled } from './model-compile-protocol';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ModelLibrary, type ModelInstance } from './assets';
-import { FlightStream } from './flight-stream';
+import { FlightStream, approachingObstacles } from './flight-stream';
 import { TerrainBuilder } from './terrain-builder';
 import { landscapePlacements } from './landscape';
 import { GRAPHICS, requiresHeroSurface, flightModelLOD, compatibleModelLOD, residentModelLOD, nativeAnimationDistance, flightHorizon } from './graphics';
@@ -34,6 +35,7 @@ interface Batch {
 interface Chunk {
     index: number;
     theme: ThemeId;
+    variant: number;
     mesh: T.Mesh;
     props: Placement[];
 }
@@ -88,6 +90,14 @@ export class WorldView {
         const key = this.placementKey({ model: obstacle.model, x: home.x, z: home.z } as Placement);
         return this.presented.has(key) && this.collisionApproach.get(key) === true && this.catalog.ready(obstacle.model);
     }
+    flightBlocker(sim: FlightSimulation) {
+        return approachingObstacles(sim).find(obstacle => {
+            const home = obstacle.home ?? obstacle.position;
+            const key = this.placementKey({ model: obstacle.model, x: home.x, z: home.z } as Placement);
+            return !this.presented.has(key) || !this.catalog.ready(obstacle.model) ||
+                !!this.catalog.proxies.get(obstacle.model)?.dynamic.length && !this.animated.has(key);
+        });
+    }
     syncPresented(sim: FlightSimulation) {
         const visible = new Set<string>();
         for (const batch of this.batches.values()) if (batch.root.visible && batch.meshes.length)
@@ -111,16 +121,28 @@ export class WorldView {
     makeChunk(index: number, sim: FlightSimulation) {
         const start = index * 128;
         const e = sim.encounters.find(e => start >= e.start && start < e.start + e.length);
-        const theme = e?.theme ?? sim.theme;
+        const planned = sim.courseTheme(start);
+        const theme = e?.theme ?? planned.theme.id, variant = e?.variant ?? planned.variant;
+        const edges: TerrainEdges = {};
+        const setEdge = (key: keyof TerrainEdges, position: number) => {
+            const encounter = sim.encounters.find(item => position >= item.start && position < item.start + item.length);
+            const proposal = sim.courseTheme(position);
+            const region = { theme: encounter?.theme ?? proposal.theme.id, variant: encounter?.variant ?? proposal.variant };
+            if (theme !== region.theme || variant !== region.variant) edges[key] = region;
+        };
+        if (start > 0) setEdge('before', start - 1);
+        setEdge('after', start + 128);
         const mesh = this.chunks.get(index)?.mesh ?? new T.Mesh(new T.BufferGeometry(), this.terrainMaterial);
         mesh.receiveShadow = true;
         mesh.castShadow = false;
         this.root.add(mesh);
-        const props = landscapePlacements(index, theme, e?.variant ?? sim.variant, sim.config.seed, this.quality, this.catalog.byId);
-        if ((theme === 'coast' || theme === 'city' || theme === 'korea' && (e?.variant ?? sim.variant) === 0) && index % 12 === 0)
+        const seed = sim.config.seed;
+        const props = landscapePlacements(index, theme, variant, seed, this.quality, this.catalog.byId);
+        for (const p of props) p.y += tileElevation(p.x, p.z, start, theme, seed, variant, edges) - terrainElevation(p.x, p.z, theme, seed, variant);
+        if ((theme === 'coast' || theme === 'city' || theme === 'korea' && variant === 0) && index % 12 === 0)
             props.push({ model: index % 24 === 0 ? 'skyline_blimp' : 'vista_banner_plane', x: 110, y: 112, z: start + 65, sx: 1.2, sy: 1.2, sz: 1.2, yaw: Math.PI / 2, collision: false, role: 'advert' });
-        const chunk = { index, theme, mesh, props }; this.chunks.set(index, chunk);
-        const build = this.terrain.build({ start, theme, seed: sim.config.seed, variant: e?.variant ?? sim.variant, cell: GRAPHICS[this.quality].terrainCell }).then(geometry => {
+        const chunk = { index, theme, variant, mesh, props }; this.chunks.set(index, chunk);
+        const build = this.terrain.build({ start, theme, seed: sim.config.seed, variant, cell: GRAPHICS[this.quality].terrainCell, edges }).then(geometry => {
             if (this.disposed || this.chunks.get(index) !== chunk) { geometry.dispose(); return; }
             mesh.geometry.dispose(); mesh.geometry = geometry;
         }).catch(() => {}).finally(() => this.terrainPending.delete(build));
@@ -214,17 +236,15 @@ export class WorldView {
             this.wanted.clear();
             // Keep the current ground visible until its new quality tile arrives.
             for (const index of [...this.chunks.keys()]) this.makeChunk(index, sim);
-            for (const instance of this.animated.values())
-                instance.dispose();
-            for (const batch of this.actorBatches.values()) batch.dispose();
-            this.actorBatches.clear();
-            this.animated.clear();
             this.dirty = true;
         }
         const visibleAhead = flightHorizon(sim.speed, this.quality), first = Math.max(0, Math.floor((sim.z - 180) / 128)), last = Math.ceil((sim.z + visibleAhead) / 128);
-        for (let i = first; i <= last; i++)
-            if (!this.chunks.has(i))
-                this.makeChunk(i, sim);
+        for (let i = first; i <= last; i++) {
+            const chunk = this.chunks.get(i);
+            const start = i * 128;
+            const encounter = sim.encounters.find(item => start >= item.start && start < item.start + item.length);
+            if (!chunk || encounter && (chunk.theme !== encounter.theme || chunk.variant !== encounter.variant)) this.makeChunk(i, sim);
+        }
         for (const [idx, ch] of this.chunks) {
             if (idx < first || idx > last) {
                 ch.mesh.removeFromParent();
@@ -370,7 +390,9 @@ export class WorldView {
             const contact = hero && dist > -45 && dist < Math.max(55, sim.speed * .8);
             const nativeWhileCompiling = contact && this.compiler.enabled && !this.compiled.has(p.model + ':' + lod);
             const animationRange = nativeAnimationDistance(meta, lod, this.quality, draws) * (this.animated.has(key) ? 1.15 : 1);
-            const animated = nativeWhileCompiling || meta.moving && dist > -100 && (contact || distance < animationRange && animatedCount < profile.animatedModels && animatedDraws + draws <= profile.animationDraws);
+            const safetyMotion = p.collision && !!this.catalog.proxies.get(p.model)?.dynamic.length &&
+                dist > -100 && dist < Math.max(200, sim.speed * 3) + Math.max(meta.bounds.size[2] * p.sz, meta.bounds.size[0] * p.sx);
+            const animated = nativeWhileCompiling || meta.moving && dist > -100 && (safetyMotion || contact || distance < animationRange && animatedCount < profile.animatedModels && animatedDraws + draws <= profile.animationDraws);
             if (animated) {
                 animatedCount++; animatedDraws += draws;
                 animatedKeys.add(key);

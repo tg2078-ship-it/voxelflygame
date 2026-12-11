@@ -116,7 +116,7 @@ useAirrun.getState().airport(); check(useAirrun.getState().phase === 'hangar', '
 let release!: () => void;
 const gate = new Promise<void>(resolve => { release = resolve; });
 const preparation = Object.create(AirrunRenderer.prototype) as AirrunRenderer;
-Object.assign(preparation, { sim: createSim(), preparing: false, warmGeneration: 0, disposed: false, planeId: 'skyhawk:0', library: { byId: catalog, cache: new Map(), ensureProxies: async () => {}, peek: () => undefined, load: () => gate }, selectPlane: async () => {}, world: { update: () => {} } });
+Object.assign(preparation, { sim: createSim(), preparing: false, warmGeneration: 0, disposed: false, planeId: 'skyhawk:0', library: { byId: catalog, cache: new Map(), ensureProxies: async () => {}, peek: () => undefined, load: () => gate }, selectPlane: async () => {}, world: { stream: { prepare: () => gate }, prepare: async () => {}, flightBlocker: () => undefined } });
 useAirrun.setState({ phase: 'preflight' }); const outstanding = preparation.prepareFlight(); await Promise.resolve(); useAirrun.getState().airport(); release(); await outstanding;
 check(useAirrun.getState().phase === 'hangar' && !preparation.preparing, 'late preflight completion cannot restart a cancelled run');
 const originalFetch = globalThis.fetch; let failedRequests = 0;
