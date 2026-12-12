@@ -1,0 +1,308 @@
+/* Matte console surfaces take their colors from painted metal and brass hardware. */
+.airrun-clear {
+    --airrun-paper: #f2e9d7;
+    --airrun-console: #142426;
+    --airrun-line: #b8c6b43d;
+    --airrun-mint: #aee2cf;
+    --airrun-brass: #d6b77d;
+    --airrun-warning: #ffaf8e;
+}
+.airrun-clear .classic-hangar :is(.ops-departure-board, .ops-airframe-card, .ops-launch-dock, .ops-fleet-dock),
+.airrun-clear :is(.pause-panel, .results-main, .result-progress) {
+    background: linear-gradient(160deg, #203236f5, #142225f5);
+    border-color: var(--airrun-line);
+    box-shadow: 0 18px 45px #0711123b, inset 0 1px #f5ebcc10;
+    color: var(--airrun-paper);
+}
+.airrun-clear .classic-hangar .ops-launch {
+    background: var(--airrun-paper);
+    border-color: #e9d8b5;
+    color: #202a2a;
+    box-shadow: 0 5px 20px #070c0a70;
+}
+.airrun-clear .classic-hangar .ops-launch:not(:disabled):hover { background: #ffefd0; transform: translateY(-1px); }
+.airrun-clear .classic-hangar .ops-launch-number { border-color: #27393640; color: #203934; }
+.airrun-clear .classic-hangar .ops-departure-title h2 { color: var(--airrun-paper); font-size: clamp(22px, 2.6vw, 34px); letter-spacing: -.045em; }
+.airrun-clear .classic-hangar .ops-mode-selector > button.selected,
+.airrun-clear .classic-hangar .ops-other-modes > button.selected,
+.airrun-clear .classic-hangar .ops-difficulty-selector > button.selected {
+    border-color: #a6cdb66e;
+    background: #315149;
+    color: #eff6e9;
+}
+.airrun-clear .classic-hangar .ops-mode-selector > button.endless { min-height: 64px; }
+.airrun-clear .classic-hangar .ops-mode-selector small { color: #c0d2c8; letter-spacing: 0; }
+.airrun-clear .classic-hangar .ops-route-briefing { border-color: var(--airrun-line); }
+.airrun-clear .classic-hangar .ops-fleet-dock .aircraft-selector > button.selected {
+    border-color: var(--airrun-brass);
+    box-shadow: inset 0 -2px var(--airrun-brass);
+}
+.airrun-clear .flight-deck .f6-distance > strong,
+.airrun-clear .flight-deck .f6-instruments strong { color: var(--airrun-paper); font-variant-numeric: tabular-nums; }
+.airrun-clear .flight-deck :is(.f6-airframe, .f6-operation, .f6-instruments, .maneuver-strip) {
+    border-color: var(--airrun-line);
+    text-shadow: 0 1px 3px #070e0e;
+}
+.airrun-clear .deck-clean .f6-instruments {
+    padding: 8px 13px;
+    background: #132224c9;
+    border: 1px solid var(--airrun-line);
+    border-radius: 6px;
+}
+.airrun-clear .flight-deck .f6-hp .full { background: var(--airrun-mint); }
+.airrun-clear .flight-deck .f6-airframe.critical .f6-hp .full { background: var(--airrun-warning); }
+.airrun-clear .flight-guidance svg { filter: drop-shadow(0 1px 2px #0c191a); }
+.airrun-clear .flight-guidance > span { background: #162928ed; color: #e3f4eb; }
+.airrun-clear .flight-guidance.choice-risk > span { background: #3c3223ef; color: #ffdfa5; }
+.airrun-clear .flight-deck:has(.maneuver-strip.warning) .dispatch-ring-pass { visibility: hidden; }
+.airrun-clear button:focus-visible { outline: 2px solid #ffdd96; outline-offset: 3px; }
+.debrief-next-move { display: flex; align-items: flex-start; gap: 9px; padding: 12px; margin: 0; color: #f0dfb9; background: #b1944821; border: 1px solid #d6b77d40; border-radius: 5px; line-height: 1.6; }
+.debrief-next-move svg { flex: none; margin-top: 3px; }
+@media (pointer: coarse) and (orientation: portrait) {
+    .airrun-clear .flight-deck .f6-topbar { top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; }
+    .airrun-clear .flight-deck .f6-brand { gap: 6px; }
+    .airrun-clear .flight-deck .f6-brand > svg, .airrun-clear .flight-deck .f6-brand small { display: none; }
+    .airrun-clear .flight-deck .f6-brand > button, .airrun-clear .deck-detail-toggle { min-height: 44px; }
+    .airrun-clear .flight-deck .deck-detail-toggle { top: max(10px, env(safe-area-inset-top)); right: 10px; bottom: auto; left: auto; transform: none; }
+    .airrun-clear .flight-deck .f6-distance { left: 14px; top: max(68px, calc(env(safe-area-inset-top) + 56px)); }
+    .airrun-clear .flight-deck .f6-distance > strong { font-size: 28px; }
+    .airrun-clear .flight-deck .f6-airframe { right: 12px; top: max(66px, calc(env(safe-area-inset-top) + 55px)); width: 105px; }
+    .airrun-clear .flight-deck .f6-instruments { left: 50%; bottom: max(131px, calc(env(safe-area-inset-bottom) + 120px)); transform: translateX(-50%); }
+    .airrun-clear .flight-deck .f6-instruments .bank-instrument { display: none; }
+    .airrun-clear .flight-deck .f6-operation { left: 12px; top: 120px; width: 148px; }
+    .airrun-clear .flight-deck .f6-flow { right: 12px; top: 120px; width: 100px; }
+    .airrun-clear .flight-deck .rush-control { top: auto; bottom: max(181px, calc(env(safe-area-inset-bottom) + 178px)); right: 10px; left: auto; width: 126px; }
+    .airrun-clear .flight-deck .maneuver-strip { bottom: max(230px, calc(env(safe-area-inset-bottom) + 225px)); }
+    .airrun-clear .flight-deck .rally-clock, .airrun-clear .flight-deck .flight-guidance .choice-caption { font-size: 9px; }
+    .airrun-clear .touch-controls { padding-bottom: env(safe-area-inset-bottom); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .airrun-clear .classic-hangar .ops-launch { transition: none; }
+}
+.previous-flights { margin-bottom: 18px; padding: 12px 16px; border: 1px solid var(--airrun-line); border-radius: 6px; background: #182c2e; }
+.previous-flights summary { cursor: pointer; color: var(--airrun-paper); }
+.previous-flights > div { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 8px 0; border-bottom: 1px solid var(--airrun-line); }
+.airrun-clear .passage-bearing > i {
+    display: block;
+    width: 30px;
+    height: 20px;
+    background: var(--airrun-mint);
+    clip-path: polygon(0 38%, 60% 38%, 60% 0, 100% 50%, 60% 100%, 60% 62%, 0 62%);
+    transform: rotate(var(--passage-angle));
+    filter: drop-shadow(0 1px 2px #132224);
+}
+
+.record-distance { display: block; margin-top: 4px; font-size: 11px; color: #ffe198; }
+@media (max-height:450px), (pointer:coarse) and (orientation:landscape) {
+    .f6-distance .record-distance {
+        position: absolute;
+        top: 3px;
+        left: 100%;
+        margin: 0 0 0 8px;
+        padding: 2px 5px;
+        border-radius: 4px;
+        background: #102a39de;
+        white-space: nowrap;
+    }
+}
+
+/* Maintenance readout. Keep units and decimal points aligned when stepping
+   between aircraft or comparing the next level. */
+.airrun .service-sheet {
+    --stat-gap: 8px;
+    margin: 10px 0 14px;
+    padding: 10px 12px;
+    border: 1px solid #b9e7df29;
+    border-radius: 7px;
+    background: #0d1c20a6;
+    font-variant-numeric: tabular-nums;
+}
+.service-columns, .service-row {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 22%;
+    align-items: center;
+    column-gap: var(--stat-gap);
+}
+.service-sheet:has(.service-projection) :is(.service-columns,.service-row) {
+    grid-template-columns: minmax(0,1fr) 22% 22%;
+}
+.service-columns { color: #adc3c0; font-size: 11px; font-weight: 600; }
+.service-columns span:not(:first-child), .service-row dd { text-align: right; }
+.service-columns span:nth-child(3), .service-projection { color: #ffd894; }
+.airrun .service-stats { display: grid; gap: 9px; margin: 9px 0 0; }
+.airrun .service-row dt {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 1.2;
+    color: #d6e7e4;
+}
+.service-row dt svg { flex-shrink: 0; color: #9bd5c8; }
+.airrun .service-row dd { font-size: 14px; font-weight: 650; margin: 0; white-space: nowrap; }
+.service-row dd small { font-size: 9px; padding-left: 2px; opacity: .85; }
+.service-row .service-track {
+    position: relative;
+    grid-column: 1/-1;
+    height: 3px;
+    top: 3px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: #b6f2e51a;
+}
+.service-track i,.service-track b {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: inherit;
+    background: #ffd486;
+    transition: width .4s cubic-bezier(.23,1,.32,1);
+}
+.service-track b { background: #80c2b6; }
+
+.airrun .field-nav { overflow: hidden; box-shadow: 0 4px 18px #031a2d33; }
+.airrun .field-nav .field-readout { border: none; border-radius: 0; }
+.airrun .field-nav ol { border-top: 1px solid #c7fbef1e; }
+.airrun .field-nav ol li { font-weight: 600; }
+.airrun .field-nav ol li+li::before { content: ""; height: 9px; width: 1px; background: #96dace42; margin-right: 4px; }
+.airrun .safe-cockpit .field-draft {
+    background: linear-gradient(173deg,#163339f7,#0e2028fc);
+    border-color: #8baaa7a1;
+    border-radius: 9px;
+    box-shadow: 0 12px 38px #04142370, inset 0 1px #ffffff17;
+    padding: 10px;
+    overflow: hidden;
+}
+.field-draft header small { color: #f6d9a0; font-size: 12px; }
+.airrun .field-draft button {
+    position: relative;
+    min-height: 64px;
+    gap: 9px;
+    padding: 10px;
+    background: #243f47;
+    border-radius: 5px;
+    transition: transform .16s ease-out, background .16s, border-color .16s;
+}
+.airrun .field-draft button:first-child { background: #36413c; border-color: #f9cd7782; }
+.field-draft button svg { flex: none; color: #ace8d9; }
+.field-draft button:first-child svg { color: #ffdb93; }
+.field-draft button b { padding-right: 12px; }
+.airrun .field-draft button small { margin-top: 3px; line-height: 1.35; }
+.airrun .field-draft kbd { position: absolute; top: 4px; right: 6px; background: transparent; border: 0; padding: 0; }
+.airrun .field-draft button:is(:hover,:focus-visible) { transform: translateY(-2px); background: #385960; border-color: #9ddfd2; }
+.airrun .field-draft button:active { transform: scale(.96); }
+.draft-timer { position: absolute; inset: auto 0 0; height: 3px; }
+.draft-timer i { display: block; height: 100%; background: #ffd38e; transform-origin: left; }
+.upgrade-receipt {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    background: linear-gradient(115deg,#184341f5,#102832f5);
+    border: 1px solid #8fe7cf59;
+    border-left: 3px solid #88efd4;
+    color: #a2e6d3;
+    border-radius: 5px;
+    padding: 9px 12px;
+}
+.upgrade-receipt b,.upgrade-receipt span,.upgrade-receipt small { display: block; line-height: 1.38; }
+.upgrade-receipt small { font-size: 10px; letter-spacing: .06em; }
+.upgrade-receipt b { font-size: 14px; color: #fff8e6; }
+.upgrade-receipt span { font-size: 12px; color: #d1e7e0; }
+.installed-upgrades h2 { font-size: 13px; margin: 12px 0 6px; color: #ffdd9f; }
+.installed-upgrades ul { display: grid; gap: 4px; list-style: none; padding: 0; margin: 0; }
+.installed-upgrades li { display: flex; align-items: center; gap: 7px; font-size: 12px; padding: 5px 9px; background: #91d3c51a; }
+.installed-upgrades li span { margin-left: auto; color: #bee5db; }
+.airrun:not(.reduced-motion) .upgrade-receipt { animation: kit-fit .36s cubic-bezier(.18,.77,.24,1.24); }
+.airrun:not(.reduced-motion) .field-draft button { animation: kit-fit .25s ease-out backwards; }
+.field-draft button:nth-child(2) { animation-delay: 40ms; }
+.field-draft button:nth-child(3) { animation-delay: 80ms; }
+@keyframes kit-fit { from { transform: translateY(9px); opacity: .1; } to { transform: translateY(0); opacity: 1; } }
+@media (max-height: 540px), (max-width: 760px) {
+    .airrun .service-sheet { --stat-gap: 4px; padding: 6px 8px; margin: 6px 0 9px; }
+    .airrun .service-stats { gap: 6px; margin-top: 4px; }
+    .airrun .service-row dt,.airrun .service-row dd { font-size: 11px; }
+    .service-row dt svg,.airrun .field-draft button svg { display: none; }
+    .airrun .safe-cockpit .field-draft { padding: 5px; }
+    .airrun .field-draft button { min-height: 44px; gap: 4px; padding: 5px; }
+    .airrun .field-draft button small { font-size: 10px; line-height: 1.14; }
+    .airrun .field-draft header small { font-size: 10px; }
+    .airrun .field-nav li { gap: 2px; }
+    .airrun .field-nav li svg { width: 12px; }
+    .upgrade-receipt { padding: 4px 6px; gap: 4px; }
+    .upgrade-receipt svg,.upgrade-receipt small { display: none; }
+    .upgrade-receipt span,.upgrade-receipt b { font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .airrun .field-draft button,.airrun .upgrade-receipt { animation: none !important; transition: none; }
+}
+
+/* Small labels need a solid backing over sunlit runway and snow. */
+.airrun .safe-cockpit .hud-mission .tracked-quest {
+    position: static;
+    inset: auto;
+    width: 100%;
+    max-width: 100%;
+    transform: none;
+    padding: 8px 11px;
+    background: #132932eb;
+    color: #f5f8ec;
+    border: 1px solid #a4d4c635;
+    border-radius: 6px;
+}
+.airrun .safe-cockpit .tracked-quest b { font-size: 13px; }
+.airrun .safe-cockpit .tracked-quest small { font-size: 11px; color: #d0e3dc; }
+.airrun .classic-hangar .ops-bay-label,.airrun .classic-hangar .ops-stage-footer>span {
+    color: #e1eee9;
+    background: #0e212acf;
+    padding: 5px 9px;
+    border-radius: 5px;
+}
+.airrun .classic-hangar .ops-bay-label small { color: #b7d6cb; }
+.airrun .classic-hangar .ops-airframe-card .ops-maintenance { margin-top: 0; }
+@media (min-width: 901px) and (min-height: 541px) {
+    .airrun .classic-hangar .ops-fleet-dock .aircraft-selector>button {
+        display: grid;
+        grid-template-rows: minmax(0,1fr) 41px;
+        align-items: stretch;
+        padding: 0;
+        gap: 0;
+    }
+    .airrun .classic-hangar .ops-fleet-dock .aircraft-photo { width: 100%; height: 100%; min-height: 0; }
+    .airrun .classic-hangar .ops-fleet-dock .fleet-card-copy {
+        display: grid;
+        grid-template-columns: minmax(0,1fr) auto;
+        grid-template-rows: 13px 16px;
+        gap: 1px 4px;
+        padding: 5px 7px;
+        align-items: center;
+        background: #102128bd;
+    }
+    .airrun .classic-hangar .fleet-card-copy>span { grid-area: 1/1; font-size: 9px; color: #cadbd6; }
+    .airrun .classic-hangar .fleet-card-copy>small { grid-area: 1/2; font-size: 10px; color: #f5d792; }
+    .airrun .classic-hangar .fleet-card-copy>b {
+        grid-area: 2/1/3/3;
+        font-size: 12px;
+        min-height: 0;
+        margin: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+@media (max-height: 800px) {
+    .airrun .classic-hangar .ops-airframe-card .ops-console-heading { display: none; }
+    .airrun .classic-hangar .ops-airframe-card .service-sheet { margin-top: 0; margin-bottom: 9px; }
+    .airrun .classic-hangar .service-columns { font-size: 10px; white-space: nowrap; }
+}
+@media (max-height: 500px) and (orientation:landscape) {
+    .airrun .safe-cockpit .hud-mission .tracked-quest {
+        display: grid;
+        grid-template-columns: 15px auto;
+        padding: 3px 7px;
+        gap: 5px;
+    }
+    .airrun .safe-cockpit .tracked-quest>div { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .airrun .safe-cockpit .tracked-quest :is(small,b) { font-size: 10px; white-space: nowrap; }
+    .airrun .safe-cockpit .tracked-quest>div>div { display: none; }
+    .airrun .classic-hangar .ops-airframe-card.aircraft-spec { padding: 6px; }
+    .airrun .classic-hangar .service-row dt { font-size: 10px; }
+}

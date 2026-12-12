@@ -1,6 +1,7 @@
+import type { CSSProperties } from 'react';
 import type { HUD } from './types';
 import { LIGHTNING } from './tuning';
-export function FlightGuidance({ hud }: { hud: HUD }) {
+export function FlightGuidance({ hud, ko = true }: { hud: HUD; ko?: boolean }) {
     const next = hud.navigation, screen = next?.screen;
     const choice = hud.choice;
     if (choice && hud.eRemaining <= 0 && choice.safe.screen?.visible && choice.risk.screen?.visible) return <>
@@ -14,7 +15,16 @@ export function FlightGuidance({ hud }: { hud: HUD }) {
             </div>;
         })}
     </>;
-    if (!next || !screen?.visible || hud.eRemaining > 0) return null;
+    if (!next || !screen || hud.eRemaining > 0) return null;
+    if (!screen.visible) {
+        const x = screen.x - 50, y = screen.y - 50;
+        const edge = Math.max(Math.abs(x) / 37, Math.abs(y) / 26);
+        if (next.distance < 45 || next.distance > 200 || !Number.isFinite(edge) || edge <= 1) return null;
+        return <div className="flight-guidance passage-bearing" style={{ left: 50 + x / edge + '%', top: 50 + y / edge + '%',
+            '--passage-angle': Math.atan2(y, x) + 'rad' } as CSSProperties} aria-hidden="true">
+            <i/><span>{ko ? '다음 통과' : 'Next passage'} <b>{Math.ceil(next.distance)} m</b></span>
+        </div>;
+    }
     if (hud.ringSight && !hud.ringSight.edge && Math.abs(hud.ringSight.distance-next.distance)<2) return null;
     const aligned = Math.abs(next.dx) < 4 && Math.abs(next.dy) < 3;
     return <div className={'flight-guidance ' + (aligned ? 'aligned' : '')} style={{ left: screen.x + '%', top: screen.y + '%' }} aria-hidden="true">

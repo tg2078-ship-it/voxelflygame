@@ -97,7 +97,7 @@ equal(series.hud(controls()).ringPass?.streak, 1, 'A rim pass resets the streak'
 
 // A real generated bridge's risky line remains valid, pays once, and does not
 // also emit a near-miss for the same physical feature.
-const risk = createSim({ seed: 42 });
+const risk = createSim({ seed: 5 });
 const encounter = risk.encounters[0];
 const passage = encounter.route.find(point => point.role === 'bridge')!;
 check(!!passage, 'Seeded bridge provides a physical challenge fixture');

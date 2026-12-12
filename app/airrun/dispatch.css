@@ -112,7 +112,7 @@
     background:linear-gradient(140deg,#253b42f5,#101e2bed); box-shadow:0 8px 30px #07162452;
     padding:16px; border-radius:3px 3px 11px 3px; pointer-events:auto;
 }
-.bay-brief header,.bay-brief dl div,.bay-brief button span,.formation-call {display:flex;align-items:center;gap:8px;}
+.bay-brief header,.bay-brief dl div,.bay-brief button span {display:flex;align-items:center;gap:8px;}
 .bay-brief header { color:#f4d8a4; }.bay-brief header h2 { margin:0; font-size:16px; }
 .bay-brief dl { margin:13px 0; }.bay-brief dl div { justify-content:space-between; border-top:1px solid #b3cfc521; padding:6px 0; font-size:12px; }
 .bay-brief dt {color:#b7cac4;}.bay-brief dd {margin:0;font-variant-numeric:tabular-nums;font-weight:650;}
@@ -134,13 +134,10 @@
 .gate-sight.edge i { mask-image:none; width:13px;height:13px;border:0;border-top:3px solid;border-right:3px solid;border-radius:0;box-shadow:none;transform:rotate(calc(var(--bearing) + 45deg)); }
 
 
-.formation-call {position:absolute;left:50%;top:20%;transform:translateX(-50%);padding:7px 10px;max-width:82%;color:#cff9e8;background:#102b34df;border:1px solid #92e0cb80;border-left:3px solid #9fe5c3;font-size:11px;pointer-events:none;z-index:4;}
-.formation-call b {font-variant-numeric:tabular-nums;color:white;}
 .airrun-eleven .f6-instruments {border-top:2px solid #83ada7;background:linear-gradient(125deg,#19323bea,#0d202cf2);box-shadow:0 5px 18px #05131e45;}
 .airrun-eleven .f6-instruments strong {font-variant-numeric:tabular-nums;}
 .airrun-eleven .f6-operation,.airrun-eleven .f6-airframe {border-left:2px solid var(--sector-color,#9ad5b8);}
 .airrun-eleven .hyper-caption>span {color:#a9f9f2;letter-spacing:.12em;}
-@media(max-height:460px) { .formation-call {top:17%;padding:4px 7px;font-size:9px;}  }
 .airrun-eleven .f6-instruments .bank-instrument {display:flex;align-items:center;gap:8px;padding-right:10px;border-right:1px solid #d4eee329;}
 .bank-dial {position:relative;width:31px;height:31px;overflow:hidden;border:1px solid #cfddcb;border-radius:50%;background:#507587;flex-shrink:0;}
 .bank-dial i {position:absolute;inset:-32%;background:linear-gradient(to bottom,#578399 49%,#dae0c2 49% 51%,#856f58 51%);}
@@ -244,7 +241,7 @@
     gap:8px 12px; align-items:start;
     padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
 }
-.airrun .safe-cockpit :is(.f6-topbar,.deck-detail-toggle,.rush-control,.f6-sector,.sortie-flight-progress,.f6-distance,.f6-airframe,.maneuver-strip,.f6-instruments,.f6-flow,.f6-operation,.contract-hud,.formation-panel,.cockpit-coach,.formation-call,.dispatch-ring-pass,.rally-clock,.journey-ribbon,.sector-arrival,.tracked-quest) {
+.airrun .safe-cockpit :is(.f6-topbar,.deck-detail-toggle,.rush-control,.f6-sector,.sortie-flight-progress,.f6-distance,.f6-airframe,.maneuver-strip,.f6-instruments,.f6-flow,.f6-operation,.contract-hud,.cockpit-coach,.dispatch-ring-pass,.rally-clock,.journey-ribbon,.sector-arrival,.tracked-quest) {
     position:static; inset:auto; transform:none; margin:0; min-width:0; max-width:100%; width:auto;
 }
 .airrun .safe-cockpit .f6-topbar {grid-area:bar;display:flex;gap:6px;min-height:44px;background:var(--deck-panel);padding:2px 6px}

@@ -75,8 +75,8 @@ export const FIELD = {
     rollRecovery: .72, brakingRudder: 1.22, response: 1.35, magnet: 7,
     ringAward: 90, crystalAward: 65, rollAward: 220, repair: 30, shieldSeconds: 25, rushCharge: 72,
     approach: { minLeg:135, modelWidth:27, modelDepth:36, flankHeight:33, roofClearance:9, wingMargin:6,
-        trials:3, secondChance:.62, riseThreshold:28, maxEmpty:215, introClear:145,
-        infillWidth:27, infillDepth:36, infillHeight:39, beginnerEmpty:290, beginnerMargin:5, sideBias:8, flightFloor:15, seamFraction:.60, stationShift:34 },
+        trials:3, secondChance:.62, riseThreshold:28, maxEmpty:190, introClear:145,
+        infillWidth:27, infillDepth:36, infillHeight:39, beginnerEmpty:290, beginnerMargin:5, sideBias:8, flightFloor:15, seamFraction:.48, stationShift:34 },
     skylineCell: 86, skylineClearance: 16, skylineHeight: 28, skylineHeightVariation: 17,
     skylineWidth: 37, skylineDepth: 45, densityRadius: 44,
 } as const;

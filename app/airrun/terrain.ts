@@ -1,16 +1,23 @@
 import * as T from 'three';
-import { terrainElevation, WORLD_HALF_WIDTH, harborAt } from './world-ground';
+import { tileElevation, terrainEdgeWeight, WORLD_HALF_WIDTH, harborAt, type TerrainEdges } from './world-ground';
 import { terrainSurfaceColor } from './terrain-palette';
 import type { ThemeId } from './types';
-export function terrainGeometry(start: number, theme: ThemeId, seed: number, variant = 0, cellSize = 8) {
+export function terrainGeometry(start: number, theme: ThemeId, seed: number, variant = 0, cellSize = 8, edges?: TerrainEdges) {
     const positions: number[] = [], colors: number[] = [], top = new T.Color();
     const minX = -WORLD_HALF_WIDTH, maxX = WORLD_HALF_WIDTH, N = Math.ceil((maxX - minX) / cellSize), M = Math.ceil(128 / cellSize), cell = (maxX - minX) / N, stepZ = 128 / M;
-    const heights: number[][] = [];
+    const heights: number[][] = [], borderColor = new T.Color();
+    const heightAt = (x: number, z: number) => tileElevation(x, z, start, theme, seed, variant, edges);
+    const colorAt = (x: number, z: number, h: number, slope: number, out: T.Color) => {
+        terrainSurfaceColor(theme, variant, seed, x, start + z, h, slope, out);
+        const other = z < 64 ? edges?.before : edges?.after;
+        if (other) out.lerp(terrainSurfaceColor(other.theme, other.variant, seed, x, start + z, h, slope, borderColor), terrainEdgeWeight(x, z));
+        return out;
+    };
     for (let i = 0; i <= N; i++) {
         heights[i] = [];
         for (let j = 0; j <= M; j++) {
             const x = minX + i * cell, z = start + j * stepZ;
-            heights[i][j] = terrainElevation(x, z, theme, seed, variant);
+            heights[i][j] = heightAt(x, z);
         }
     }
     const coastal = theme === 'coast' || theme === 'korea' && variant === 3;
@@ -46,7 +53,7 @@ export function terrainGeometry(start: number, theme: ThemeId, seed: number, var
         for (let j = 0; j < M; j++) {
             const x = minX + i * cell, z = j * stepZ, h = heights[i][j];
             const slope = Math.max(Math.abs(heights[i + 1][j] - h) / cell, Math.abs(heights[i][j + 1] - h) / stepZ);
-            terrainSurfaceColor(theme, variant, seed, x, start + z, h, slope, top);
+            colorAt(x, z, h, slope, top);
             if ((theme === 'coast' || theme === 'korea' && variant === 3) && x >= 26 && x < 50 && harborAt(start + z, seed)) top.set('#7a8c85');
             const quay = coastal && x < 70 && x + cell > 26 && harborAt(start + z + stepZ / 2, seed);
             quad([x, h, -z], [x + cell, heights[i + 1][j], -z], [x + cell, heights[i + 1][j + 1], -z - stepZ], [x, heights[i][j + 1], -z - stepZ], top, quay);
@@ -56,9 +63,9 @@ export function terrainGeometry(start: number, theme: ThemeId, seed: number, var
         for (let x = WORLD_HALF_WIDTH; x < 2304; x += 128)
             for (let j = 0; j < M; j++) {
                 const z = j * stepZ, a = side * x, b = side * (x + 128);
-                const h = terrainElevation(a, start + z, theme, seed, variant);
-                const c = terrainSurfaceColor(theme, variant, seed, a, start + z, h, .6);
-                const vertices = [[a, h, -z], [b, terrainElevation(b, start + z, theme, seed, variant), -z], [b, terrainElevation(b, start + z + stepZ, theme, seed, variant), -z - stepZ], [a, terrainElevation(a, start + z + stepZ, theme, seed, variant), -z - stepZ]];
+                const h = heightAt(a, start + z);
+                const c = colorAt(a, z, h, .6, top);
+                const vertices = [[a, h, -z], [b, heightAt(b, start + z), -z], [b, heightAt(b, start + z + stepZ), -z - stepZ], [a, heightAt(a, start + z + stepZ), -z - stepZ]];
                 if (side < 0) vertices.reverse();
                 quad(vertices[0], vertices[1], vertices[2], vertices[3], c);
             }

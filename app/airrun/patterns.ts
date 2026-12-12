@@ -1,3 +1,4 @@
+import { districtLayout } from './district-layout';
 import { featureAt } from './field-course';
 import { FIELD, ROUTE } from './tuning';
 import type { ThemeId, Placement, RoutePoint, Encounter, Pickup, ItemKind, AssetMeta } from './types';
@@ -139,16 +140,16 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
     const k = p.theme, variant = p.variant, patternIndex = Math.max(0, Number(p.id.split(':').at(-1)) - 1);
     const family = encounterFamily(k, variant, serial, catalog.byId, patternIndex), place = scenicDistrict(k, variant, patternIndex);
     const lead = p.generation?.lead ?? (serial === 1 ? 800 : 155), spacing = p.generation?.spacing ?? Math.max(170, p.spacing * .82);
-    // Distance-based sorties change terrain at encounter boundaries. Preserve
-    // continuous-flight pacing, whose weather and geography use elapsed time.
+    // Align streamed terrain tiles to authored encounter boundaries.
     const offsets = [0];
     for (let i = 1; i < p.steps.length; i++) {
         const beat = p.generation?.beats?.[i - 1] ?? 1;
         const leg = p.generation ? Math.min(ROUTE.maxLeg[p.generation.difficulty], spacing * beat) : spacing * beat;
-        offsets.push(offsets[i - 1] + Math.max(p.generation?.minimumSpacing ?? 150, leg));
+        offsets.push(offsets[i - 1] + Math.max(p.generation?.minimumSpacing ?? 150, p.generation?.legMinimums?.[i-1] ?? 0, leg));
     }
     const rawLength = lead + offsets[offsets.length - 1] + (p.generation ? 95 : 125), length = alignChunks ? Math.ceil(rawLength / 128) * 128 : rawLength;
-    const rewardStep = Math.floor(hash(seed + serial * 277) * p.steps.length);
+    const opening = p.generation?.harborDeparture;
+    const rewardStep = opening ? p.steps.length - 1 : Math.floor(hash(seed + serial * 277) * p.steps.length);
     const city = k === 'city' || k === 'korea' && variant === 0;
     const coastal = k === 'coast' || k === 'korea' && variant === 3;
     let id = serial * 1000;
@@ -221,9 +222,10 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         const x = safeX * (technical ? (k === 'coast' ? .56 : .62) : .53) + (rand() - .5) * 2;
         // Keep a wing-safe lane even when the course marker is near the centre.
         const opposite = x - Math.sign(x || 1) * Math.max(2 * Math.abs(x), span * .34 + 22);
-        let y = Math.min(AIRSPACE.ceiling - 5, safeY), width = Math.max(span * (technical ? 1.47 : 1.65), technical ? 21 : 25), height = technical && k !== 'coast' ? 15 : 18;
+        const broadEntry = opening && j === 0;
+        let y = Math.min(AIRSPACE.ceiling - 5, safeY), width = Math.max(span * (broadEntry ? 1.9 : technical ? 1.47 : 1.65), broadEntry ? 29 : technical ? 21 : 25), height = technical && k !== 'coast' ? 15 : 18;
         const pressure = p.generation?.pressure;
-        if (pressure) width = pressure.width;
+        if (pressure && !broadEntry) width = pressure.width;
         let floor = 5, ceiling = AIRSPACE.ceiling - 3;
         if (['arch', 'tunnel', 'under', 'bridge'].includes(action)) {
             const model = action === 'bridge' || action === 'under' ? stepFamily.bridge : stepFamily.gate;
@@ -277,12 +279,14 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
                 hero(stepFamily.wall, -x * .65, z + 80, 18, 54, 19, 'course flank');
             }
         }
-        if ((j === 0 && serial === 1) || (technical && serial > 1 && j === widestTurn && hash(seed + serial * 247) < .62)) {
+        if ((opening && j === 1) || (j === 0 && serial === 1 && !opening) || (technical && serial > 1 && j === widestTurn && hash(seed + serial * 247) < .62)) {
             // A legible centre divider makes choosing a side matter, even when a
             // small solid arch is flown over. One decision per encounter, not a wall of props.
-            const dividerWidth = Math.min(20, Math.abs(x) * 2 - span * .68 - 6);
-            if (dividerWidth >= 2)
-                hero(coastal ? 'offshore_navigation_beacon' : stepFamily.spire, 0, z - 30, coastal ? Math.min(10, dividerWidth) : dividerWidth, 54, 18, 'course divider');
+            const dividerWidth = Math.min(20, Math.abs(x) * 2 - span * .68 - (opening ? 14 : 6));
+            if (dividerWidth >= 2) {
+                hero(coastal ? 'offshore_navigation_beacon' : stepFamily.spire, 0, z - 30,
+                    coastal ? Math.min(10, dividerWidth) : dividerWidth, 54, 18, 'course divider');
+            }
         }
         if (pressure && serial > 1) {
             // Layer optional moving traffic and an outside flank onto the same decision.
@@ -330,7 +334,7 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         }
         previous = { x, y };
     }
-    if (serial === 1 && k === 'coast') {
+    if (serial === 1 && k === 'coast' && !p.generation?.recovery) {
         // Learn the controls through optional scored lines before the first
         // lethal structure. A generous grace period must still feel like play.
         const direction = hash(seed + 1709) < .5 ? -1 : 1;
@@ -351,7 +355,11 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
     }
     // The route is authored first. District plots and their moving traffic must leave its swept envelope open.
     district = true;
-    const knots = [{ x: from.x, y: from.y, z: start }, ...route.flatMap(r => [{ x: r.x, y: r.y, z: r.z - 60 }, { x: r.x, y: r.y, z: r.z + 60 }]), { x: route.at(-1)!.x, y: route.at(-1)!.y, z: start + length }];
+    const knots = [{ x: from.x, y: from.y, z: start }, ...route.flatMap((r, index) => {
+        const approach = Math.min(60, (r.z - (route[index - 1]?.z ?? start)) * .32);
+        const exit = Math.min(60, ((route[index + 1]?.z ?? start + length) - r.z) * .32);
+        return [{ x: r.x, y: r.y, z: r.z - approach }, { x: r.x, y: r.y, z: r.z + exit }];
+    }), { x: route.at(-1)!.x, y: route.at(-1)!.y, z: start + length }];
     const corridorClear = (placement: Placement) => {
         const meta = catalog.byId.get(placement.model)!, m = { bounds: meta.motionBounds ?? meta.bounds };
         const box = transformBox(m.bounds.min.map((v, i) => (v + m.bounds.max[i]) / 2), m.bounds.size,
@@ -368,12 +376,24 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
     const rejectedGroups = new Set([...rejectedFlanks].map(o => o.group).filter(Boolean));
     for (let i = placements.length - 1; i >= 0; i--)
         if (rejectedFlanks.has(placements[i]) || placements[i].group && rejectedGroups.has(placements[i].group)) placements.splice(i, 1);
-    const plot = (model: string, x: number, z: number, scale: number, role = 'district', yaw = 0) => {
+    const plot = (model: string, x: number, z: number, scale: number, role = 'district', yaw = 0,
+        options: { move?: Placement['move']; base?: number; collision?: boolean } = {}) => {
+        const meta = catalog.byId.get(model);
+        if (!meta) return undefined;
         const begin = placements.length;
-        const placed = rooted(model, x, z, scale, role, yaw);
+        const placed = options.base === undefined ? rooted(model, x, z, scale, role, yaw)
+            : put(model, x, options.base - meta.bounds.min[1] * scale, z, scale, scale, scale, role, yaw, false, undefined, true)!;
+        placed.move = options.move;
+        placed.collision = options.collision ?? true;
+        if (!placed.collision) for (const item of placements.slice(begin)) item.collision = false;
         if (placements.slice(begin).some(o => !corridorClear(o))) { placements.splice(begin); return undefined; }
-        const boxFor = (p: Placement) => { const meta = catalog.byId.get(p.model)!, m = { bounds: meta.motionBounds ?? meta.bounds }; return transformBox(m.bounds.min.map((v, i) => (v + m.bounds.max[i]) / 2), m.bounds.size, p, { x: p.sx, y: p.sy, z: p.sz }, p.yaw); };
-        const older = placements.slice(0, begin).filter(o => o.collision).map(boxFor);
+        const boxFor = (p: Placement) => {
+            const meta = catalog.byId.get(p.model)!, bounds = meta.motionBounds ?? meta.bounds;
+            const box = transformBox(bounds.min.map((v, i) => (v + bounds.max[i]) / 2), bounds.size, p, { x: p.sx, y: p.sy, z: p.sz }, p.yaw);
+            if (p.move) { box.min[p.move.axis] -= p.move.amplitude; box.max[p.move.axis] += p.move.amplitude; }
+            return box;
+        };
+        const older = placements.slice(0, begin).filter(o => o.role !== 'rail' && Math.abs(o.z - z) < 240).map(boxFor);
         const overlap = placements.slice(begin).some(o => {
             const b = boxFor(o);
             return older.some(a => Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x) > .2 &&
@@ -393,6 +413,29 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         volcano: 'sea_stacks', waterfall: 'waterfall_cliff',
     };
     const shoulderDeck = [pillarModels[k], family.wall, family.spire];
+    // Give a pronounced turn a recognisable inside edge. Wide, low objects
+    // alone can be overflown indefinitely at cruise altitude.
+    const technical = p.generation?.difficulty==='standard' || p.generation?.difficulty==='expert';
+    const turnModels: Partial<Record<ThemeId,string>> = {
+        forest:'pine_tree_single', river:'lookout_tower', waterfall:'lookout_tower',
+        ice:'jagged_ice_spire', aurora:'jagged_ice_spire', farm:'grain_silo',
+    };
+    const turnModel = turnModels[k];
+    if (technical && turnModel) {
+        const landmark = catalog.byId.get(turnModel);
+        const bends = route.filter(r => Math.abs(r.x) > span * .34 + 7 && r.role !== 'orientation')
+            .sort((a,b) => Math.abs(b.x)-Math.abs(a.x));
+        if (landmark) for (const bend of bends) {
+            const size = landmark.bounds.size;
+            const height = 35 + 9 * hash(bend.z + seed);
+            const scale = Math.min(height / size[1], (Math.abs(bend.x) - span*.34 - 5) * 2 / size[0], 23 / size[2]);
+            if (size[1] * scale < 28) continue;
+            const side = Math.sign(bend.x);
+            const offset = side * (hash(seed + bend.z*7) - .5) * 4;
+            const x = offset - (landmark.bounds.max[0] + landmark.bounds.min[0]) * .5 * scale;
+            if ([-38, 34, -15].some(d => plot(turnModel, x, bend.z+d, scale, 'inside turn'))) break;
+        }
+    }
     for (const point of route) {
         if (point.role === 'orientation') continue;
         const pressure = p.generation?.difficulty === 'expert' ? 1 : p.generation?.difficulty === 'relaxed' ? 0 : .55;
@@ -417,7 +460,6 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
     }
     // Use the space between gates as an approach. A low roof rewards an early
     // climb; on a turn the outer structure occupies the unused part of the lane.
-    const technical = p.generation?.difficulty==='standard' || p.generation?.difficulty==='expert';
     const margin = FIELD.approach.wingMargin + (technical ? 0 : FIELD.approach.beginnerMargin);
     if (p.generation) {
         const spec=FIELD.approach;
@@ -456,6 +498,29 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
                 }
             }
         }
+    }
+    // Reserve a flight-height landmark on long district approaches before
+    // low rooftops consume the available plots at a terrain tile boundary.
+    if (technical && serial > 1 && lead >= 155) {
+        const side = from.x + route[0].x > 0 ? -1 : 1;
+        const model = turnModels[k] ?? pillarModels[k];
+        const meta = catalog.byId.get(model);
+        if (meta) {
+            const scale = Math.min(21/meta.bounds.size[0], 37/meta.bounds.size[1], 29/meta.bounds.size[2]);
+            const edge = side > 0 ? meta.bounds.min[0] : meta.bounds.max[0];
+            for (const fraction of [.34, .56, .15]) {
+                const z = start + fraction * lead;
+                const x = side * (15 + hash(seed + z) * 6) - edge * scale;
+                if (meta.bounds.size[1] * scale >= 19 && plot(model, x, z, scale, 'district approach')) break;
+            }
+        }
+    }
+    for (const item of districtLayout(k, variant, seed, start, length)) {
+        const meta = catalog.byId.get(item.model);
+        if (!meta) continue;
+        const base = item.site === 'water' || item.site === 'bank' ? groundAt(item.x, item.z, k, seed, variant) : undefined;
+        const close = Math.abs(item.x) - meta.bounds.size[0] * item.scale * .5 <= AIRSPACE.halfWidth;
+        plot(item.model, item.x, item.z, item.scale, item.role, item.yaw, { base, collision: close && item.role !== 'furnishing' });
     }
     const village = k === 'village' || k === 'korea' && variant === 1;
     // Architecture is grouped into recognisable places with deliberate breathing
@@ -583,15 +648,16 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         if (track) {
             for (let n = 0; n < Math.floor(length / 12); n++)
                 put('rail_track', 18, 1.5 - track.bounds.min[1], start + n * 12, 1, 1, 1, 'rail', 0, false, undefined, true, false);
-            const train = plot(catalog.byId.has('urban_street_tram') ? 'urban_street_tram' : 'city_train', 18, start + length * .36, 1, 'moving');
-            if (train) {
-                train.y += track.bounds.size[1]; train.supported = true; train.supportModel = 'rail_track';
-                train.move = { axis: 'z', amplitude: 38, frequency: .13, phase: rand() * 6 };
-            }
+            const motion = { axis: 'z' as const, amplitude: 38, frequency: .13, phase: rand() * 6 };
+            const train = plot(catalog.byId.has('urban_street_tram') ? 'urban_street_tram' : 'city_train', 18, start + length * .28, 1, 'moving', 0,
+                { base: 1.5 + track.bounds.size[1], move: motion });
+            if (train) { train.supported = true; train.supportModel = 'rail_track'; }
         }
         for (let n = 0; n < 4; n++) {
-            const car = plot(n === 2 && catalog.byId.has('articulated_city_bus') ? 'articulated_city_bus' : 'road_car', n % 2 ? -5 : 5, start + 70 + n * (length - 150) / 4, 1, 'moving', n % 2 ? Math.PI : 0);
-            if (car) { car.small = true; car.move = { axis: 'z', amplitude: 32, frequency: .19, phase: rand() * 6 }; }
+            const car = plot(n === 2 && catalog.byId.has('articulated_city_bus') ? 'articulated_city_bus' : 'road_car', n % 2 ? -5 : 5,
+                start + 70 + n * (length - 150) / 4, 1, 'moving', n % 2 ? Math.PI : 0,
+                { move: { axis: 'z', amplitude: 32, frequency: .19, phase: rand() * 6 } });
+            if (car) car.small = true;
         }
     }
     if (p.generation) {
@@ -624,7 +690,7 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
                     const inner = cx + direction * (span * .34 + margin + 2);
                     if (Math.abs(inner) > AIRSPACE.softEdge) continue;
                     const x = inner - (direction > 0 ? meta.bounds.min[0] : meta.bounds.max[0]) * scale;
-                    if (groundAt(x, z, k, seed, variant) + size[1] * scale < spec.flightFloor) continue;
+                    if (groundAt(x, z, k, seed, variant) + size[1] * scale < spec.flightFloor + 3) continue;
                     if (plot(meta.id, x, z, scale, 'approach landmark')) return true;
                 }
             }

@@ -74,7 +74,7 @@ IDBDatabase.prototype.transaction = originalTransaction;
 useAirrun.setState({ save: ensureQuests(freshSave()) });
 await useAirrun.getState().load();
 check(useAirrun.getState().save.coins === 275, 'newer fallback wins when the database becomes available again');
-check(JSON.stringify(useAirrun.getState().save.settings) === JSON.stringify(duringOutage.settings), 'all flight, graphics, sound and accessibility settings survive fallback recovery');
+check(JSON.stringify(useAirrun.getState().save.settings) === JSON.stringify({ ...duringOutage.settings, control: 'hold' }), 'all flight, graphics, sound and accessibility settings survive fallback recovery');
 await persistSave(useAirrun.getState().save);
 check(!memory.has('airrun-save-v3'), 'successful database commit retires the recovered fallback');
 useAirrun.setState({ save: ensureQuests(freshSave()) });

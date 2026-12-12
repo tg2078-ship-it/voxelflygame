@@ -52,11 +52,15 @@ assert.equal(native.hud(controls()).draft?.choices.length,3);
 const key=native.loadout.offer!.choices[1], command:Input={...controls(),perk:2};
 assert(native.activateE()); // An open draft remains selectable during a hyper manoeuvre.
 native.step(1/60,command);assert(!native.loadout.offer);assert.equal(command.perk,undefined);
-assert(native.message.includes(LOADOUT[key][0]));
+assert.deepEqual(native.hud(controls()).recentUpgrade,{id:key,automatic:false});
+assert(!native.hud(controls()).draft);
 native.loadout.offer = {choices:['cell','patch','shield'],deadline:native.time+1};
 const startingCharge = native.rush.hud().charge;
 native.step(1/60,{...controls(),perk:1});
 assert.equal(native.rush.hud().charge, Math.min(100, startingCharge + FIELD.rushCharge));
+native.loadout.offer = {choices:['shield','cell','patch'],deadline:native.time};
+native.step(1/60, controls());
+assert.deepEqual(native.hud(controls()).recentUpgrade,{id:'shield',automatic:true});
 const record={...native.result(),fieldStamps:[...challenge.stamps]};
 assert(validateResult(record));const saved=applyRun(ensureQuests(freshSave()),record);
 assert.deepEqual(parseSave(saved)?.fieldStamps,record.fieldStamps);

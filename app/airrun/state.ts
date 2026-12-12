@@ -16,9 +16,9 @@ import { validFormation } from './formation';
 import { validDebrief } from './adventure';
 import { DIFFICULTIES } from './encounter-director';
 import { sortieBestKey, validSortieResult } from './sortie';
-export const input: Input = { x: 0, y: 0, boost: false, brake: false, gear: 3 };
-export function releaseInput() { input.x = 0; input.y = 0; input.boost = false; input.brake = false; input.gear = 3; input.pendingGear = 0; delete input.perk; delete input.bank; delete input.dodge; delete input.rush; delete input.transmit; }
-export const EMPTY_HUD: HUD = { distance: 0, score: 0, bonus: 0, coins: 0, combo: 0, maxCombo: 0, speed: 144, hp: 100, maxHp: 100, altitude: 23, time: 0, theme: 'coast', variant: 0, weather: { kind: 'clear', cloud: .15, rain: 0, fog: 0, wind: 0, wet: 0, night: 0, lightning: 0, snow: false }, gear: 3, boost: 0, eUsed: false, eRemaining: 0, effects: [], message: '', messageEn: '', messageUntil: 0, route: '', routeEn: '', fps: 0, draws: 0, triangles: 0, metrics: emptyMetrics() };
+export const input: Input = { x: 0, y: 0, boost: false, brake: false };
+export function releaseInput() { input.x = 0; input.y = 0; input.boost = false; input.brake = false; delete input.perk; delete input.bank; delete input.dodge; delete input.rush; }
+export const EMPTY_HUD: HUD = { distance: 0, score: 0, bonus: 0, coins: 0, combo: 0, maxCombo: 0, speed: 144, hp: 100, maxHp: 100, altitude: 23, time: 0, theme: 'coast', variant: 0, weather: { kind: 'clear', cloud: .15, rain: 0, fog: 0, wind: 0, wet: 0, night: 0, lightning: 0, snow: false }, boost: 0, eUsed: false, eRemaining: 0, effects: [], message: '', messageEn: '', messageUntil: 0, route: '', routeEn: '', fps: 0, draws: 0, triangles: 0, metrics: emptyMetrics() };
 let connection: Promise<IDBDatabase> | null = null;
 function database() {
     if (!connection)
@@ -161,20 +161,29 @@ export function validateResult(value: unknown): value is RunResult {
     if (v.courseEdition !== undefined && (!Number.isSafeInteger(v.courseEdition) || v.courseEdition < 1 || v.courseEdition > 10000)) return false;
     if (v.seed !== undefined && (!Number.isInteger(v.seed) || v.seed < 0 || v.seed > 0xffffffff)) return false;
     if (v.level !== undefined && (!Number.isInteger(v.level) || v.level < 1 || v.level > 20)) return false;
+    if (v.difficulty !== undefined && !['relaxed', 'rookie', 'standard', 'expert'].includes(v.difficulty)) return false;
     if (v.contract !== undefined && (v.mode !== 'sortie' || !validContract(v.contract, { perfect: v.debrief?.perfectPasses ?? 0, boost: v.metrics.boost, risk: v.metrics.near + v.metrics.narrow }) || v.contract.bonus + (v.sortie?.bonus ?? 0) + (v.debrief?.operationBonus ?? 0) + (v.debrief?.precisionBonus ?? 0) + (v.debrief?.flowBonus ?? 0) > v.bonus)) return false;
     if (v.contract !== undefined && v.level !== undefined) {
         const plane = AIRCRAFT.find(p => p.id === v.planeId)!;
         // Historical contracts were signed against the aircraft and speed table of that edition.
-        const speed = (v.courseEdition ?? 1) <= 6
-            ? 40 * plane.speed * (1+.015*(v.level-1)) * (v.difficulty === 'expert' ? (v.courseEdition === 6 ? 1.15 : 1.12) : v.difficulty === 'relaxed' ? .88 : 1)
-            : baseSpeed(0) * ((v.courseEdition ?? 1) <= 9
-                ? ECONOMY.speedBase * (plane.speed + ECONOMY.gradeIndex[plane.grade] * ECONOMY.gradeSpeed) * (1 + ECONOMY.legacySpeedStep * (v.level - 1))
-                : stats(plane, v.level).speed) * (DIFFICULTIES[v.difficulty ?? 'standard']?.speedMultiplier ?? 1);
-        if (JSON.stringify(v.contract.targets) !== JSON.stringify(contractTargets(v.contract.id, speed, v.difficulty ?? 'standard'))) return false;
+        const edition = v.courseEdition ?? 1;
+        const difficulty = v.difficulty ?? 'standard';
+        const factor = baseSpeed(0) * DIFFICULTIES[difficulty].speedMultiplier;
+        const originalSpeed = factor * ECONOMY.speedBase *
+            (plane.speed + ECONOMY.gradeIndex[plane.grade] * ECONOMY.gradeSpeed) *
+            (1 + ECONOMY.legacySpeedStep * (v.level - 1));
+        const speed = edition <= 6
+            ? 40 * plane.speed * (1+.015*(v.level-1)) * (difficulty === 'expert' ? (edition === 6 ? 1.15 : 1.12) : difficulty === 'relaxed' ? .88 : 1)
+            : edition <= 9 ? originalSpeed : factor * stats(plane, v.level).speed;
+        // Both main and work shipped edition 10, on opposite sides of the
+        // aircraft rebalance. Only this edition has two valid signatures.
+        const contract = v.contract;
+        const matches = (speed: number) => contractTargets(contract.id, speed, difficulty)
+            .every((target,i) => target === contract.targets[i]);
+        if (!matches(speed) && !(edition === 10 && matches(originalSpeed))) return false;
     }
     if (v.replay !== undefined && (v.mode !== 'sortie' || !v.sortie?.completed || v.eUsed || v.interrupted || v.seed === undefined || v.level === undefined || !validReplay(v.replay, v.metrics.time, v.distance))) return false;
     if (v.mode !== undefined && v.mode !== 'endless' && v.mode !== 'daily' && v.mode !== 'sortie') return false;
-    if (v.difficulty !== undefined && !['relaxed', 'rookie', 'standard', 'expert'].includes(v.difficulty)) return false;
     if (v.mode === 'daily' && v.difficulty !== undefined && v.difficulty !== 'standard') return false;
     if (v.mode === 'daily' ? v.practice || !validDailyKey(v.dailyKey) : v.dailyKey !== undefined) return false;
     if (v.debrief !== undefined && (!validDebrief(v.debrief)
@@ -243,6 +252,7 @@ export function parseSave(value: unknown): Save | null {
     if (!['relaxed', 'rookie', 'standard', 'expert'].includes(se.difficulty)) return null;
     if (![1, 1.25, 1.5].includes(se.resolutionScale) || !['hold', 'gear'].includes(se.control) || !['balanced', 'high', 'ultra'].includes(se.quality) || !['ko', 'en'].includes(se.language) || ![30, 60].includes(se.targetFPS) || !(['volume', 'music', 'sfx'] as const).every(k => typeof se[k] === 'number' && se[k] >= 0 && se[k] <= 1) || !(['reducedMotion', 'skipTakeoff', 'leftHanded', 'adaptiveResolution'] as const).every(k => typeof se[k] === 'boolean') || !nonnegative(se.sensitivity) || se.sensitivity < .5 || se.sensitivity > 1.5)
         return null;
+    se.control = 'hold';
     if (se.flightCoach !== undefined && !['on','done','off'].includes(se.flightCoach)) return null;
     if (!Array.isArray(input.quests) || input.quests.length !== 6 || !input.quests.every((q) => isObject(q) && typeof q.uid === 'string' && QUESTS.some(x => x.id === q.id) && nonnegative(q.progress) && isObject(q.detail) && Object.values(q.detail).every(nonnegative) && q.progress <= QUESTS.find(x => x.id === q.id)!.target && typeof q.acceptedAt === 'number' && Number.isSafeInteger(q.acceptedAt)) || new Set(input.quests.map((q) => q.uid)).size !== 6 || !Number.isInteger(input.questSerial) || input.questSerial < 1 || !Number.isInteger(input.tickets) || input.tickets < 0 || input.tickets > 3 || !Number.isInteger(input.career) || input.career < 0 || input.career > 20 || !nonnegative(input.careerProgress) || !isObject(input.careerDetail))
         return null;
@@ -255,6 +265,9 @@ export function parseSave(value: unknown): Save | null {
     if (input.modelDiscoveries !== undefined && (!Array.isArray(input.modelDiscoveries) || input.modelDiscoveries.length > 1000 || !input.modelDiscoveries.every(id => typeof id === 'string' && /^[a-z0-9_]{1,120}$/.test(id)))) return null;
     if(input.personalFlights !== undefined && (!isObject(input.personalFlights) || !Object.entries(input.personalFlights).every(([key,t])=>validTrace(t) && key===t.mode && AIRCRAFT.some(p=>p.id===t.plane)))) return null;
     if (input.dailyRecords !== undefined && !validDailyRecords(input.dailyRecords)) return null;
+    if (input.legacyDailyRecords !== undefined && !validDailyRecords(input.legacyDailyRecords)) return null;
+    if (input.legacyPersonalFlights !== undefined && (!isObject(input.legacyPersonalFlights) ||
+        !Object.entries(input.legacyPersonalFlights).every(([key, t]) => validTrace(t) && key === t.mode))) return null;
     if (!Object.entries(input.landmarks).every(([key, v]) => /^(real|fiction):[a-z0-9_]+$/.test(key) && isObject(v) && typeof v.date === 'string' && Number.isFinite(Date.parse(v.date)) && Number.isInteger(v.visits) && v.visits >= 1))
         return null;
     if (!Object.values(input.careerDetail).every(nonnegative) || !Object.values(input.upgraded).every(v => typeof v === 'boolean') || !Object.values(input.validFlights).every(nonnegative) || !Object.values(input.planeDistance).every(nonnegative) || !Object.values(input.totals).every(nonnegative) || !Object.values(input.bests).every((b) => isObject(b) && ['distance', 'score', 'combo'].every(k => nonnegative(b[k]))) || !Object.values(input.discoveries).every((d) => isObject(d) && (d.image === undefined || imageData(d.image)) && typeof d.date === 'string' && Number.isFinite(Date.parse(d.date)) && nonnegative(d.seconds) && nonnegative(d.flights)))
@@ -306,7 +319,7 @@ export function recoverPilot(raw: unknown): {save: Save; fields: string[]} | nul
         candidate[key] = value;
         return true;
     };
-    for (const key of [...Object.keys(base), 'modelDiscoveries', 'fieldStamps', 'dailyRecords', 'personalFlights']) {
+    for (const key of [...Object.keys(base), 'modelDiscoveries', 'fieldStamps', 'dailyRecords', 'personalFlights', 'legacyDailyRecords', 'legacyPersonalFlights']) {
         if (['schema','balanceEdition','owned','levels','selected','nickname','coins'].includes(key) || raw[key] === undefined) continue;
         const value = raw[key];
         if (keep(key, value)) continue;
@@ -427,7 +440,9 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
                     mutate(s => ({ ...s, checkpoint: null }));
             }
             else if (!hasRaw) {
-                mutate(s => ({ ...s, settings: { ...s.settings, quality: 'high', targetFPS: matchMedia('(pointer:coarse)').matches ? 30 : 60, reducedMotion: matchMedia('(prefers-reduced-motion:reduce)').matches } }));
+                const coarse = matchMedia('(pointer:coarse)').matches;
+                mutate(s => ({ ...s, settings: { ...s.settings, quality: coarse ? 'balanced' : 'high', targetFPS: coarse ? 30 : 60,
+                    reducedMotion: matchMedia('(prefers-reduced-motion:reduce)').matches } }));
             }
             set({ ready: true });
         }
@@ -493,9 +508,9 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
         set({ skinPreview: null });
     },
     settings: patch => {
-        const next = { ...get().save.settings, ...patch };
+        const next = { ...get().save.settings, ...patch, control: 'hold' as const };
         if (next.difficulty !== undefined && !['relaxed', 'rookie', 'standard', 'expert'].includes(next.difficulty)) return;
-        if (![1, 1.25, 1.5].includes(next.resolutionScale) || !['hold', 'gear'].includes(next.control) || !['balanced', 'high', 'ultra'].includes(next.quality) || !['ko', 'en'].includes(next.language) || ![30, 60].includes(next.targetFPS) || !['volume', 'music', 'sfx'].every(k => Number.isFinite(next[k as 'volume']) && next[k as 'volume'] >= 0 && next[k as 'volume'] <= 1) || !Number.isFinite(next.sensitivity) || next.sensitivity < .5 || next.sensitivity > 1.5 || !['reducedMotion', 'skipTakeoff', 'leftHanded', 'adaptiveResolution'].every(k => typeof next[k as 'reducedMotion'] === 'boolean'))
+        if (![1, 1.25, 1.5].includes(next.resolutionScale) || !['balanced', 'high', 'ultra'].includes(next.quality) || !['ko', 'en'].includes(next.language) || ![30, 60].includes(next.targetFPS) || !['volume', 'music', 'sfx'].every(k => Number.isFinite(next[k as 'volume']) && next[k as 'volume'] >= 0 && next[k as 'volume'] <= 1) || !Number.isFinite(next.sensitivity) || next.sensitivity < .5 || next.sensitivity > 1.5 || !['reducedMotion', 'skipTakeoff', 'leftHanded', 'adaptiveResolution'].every(k => typeof next[k as 'reducedMotion'] === 'boolean'))
             return;
         mutate(s => ({ ...s, settings: next }));
     },
@@ -559,7 +574,7 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
         const vault = r.debrief?.vault;
         const finalized = vault?.pending ? { ...r, debrief: { ...r.debrief!, vault: { ...vault, pending: 0, lost: vault.lost + vault.pending } } } : r;
         const tagged = tagRun(finalized, state);
-        const previous = tagged.mode === 'daily' && tagged.dailyKey ? dailyBest(s, tagged.dailyKey, tagged.eUsed)
+        const previous = tagged.mode === 'daily' && tagged.dailyKey ? dailyBest(s, tagged.dailyKey, tagged.eUsed, tagged.courseEdition)
             : s.bests[tagged.mode === 'sortie' ? sortieBestKey(tagged.difficulty, tagged.eUsed) : tagged.eUsed ? 'allE' : 'all'];
         const newBest = !tagged.practice && (tagged.mode === 'sortie' ? tagged.score > (previous?.score ?? 0) : tagged.distance > (previous?.distance ?? 0));
         const result = { ...tagged, newBest };

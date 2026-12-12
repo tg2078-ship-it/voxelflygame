@@ -92,19 +92,13 @@ export class ModelLibrary {
         return /^[0-3]$/.test(level) ? this.cacheKey(key.slice(0, split), +level as 0 | 1 | 2 | 3) : key;
     }
     async init(onProgress: (n: number, label: string) => void) {
-        const res = await fetch(assetUrl('/models/catalog.json?v=5.0-edition12'), { signal: this.abortController.signal });
-        if (!res.ok)
-            throw new Error('Model catalog unavailable');
-        const cat = await res.json() as {
-            assets: AssetMeta[];
-        };
-        const traffic = await fetch(assetUrl('/models/traffic-catalog.json'), { signal: this.abortController.signal });
-        if (!traffic.ok)
-            throw new Error('Traffic catalog unavailable');
-        cat.assets.push(...(await traffic.json() as {
-            assets: AssetMeta[];
-        }).assets);
-        for (const asset of cat.assets) this.byId.set(asset.id, asset);
+        const paths = ['/models/catalog.json?v=5.0-edition12', '/models/traffic-catalog.json', '/models/diorama-catalog.json'];
+        const catalogs = await Promise.all(paths.map(async path => {
+            const response = await fetch(assetUrl(path), { signal: this.abortController.signal });
+            if (!response.ok) throw new Error('Model catalog unavailable · ' + path);
+            return await response.json() as { assets: AssetMeta[] };
+        }));
+        for (const catalog of catalogs) for (const asset of catalog.assets) this.byId.set(asset.id, asset);
         // Registration and the hangar need the aircraft and native airport props.
         // Coastal structures are loaded by FlightStream.prepare before takeoff.
         const initial = ['cessna_skyhawk', 'airport_control_tower', 'airport_windsock_gimbal'].filter(id => this.byId.has(id));

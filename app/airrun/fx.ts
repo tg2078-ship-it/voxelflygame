@@ -7,7 +7,6 @@ import type { AssetMeta, ItemKind, Vec, Settings } from './types';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { EnvironmentFX } from './environment-fx';
 import { makeRecordLine } from './record-line';
-import { FormationVisual } from './formation-visual';
 import { FlightWake } from './flight-wake';
 import { ParticleTrace } from './particle-trace';
 import type { Placement } from './types';
@@ -35,7 +34,6 @@ export class FlightFX {
     private readonly speedGateColor = new T.Color('#51ffe2');
     private readonly ringPassed = new T.Color('#9ee7c2');
     private recordLine = makeRecordLine();
-    private formation = new FormationVisual();
     trailHistory: {
         left: T.Vector3;
         right: T.Vector3;
@@ -77,7 +75,7 @@ export class FlightFX {
     private readonly field = new FieldEffects();
     constructor(scene: T.Scene, catalog?: Map<string, AssetMeta>) {
         scene.add(this.root);
-        this.root.add(this.formation.root, this.recordLine, this.field.root);
+        this.root.add(this.recordLine, this.field.root);
         this.environment = new EnvironmentFX(this.root, catalog);
         const specs: [
             ItemKind,
@@ -204,13 +202,21 @@ export class FlightFX {
         if (!sim)
             return;
         const p = position ?? { x: sim.x, y: sim.y, z: sim.z };
-        const success = kind === 'relay' || kind === 'operation-complete' || kind === 'precision' || kind === 'flow-bank' || kind === 'choice' || kind === 'sortie-complete';
+        const spray = ['speed-pass','apex-exit','corner-exit','perfect-roll'].includes(kind);
+        const success = spray || kind === 'relay' || kind === 'operation-complete' || kind === 'precision' || kind === 'flow-bank' || kind === 'choice' || kind === 'sortie-complete';
         if (['crash', 'damage', 'repair', 'shield', 'risk', 'e-start', 'ring', 'crystal'].includes(kind) || success) {
             const reduced = sim.config.settings.reducedMotion;
             const count = Math.ceil((kind === 'crash' ? 110 : kind === 'e-start' ? 64 : kind === 'flow-bank' ? 32 : kind === 'damage' ? 30 : kind === 'operation-complete' ? 24 : 16) * (reduced ? .35 : 1));
             const color = new T.Color(kind === 'crash' ? '#ffaf65' : kind === 'repair' ? '#8fedb5' : kind === 'operation-complete' ? '#9ee5be' : kind === 'flow-bank' ? '#83ddf1' : kind === 'ring' || kind === 'precision' ? '#ffd278' : '#88d9ff');
             for (let i = 0; i < count; i++) {
                 const r = hash(i * 819 + Math.floor(sim.z));
+                if (spray) {
+                    const wing = i % 2 === 0 ? 1 : -1;
+                    const start = new T.Vector3(p.x + wing * sim.plane.span * .44, p.y + wing * Math.sin(sim.roll) * sim.plane.span * .44, p.z);
+                    this.particles.push({ p:start, v:new T.Vector3(wing*(4+10*r), 1+8*hash(i*5),sim.speed*(.52+.25*r)),
+                        life:.34+.32*r, color:new T.Color(kind === 'apex-exit' ? '#ffd587' : '#88eaff'), scale:.09+.12*r, absoluteZ:p.z });
+                    continue;
+                }
                 this.particles.push({ p: new T.Vector3(p.x, p.y, p.z), v: new T.Vector3((r - .5) * 25, (hash(i * 113) - .3) * 24, (hash(i * 371) - .5) * 25), life: kind === 'crash' ? 2.5 : 1.1, color: color.clone().multiplyScalar(.7 + hash(i * 39) * .5), scale: kind === 'crash' ? .3 + hash(i * 66) * .7 : .14 + hash(i * 33) * .18, absoluteZ: p.z });
             }
             this.particles = this.particles.slice(-200);
@@ -230,7 +236,6 @@ export class FlightFX {
         const line = sim.recordLine;
         this.recordLine.visible = line !== undefined && line > emitter.z - 35 && line < emitter.z + Math.max(320, sim.speed * 10);
         if (this.recordLine.visible) this.recordLine.position.z = sim.z - line!;
-        this.formation.update(sim.eRemaining || sim.training ? undefined : sim.formation, emitter.z, sim.z, sim.speed, dt, sim.config.settings.reducedMotion);
         this.rainGeometry.setDrawRange(0, GRAPHICS[quality].rainDrops);
         this.environment.update(sim, placements, motionTime, emitter.z);
         const object = this.object;

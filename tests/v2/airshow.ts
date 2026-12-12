@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import { projectRingSight } from '../../app/airrun/guidance-projection';
 import { interpolateFlightPose, readFlightPose } from '../../app/airrun/flight-presentation';
-import { FormationFlight } from '../../app/airrun/formation';
-import { FormationVisual } from '../../app/airrun/formation-visual';
 import { THEMES } from '../../app/airrun/data';
 import { proceduralPattern } from '../../app/airrun/encounter-director';
 import { buildEncounter } from '../../app/airrun/patterns';
@@ -31,21 +29,6 @@ for (const boost of [false,true]) {
 const pose = readFlightPose(createSim());
 const last = interpolateFlightPose({...pose,trickRoll:2*Math.PI-.008},pose,.5);
 assert(Math.abs(Math.sin(last.trickRoll))<.01);
-const leader = new FormationFlight(42,'standard'), visual = new FormationVisual();
-leader.addRoute([{x:0,y:24,z:500}]);
-const centre={x:0,y:24,z:0};
-let lastZ=-Infinity;
-for(let i=0;i<190;i++) {
-    leader.advance(1/60,centre,false,false);
-    visual.update(leader,0,0,50,1/60);
-    const z=visual.root.children[1].position.z;
-    if(i) assert(Math.abs(z-lastZ)<3,'Courier joins continuously');
-    lastZ=z;
-}
-leader.interrupt();
-for(let i=0;i<170;i++) visual.update(leader,0,0,50,1/60);
-assert.equal(visual.root.visible,false);
-assert.equal(visual.root.children[1].scale.x,1);
 let rings=0;
 for(const theme of THEMES) for(const seed of [7,13,42,731,968]) {
     const pattern=proceduralPattern(theme.id,0,seed,3,4200);

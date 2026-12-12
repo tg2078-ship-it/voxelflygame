@@ -15,7 +15,7 @@ function run(id: string, patch: Partial<Metrics> = {}, eUsed = false): RunResult
 // Data and economy use the authoritative v2 values rather than the previous implementation.
 eq(PATTERNS.length, 168, '168 authored patterns');
 eq(new Set(PATTERNS.map(p => p.id)).size, 168, 'unique authored IDs');
-eq(catalog.size, 407, '403 supplied +4 traffic assets');
+eq(catalog.size, 415, "403 supplied, 4 traffic, and 8 diorama assets");
 eq(QUESTS.length, 64, '64 quest conditions');
 eq(CAREER.length, 20, '20 career missions');
 eq(ACHIEVEMENTS.length, 40, '40 achievement tiers');
@@ -138,36 +138,21 @@ eq(sim.combo, 2, 'risk chain');
 sim.time += 8;
 sim.risk(120, 'near');
 eq(sim.combo, 1, 'combo ends after7sec');
-const geared = createSim({ settings: { ...DEFAULT_SETTINGS, control: 'gear' } });
-const gearInput = controls();
-gearInput.boost = true;
-gearInput.brake = true;
-gearInput.pendingGear = 1;
-geared.step(1 / 60, gearInput);
-eq(gearInput.gear, 3, 'simultaneous speed buttons do not shift');
-gearInput.brake = false;
-gearInput.pendingGear = 1;
-geared.step(1 / 60, gearInput);
-eq(gearInput.gear, 4, 'one gear press advances once');
-geared.step(1 / 60, gearInput);
-eq(gearInput.gear, 4, 'held button does not repeat gear change');
-
-// Actual touch events feed the same fixed-step controls as keyboard input.
-const touchSim = createSim({ settings: { ...DEFAULT_SETTINGS, control: 'gear' } });
+const touchSim = createSim(), cruiseSim = createSim();
 releaseInput();
-setTouchSpeed('boost', true, 'gear'); touchSim.step(1 / 60, liveInput);
-eq(liveInput.gear, 4, 'touch boost shifts the real simulation once');
-setTouchSpeed('boost', true, 'gear'); touchSim.step(1 / 60, liveInput);
-eq(liveInput.gear, 4, 'duplicate touch down cannot repeat a held gear change');
-setTouchSpeed('boost', false, 'gear'); setTouchSpeed('brake', true, 'gear'); touchSim.step(1 / 60, liveInput);
-eq(liveInput.gear, 3, 'touch brake shifts the simulation down');
-setTouchSpeed('boost', true, 'gear'); touchSim.step(1 / 60, liveInput);
-eq(liveInput.gear, 3, 'opposing simultaneous touch controls do not shift');
+setTouchSpeed('brake', true);
+setTouchSpeed('boost', true);
+touchSim.step(1/60,liveInput);
+cruiseSim.step(1/60,controls());
+eq(touchSim.speed,cruiseSim.speed,'opposing inputs cancel');
+setTouchSpeed('brake', false);
+for(let i=0;i<60;i++) {
+    touchSim.step(1/60,liveInput);
+    cruiseSim.step(1/60,controls());
+}
+check(touchSim.speed > cruiseSim.speed, 'holding boost accelerates continuously');
 releaseInput();
-setTouchSpeed('boost', true, 'hold'); touchSim.step(1 / 60, liveInput);
-eq(liveInput.gear, 3, 'hold-mode touch control does not enqueue a gear change');
-releaseInput();
-check(!liveInput.boost && !liveInput.brake && liveInput.pendingGear === 0, 'control-mode remount neutralizes held touch inputs');
+check(!liveInput.boost && !liveInput.brake, 'releasing controls restores cruise');
 
 // A hit before entering snow must not permanently prevent clean-snow missions.
 const snowy = createSim();

@@ -22,7 +22,7 @@ export interface FlightTrace {
 type FlightIdentity = Pick<FlightTrace, 'mode' | 'seed' | 'plane' | 'level' | 'difficulty'> & { edition?: number };
 const MAX_BYTES = 64 * 1024;
 const SPAN_BYTES = 5;
-const FLAGS = { boost: 1, brake: 2, rush: 4, dodge: 8, transmit: 16, bank: 32 };
+const FLAGS = { boost: 1, brake: 2, rush: 4, dodge: 8, bank: 32 };
 const packAxis = (value: number) => Math.round(Math.max(-1, Math.min(1, value)) * 127) + 127;
 const unpackAxis = (byte: number) => (byte - 127) / 127;
 
@@ -41,8 +41,9 @@ export class InputRecorder {
         if (!this.complete) return;
         const flags = ((input.perk ?? 0) << 6) | (input.boost ? FLAGS.boost : 0) | (input.brake ? FLAGS.brake : 0)
             | (input.rush ? FLAGS.rush : 0) | (input.dodge ? FLAGS.dodge : 0)
-            | (input.transmit ? FLAGS.transmit : 0) | (input.bank ? FLAGS.bank : 0);
-        const word = x | (y << 8) | ((input.gear - 1) << 16) | (flags << 19);
+            | (input.bank ? FLAGS.bank : 0);
+        // Retain the neutral value in the three retired control bits so old spans stay readable.
+        const word = x | (y << 8) | (2 << 16) | (flags << 19);
         if (word === this.last && this.repeat < 255) {
             this.bytes[this.bytes.length - 1] = ++this.repeat;
         } else {
@@ -79,11 +80,11 @@ function* spans(stream: string) {
     }
 }
 export function* readControls(stream: string): Generator<Input> {
-    for (const { x, y, gear, flags, count } of spans(stream)) {
+    for (const { x, y, flags, count } of spans(stream)) {
         const input = {
-            x, y, gear, boost: !!(flags & FLAGS.boost), brake: !!(flags & FLAGS.brake),
+            x, y, boost: !!(flags & FLAGS.boost), brake: !!(flags & FLAGS.brake),
             rush: !!(flags & FLAGS.rush), dodge: !!(flags & FLAGS.dodge),
-            transmit: !!(flags & FLAGS.transmit), bank: !!(flags & FLAGS.bank),
+            bank: !!(flags & FLAGS.bank),
             perk: (flags >> 6 || undefined) as Input['perk'],
         };
         for (let i = 0; i < count; i++) yield { ...input };
@@ -93,7 +94,7 @@ export function* readControls(stream: string): Generator<Input> {
 export function validTrace(value: unknown): value is FlightTrace {
     if (!value || typeof value !== 'object') return false;
     const t = value as FlightTrace;
-    if ((t.edition !== 8 && t.edition !== 9 && t.edition !== 10 && t.edition !== 11 && t.edition !== COURSE_EDITION) || !['endless', 'sortie', 'daily'].includes(t.mode)
+    if ((t.edition !== 8 && t.edition !== 9 && t.edition !== 10 && t.edition !== 11 && t.edition !== 12 && t.edition !== COURSE_EDITION) || !['endless', 'sortie', 'daily'].includes(t.mode)
         || !Number.isInteger(t.seed) || t.seed < 0 || t.seed > 0xffffffff || typeof t.plane !== 'string'
         || !Number.isInteger(t.level) || t.level < 1 || t.level > 20
         || !['relaxed', 'rookie', 'standard', 'expert'].includes(t.difficulty)
@@ -106,6 +107,7 @@ export function validTrace(value: unknown): value is FlightTrace {
         // Sum encoded spans without expanding a potentially very long imported recording.
         let frames = 0;
         for (const span of spans(t.inputStream)) {
+            if (t.edition === COURSE_EDITION && ((span.flags & 16) || span.gear !== 3 || t.control !== 'hold')) return false;
             if (t.edition < 12 && span.flags > 63 || span.flags > 255) return false;
             frames += span.count;
         }

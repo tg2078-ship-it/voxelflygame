@@ -27,7 +27,7 @@ import { createSky, createWater, GradeShader } from './shaders';
 import { cloudField } from './terrain';
 import { useAirrun, input, releaseInput } from './state';
 import { AIRCRAFT, THEMES, SKINS, WORLD_IMAGE_REVISION, smooth, damp, mix, clamp, hash } from './data';
-import { GRAPHICS, requiresHeroSurface, compatibleModelLOD, renderPixelRatio, resolutionFloor, supportedSamples } from './graphics';
+import { GRAPHICS, compatibleModelLOD, renderPixelRatio, resolutionFloor, supportedSamples } from './graphics';
 import { inspectionPoints, inspectionFit } from './inspection';
 import { lightAt } from './weather';
 import { skyHorizonColor, sunLightColor } from './atmosphere';
@@ -47,6 +47,7 @@ function previewVisible(element: HTMLElement) {
     }
     return previewIntersects(rect, clip);
 }
+import { FlightMotion } from './flight-motion';
 import { DEPARTURE, hangarEntryPhase, takeoffDistance, readFlightPose, interpolateFlightPose, presentsFlight, airportVisible, type FlightPose } from './flight-presentation';
 import type { Phase, Settings } from './types';
 export class AirrunRenderer {
@@ -142,6 +143,10 @@ export class AirrunRenderer {
     previousPose: FlightPose | null = null;
     renderPose: FlightPose | null = null;
     flightLook = new T.Vector3();
+    private response = new FlightMotion();
+    private chase?: T.Vector3;
+    private surfaceX = 0;
+    private surfaceY = 0;
     flightCameraReady = false;
     flightOffset: number = DEPARTURE.flightOffset;
     constructor(canvas: HTMLCanvasElement) {
@@ -234,12 +239,7 @@ export class AirrunRenderer {
             useAirrun.setState({ phase: s.save.nickname ? hangarEntryPhase(s.save.settings.reducedMotion) : 'registration' });
     }
     bind() {
-        const resize = () => {
-            this.resize();
-            const s = useAirrun.getState();
-            if (matchMedia('(pointer:coarse)').matches && innerHeight > innerWidth)
-                s.pause();
-        };
+        const resize = () => this.resize();
         const clear = () => { this.held.clear(); this.dragPoints.clear(); this.pinch = 0; this.orbit.yawVelocity = this.orbit.pitchVelocity = 0; releaseInput(); if (useAirrun.getState().phase === 'preflight')
             this.pauseAfterPreparation = true;
             if (useAirrun.getState().phase === 'paused') { this.resumeDeadline = 0; useAirrun.setState({resumeCountdown: 0}); }
@@ -270,11 +270,6 @@ export class AirrunRenderer {
                 if (!e.repeat) input.perk=Number(code.slice(-1)) as 1|2|3;
                 return;
             }
-            if (code === 'KeyR' && !e.repeat && s.phase === 'flying' && this.sim?.formation?.hud()?.offer) {
-                e.preventDefault();
-                input.transmit = true;
-                return;
-            }
             if (code === 'KeyC' && !e.repeat && s.phase === 'flying') { e.preventDefault(); input.dodge = true; return; }
             if (code === 'KeyR' && !e.repeat && s.phase === 'results') { e.preventDefault(); void this.begin(true); return; }
             if (code === 'KeyQ' && !e.repeat && s.phase === 'flying' && !this.sim?.eRemaining) { e.preventDefault(); input.rush = true; return; }
@@ -291,14 +286,6 @@ export class AirrunRenderer {
             }
             if (s.phase !== 'flying' || this.sim?.eRemaining || e.repeat && !this.held.has(code))
                 return;
-            if (s.save.settings.control === 'gear' && !e.repeat) {
-                if (code === 'ShiftLeft' || code === 'ShiftRight') {
-                    if (!this.held.has('Space'))
-                        input.pendingGear = (input.pendingGear ?? 0) + 1;
-                }
-                if (code === 'Space' && !this.held.has('ShiftLeft') && !this.held.has('ShiftRight'))
-                    input.pendingGear = (input.pendingGear ?? 0) - 1;
-            }
             this.held.add(code);
             this.syncKeys();
         };
@@ -309,7 +296,20 @@ export class AirrunRenderer {
         window.addEventListener('keydown', keydown, { passive: false });
         window.addEventListener('keyup', keyup);
         this.cleanupListeners.push(() => { window.removeEventListener('resize', resize); window.removeEventListener('blur', clear); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('keydown', keydown); window.removeEventListener('keyup', keyup); });
-        const contextLost = (e: Event) => { e.preventDefault(); clear(); useAirrun.setState({ renderError: useAirrun.getState().save.settings.language === 'ko' ? '그래픽 연결이 중단되었습니다. 페이지를 다시 불러와 주세요.' : 'Graphics connection lost. Reload the page to resume.' }); };
+        const contextLost = (e: Event) => {
+            e.preventDefault();
+            clear();
+            this.accumulator = 0;
+            useAirrun.setState({ renderError: useAirrun.getState().save.settings.language === 'ko'
+                ? '그래픽 연결이 중단되었습니다. 복구되면 현재 비행을 재개할 수 있습니다.'
+                : 'Graphics connection lost. You can resume when it is restored.' });
+        };
+        const contextRestored = () => {
+            if (!this.initialized || this.disposed) return;
+            this.lastQuality = '';
+            this.flightCameraReady = false;
+            useAirrun.setState({ renderError: '' });
+        };
         const stageAt = (target: EventTarget | null) => target instanceof Element && !!target.closest('[data-hangar-stage]') && !target.closest('button');
         const pointerDown = (e: PointerEvent) => {
             this.previewQuietUntil = performance.now() + 220;
@@ -355,7 +355,11 @@ export class AirrunRenderer {
         window.addEventListener('wheel', wheel, { passive: false });
         this.cleanupListeners.push(() => { window.removeEventListener('pointerdown', pointerDown); window.removeEventListener('pointermove', pointerMove); window.removeEventListener('pointerup', pointerUp); window.removeEventListener('pointercancel', pointerUp); window.removeEventListener('lostpointercapture', pointerUp); window.removeEventListener('wheel', wheel); });
         this.renderer.domElement.addEventListener('webglcontextlost', contextLost);
-        this.cleanupListeners.push(() => this.renderer.domElement.removeEventListener('webglcontextlost', contextLost));
+        this.renderer.domElement.addEventListener('webglcontextrestored', contextRestored);
+        this.cleanupListeners.push(() => {
+            this.renderer.domElement.removeEventListener('webglcontextlost', contextLost);
+            this.renderer.domElement.removeEventListener('webglcontextrestored', contextRestored);
+        });
     }
     syncKeys() {
         const h = this.held;
@@ -363,8 +367,6 @@ export class AirrunRenderer {
         input.y = (h.has('KeyW') || h.has('ArrowUp') ? 1 : 0) - (h.has('KeyS') || h.has('ArrowDown') ? 1 : 0);
         input.boost = h.has('ShiftLeft') || h.has('ShiftRight');
         input.brake = h.has('Space');
-        if (input.boost && input.brake)
-            input.pendingGear = 0;
     }
     resize() {
         if (this.disposed)
@@ -473,8 +475,16 @@ export class AirrunRenderer {
             }
         }
     }
-    async begin(retry = false) { await this.audio.unlock(); if (this.disposed)
-        return; this.library.retry(); this.selectionRetryAt = 0; if (retry) useAirrun.getState().retryRoute(); else useAirrun.getState().start(); }
+    begin(retry = false) {
+        if (this.disposed) return;
+        void this.audio.unlock().catch(() => {});
+        this.library.retry();
+        this.selectionRetryAt = 0;
+        if (retry) useAirrun.getState().retryRoute();
+        else useAirrun.getState().start();
+        const state = useAirrun.getState();
+        if (this.initialized && state.phase === 'preflight' && state.runId !== this.lastRun) this.newRun();
+    }
     newRun() {
         this.cancelHyper();
         const s = useAirrun.getState();
@@ -497,6 +507,7 @@ export class AirrunRenderer {
         const previous = this.sim?.config;
         const reuseWorld = s.runLevel !== null && previous?.seed === s.seed && previous.mode === s.flightMode
             && previous.plane === plane && previous.level === level && previous.settings.quality === s.save.settings.quality;
+        this.response = new FlightMotion();
         this.sim = new FlightSimulation({
             personalDistances: { manual: s.save.bests.all?.distance ?? 0, hyper: s.save.bests.allE?.distance ?? 0 },
             coach:s.flightMode==='endless' && (s.save.settings.flightCoach==='on' || (s.save.settings.flightCoach===undefined && s.save.runs.length===0)), id: s.runId, seed: s.seed, mode: s.flightMode, dailyKey: s.dailyKey ?? undefined, plane, level, contractId: s.contractId, rival: rematch ? {replay:rematch.replay,score:rematch.score} : rival?.replay ? { replay: rival.replay, score: rival.score } : undefined, practice: null, settings: s.save.settings, catalog: this.library.byId, proxies: this.library.proxies, onEvent: (kind, p) => {
@@ -504,6 +515,7 @@ export class AirrunRenderer {
                     this.held.clear();
                     releaseInput();
                 }
+                this.response.cue(kind, this.sim?.time ?? 0, useAirrun.getState().save.settings.reducedMotion);
                 this.audio.event(kind);
                 this.fx?.event(kind, p, this.sim);
             } });
@@ -517,7 +529,6 @@ export class AirrunRenderer {
             this.world = new WorldView(this.scene, this.library);
         }
         this.fx?.dispose();
-        this.sim.config.isObstacleVisible = obstacle => this.world?.canCollide(obstacle) ?? false;
         this.fx = new FlightFX(this.scene, this.library.byId);
         this.world.update(this.sim, 0, s.save.settings.quality);
         this.world.root.visible = this.fx.root.visible = false;
@@ -561,26 +572,14 @@ export class AirrunRenderer {
             await this.world?.stream.prepare(sim, (ready, total) => {
                 if (!this.disposed && generation === this.warmGeneration)
                     useAirrun.setState({ progress: .08 + .45 * ready / Math.max(1, total), loadingLabel: (useAirrun.getState().save.settings.language === 'ko' ? '출격 지역 준비 ' : 'Preparing your departure ') + `${ready} / ${total}` });
-            });
-            const ids = [...new Set(sim.encounters.flatMap(e => e.placements).filter(p => p.collision && p.z > sim.z - 30 && p.z < sim.z + Math.max(1050, sim.speed * 8)).map(p => p.model))];
-            let done = 0;
-            const loads = await Promise.allSettled(ids.map(async (id) => {
-                const meta = this.library.byId.get(id)!;
-                const focus = { x: sim.x, y: sim.y, z: sim.z, speed: sim.speed, span: sim.plane.span };
-                await this.library.load(id, compatibleModelLOD(meta, 2));
-                if (sim.encounters.flatMap(e => e.placements).some(p => p.collision && p.model === id && requiresHeroSurface(meta, p, focus, sim.config.settings.quality))) await this.library.load(id, 0);
-                done++;
-                if (generation === this.warmGeneration && !this.disposed)
-                    useAirrun.setState({ progress: .53 + .22 * done / Math.max(1, ids.length), loadingLabel: '비행 경로 ' + done + ' / ' + ids.length });
-            }));
-            const failures = loads.filter(r => r.status === 'rejected');
-            if (failures.length)
-                throw new Error((failures[0] as PromiseRejectedResult).reason?.message ?? 'Flight scenery unavailable');
+            }, true);
             if (this.disposed || generation !== this.warmGeneration || this.sim !== sim || useAirrun.getState().phase !== 'preflight')
                 return;
             useAirrun.setState({ progress: .78, loadingLabel: useAirrun.getState().save.settings.language === 'ko' ? '풍경과 비행 경로 정리' : 'Preparing the horizon' });
             await this.world?.prepare(sim, useAirrun.getState().save.settings.quality, reuseWorld);
-            if (!reuseWorld) await this.warmFlightGPU(generation);
+            if (!reuseWorld && !resume) await this.warmFlightGPU(generation);
+            const blocked = this.world?.flightBlocker(sim);
+            if (blocked) throw new Error(`Required flight model: ${blocked.model}`);
             if (this.disposed || generation !== this.warmGeneration || this.sim !== sim || useAirrun.getState().phase !== 'preflight') return;
             this.accumulator = 0;
             const readyPhase = resume || useAirrun.getState().runLevel !== null || useAirrun.getState().save.settings.skipTakeoff ? 'flying' : 'takeoff';
@@ -732,21 +731,12 @@ export class AirrunRenderer {
         let dt = Math.min(.12, Math.max(0, (ms - (this.lastFrame || ms)) / 1000));
         this.lastFrame = ms;
         this.completeLoading();
-        let s = useAirrun.getState();
-        if (this.inspectorActive) return;
-        if (!this.initialized) {
-            if (!s.renderError)
-                this.render(ms / 1000);
-            return;
-        }
+        const s = useAirrun.getState();
+        if (this.inspectorActive || s.renderError || !this.initialized) return;
         this.applyQuality();
         if (this.hyperPreparing && s.phase !== 'flying') this.cancelHyper();
         if (s.runId && s.runId !== this.lastRun && s.phase === 'preflight')
             this.newRun();
-        if (['flying', 'takeoff'].includes(s.phase) && matchMedia('(pointer:coarse)').matches && innerHeight > innerWidth) {
-            s.pause();
-            s = useAirrun.getState();
-        }
         if (s.phase !== this.lastPhase) {
             if (s.phase === 'opening') {
                 this.entryFrameAt = ms;
@@ -760,7 +750,7 @@ export class AirrunRenderer {
                 releaseInput();
                 this.accumulator = 0;
             }
-            if (s.phase === 'hangar' && !!this.sim) {
+            if (s.phase === 'hangar' && this.sim) {
                 this.warmGeneration++;
                 this.preparing = false;
                 this.world?.dispose();
@@ -780,6 +770,8 @@ export class AirrunRenderer {
         } else {
             this.resumeDeadline = 0;
         }
+        // Fresh departure uses an opaque screen while workers and the GPU warm up.
+        if (s.phase === 'preflight' && !this.streamResume) return;
         const live = ['flying', 'takeoff', 'crashing'].includes(s.phase), sim = this.sim;
         if (sim && (s.bankRequest ?? 0) !== (this.lastBankRequest ?? 0)) {
             this.lastBankRequest = s.bankRequest;
@@ -797,9 +789,17 @@ export class AirrunRenderer {
         }
         if (sim)
             sim.config.settings = s.save.settings;
+        if (sim && s.phase === 'flying' && !this.hyperPreparing && this.world?.flightBlocker(sim)) {
+            this.accumulator = 0;
+            this.held.clear(); releaseInput();
+            useAirrun.setState({ phase: 'preflight', pausedPhase: 'flying' });
+            void this.prepareFlight(true, true);
+            return;
+        }
         if (sim && s.phase === 'flying' && !this.hyperPreparing) {
-            this.accumulator += dt * (sim.loadout.offer ? FIELD.draftTimeScale : !s.save.settings.reducedMotion && sim.time < sim.slowUntil ? DODGE.timeScale : 1);
-            while (this.accumulator >= 1 / 60) {
+            const elapsed = (this.response ??= new FlightMotion()).advance(dt, s.save.settings.reducedMotion);
+            this.accumulator += elapsed * (sim.loadout.offer ? FIELD.draftTimeScale : !s.save.settings.reducedMotion && sim.time < sim.slowUntil ? DODGE.timeScale : 1);
+            while (!this.response.holding && this.accumulator >= 1 / 60) {
                 this.previousPose = readFlightPose(sim);
                 sim.step(1 / 60, input);
                 this.accumulator -= 1 / 60;
@@ -830,7 +830,7 @@ export class AirrunRenderer {
         const running = !!sim && (presentsFlight(s.phase, this.streamResume) || s.phase === 'paused' && s.pausedPhase !== 'takeoff');
         const takingOff = s.phase === 'takeoff' || s.phase === 'paused' && s.pausedPhase === 'takeoff';
         if (sim && s.phase === 'flying')
-            this.renderPose = interpolateFlightPose(this.previousPose ?? readFlightPose(sim), readFlightPose(sim), this.accumulator * 60);
+            this.renderPose = interpolateFlightPose(this.previousPose ?? readFlightPose(sim), readFlightPose(sim), Math.min(1, this.accumulator * 60));
         const pose = this.renderPose;
         this.planeRoot.visible = s.phase !== 'hangar' || this.planeId.startsWith(s.save.selected + ':');
         if (this.airport) {
@@ -898,7 +898,7 @@ export class AirrunRenderer {
             this.plane.model.position.y = mix(this.plane.parkedOffsetY ?? 0, -centreY, airborne);
             this.plane.model.rotation.x = (this.plane.meta.groundRotationX ?? 0) * (1 - airborne);
             this.gearRetraction = damp(this.gearRetraction, running || takingOff && this.takeoffTime > 2.7 ? 1 : 0, 1.8, dt);
-            poseAircraft(this.plane, s.phase === 'paused' || s.phase === 'preflight' && this.streamResume ? 0 : live ? dt * (sim?.effects.has('slow') ? .65 : 1) : dt * .45, running && !sim?.eRemaining ? input.x : 0, running && !sim?.eRemaining ? input.y : 0, !running && !takingOff, this.gearRetraction);
+            poseAircraft(this.plane, s.phase === 'paused' || s.phase === 'preflight' ? 0 : live ? dt * (sim?.effects.has('slow') ? .65 : 1) : dt * .45, running ? this.surfaceX : 0, running ? this.surfaceY : 0, !running && !takingOff, this.gearRetraction);
         }
         const maintenanceAge = (performance.now() - s.maintenanceAt) / 1000;
         if (this.plane)
@@ -999,10 +999,20 @@ export class AirrunRenderer {
     flightCamera(sim: FlightSimulation, dt: number, phase: Phase) {
         const flightOffset = this.flightOffset, pose = this.renderPose ?? readFlightPose(sim);
         this.planeRoot.position.set(pose.x, pose.y, flightOffset);
-        this.planeRoot.rotation.set(pose.pitch + pose.trickPitch, pose.yaw + pose.trickYaw, pose.roll + pose.trickRoll + (sim.config.settings.reducedMotion ? 0 : sim.rollOffset), 'YXZ');
-        const frame = flightFraming(sim.plane.span, sim.plane.length);
-        const offset = new T.Vector3(0, frame.height, frame.distance + sim.boost * 1.3), look = new T.Vector3(pose.x + sim.vx * .14, pose.y - 1.2 + sim.vy * .12, -29 + flightOffset);
         const reduced = useAirrun.getState().save.settings.reducedMotion;
+        const manual = !sim.eRemaining && phase === 'flying';
+        const motion = (this.response ??= new FlightMotion()).sample(phase === 'paused' || this.response.holding ? 0 : dt,
+            sim.time, pose.roll, manual ? input.x : 0, manual ? input.y : 0, sim.boosting, reduced);
+        this.surfaceX = motion.aileron;
+        this.surfaceY = motion.elevator;
+        this.planeRoot.rotation.set(pose.pitch + pose.trickPitch + motion.pitch, pose.yaw + pose.trickYaw,
+            pose.roll + pose.trickRoll + motion.wing + (reduced ? 0 : sim.rollOffset), 'YXZ');
+        const frame = flightFraming(sim.plane.span, sim.plane.length);
+        const portrait = this.camera.aspect < .86;
+        const offset = new T.Vector3(0, frame.height + (portrait ? 1.5 : 0), frame.distance * (portrait ? 1.22 : 1) + sim.boost * 1.3);
+        const look = new T.Vector3(pose.x + sim.vx * .14, pose.y - 1.2 + sim.vy * .12 + (portrait ? 1.6 : 0), -29 + flightOffset);
+        offset.x += motion.lateral;
+        offset.z += motion.pull;
         if (sim.eRemaining > 0 && !reduced) {
             const t = sim.eTime;
             const entry = smooth((t - .7) / 1.5), exit = 1 - smooth((t - 12.5) / 2.4), side = entry * exit;
@@ -1013,12 +1023,15 @@ export class AirrunRenderer {
             look.z = mix(-23, -5, side) + flightOffset;
         }
         const cameraTarget = new T.Vector3(pose.x * .94 + offset.x, pose.y + offset.y, offset.z + flightOffset);
+        // Keep the spring origin separate from clipping and screen shake.
+        const chase = this.chase ??= cameraTarget.clone();
         if (!this.flightCameraReady) {
-            this.camera.position.copy(cameraTarget);
+            chase.copy(cameraTarget);
             this.flightLook.copy(look);
             this.flightCameraReady = true;
         }
-        this.camera.position.lerp(cameraTarget, 1 - Math.exp(-dt * (sim.eRemaining > 0 ? 4.5 : 8)));
+        chase.lerp(cameraTarget, 1 - Math.exp(-dt * (sim.eRemaining > 0 ? 4.5 : 8)));
+        this.camera.position.copy(chase);
         this.flightLook.lerp(look, 1 - Math.exp(-dt * 10));
         if (sim.shake && !reduced) {
             this.camera.position.x += Math.sin(pose.motionTime * 80) * sim.shake * .26;
@@ -1055,8 +1068,8 @@ export class AirrunRenderer {
             this.camera.position.z += t * 4;
         }
         this.camera.lookAt(this.flightLook);
-        if (!reduced && !sim.eRemaining) this.camera.rotateZ(pose.roll * .055);
-        const targetFov = 60 + Math.min(12, (sim.speed - 40) * .09) + (sim.eRemaining > 0 ? 4 : 0) + sim.boost * 6 + (!reduced && sim.corner.active(sim.time) ? 3 : 0);
+        if (!reduced && !sim.eRemaining) this.camera.rotateZ(motion.cameraBank);
+        const targetFov = 60 + motion.fov + Math.min(12, (sim.speed - 40) * .09) + (sim.eRemaining > 0 ? 4 : 0) + sim.boost * 6 + (!reduced && sim.corner.active(sim.time) ? 3 : 0);
         this.camera.fov = damp(this.camera.fov, targetFov, 3, dt);
         this.camera.far = Math.min(GRAPHICS[sim.config.settings.quality].viewDistance + 1000, Math.max(1600, sim.speed * 9 + 500));
         this.camera.updateProjectionMatrix();

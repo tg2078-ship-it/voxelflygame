@@ -90,7 +90,7 @@ const projection = projectGuidance(camera, { x: 16, y: 30, z: 200 }, 0, -80, 60)
 check(projection.visible && projection.x > 50 && projection.x < 70, 'world passage projects on correct side');
 check(!projectGuidance(camera, { x: 0, y: 24, z: 20 }, 0, -80, 60).visible, 'near passage does not cover aircraft');
 check(!projectGuidance(camera, { x: 0, y: 24, z: 1200 }, 0, -80, 60).visible, 'distant passage stays unobtrusive');
-const hud = createSim().hud({ x: 0, y: 0, boost: false, brake: false, gear: 3 });
+const hud = createSim().hud({ x: 0, y: 0, boost: false, brake: false });
 hud.ringSight = undefined; hud.choice = undefined;
 hud.navigation = { distance: 200, dx: 16, dy: 6, role: 'arch', screen: projection };
 check(renderToStaticMarkup(<CourseCallout hud={hud} ko/>).includes('랠리 출발'), 'Korean timed gate');

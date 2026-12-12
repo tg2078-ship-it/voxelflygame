@@ -1,4 +1,4 @@
-import { clamp, smooth, hash } from './data';
+import { clamp, smooth, hash, mix } from './data';
 import type { ThemeId, AssetMeta } from './types';
 
 export const WATER_LEVEL = .15;
@@ -122,4 +122,17 @@ export function renderedTerrainHeight(x: number, z: number, theme: ThemeId, seed
     }
     const village = theme === 'village' || theme === 'farm' || theme === 'korea' && (variant === 1 || variant === 2);
     return village && Math.abs(x) <= 5 ? Math.max(1.55, triangle) : triangle;
+}
+
+export type TerrainRegion = { theme: ThemeId; variant: number };
+export type TerrainEdges = { before?: TerrainRegion; after?: TerrainRegion };
+
+/** Neighboring tiles agree on the far ridgeline while the flight corridor keeps its ground model. */
+export function terrainEdgeWeight(x: number, localZ: number) {
+    return smooth((Math.abs(x) - 56) / 38) * .5 * (1 - smooth(Math.min(localZ, 128 - localZ) / 72));
+}
+export function tileElevation(x: number, z: number, start: number, theme: ThemeId, seed: number, variant: number, edges?: TerrainEdges) {
+    const height = terrainElevation(x, z, theme, seed, variant);
+    const edge = z - start < 64 ? edges?.before : edges?.after;
+    return edge ? mix(height, terrainElevation(x, z, edge.theme, seed, edge.variant), terrainEdgeWeight(x, z - start)) : height;
 }

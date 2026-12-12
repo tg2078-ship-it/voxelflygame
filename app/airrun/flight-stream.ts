@@ -20,6 +20,15 @@ export function flightDeckAssets(theme: ThemeId, variant: number, catalog: Map<s
     const result = [...ids].filter(id => catalog.has(id)); cache.set(key, result); return result;
 }
 
+export function approachingObstacles(sim: FlightSimulation, seconds = 1.2) {
+    const buffer = Math.max(45, sim.speed * seconds);
+    return sim.obstacles.filter(obstacle => {
+        const reach = Math.max(obstacle.size.x, obstacle.size.z) * .72 + (obstacle.moving?.amplitude ?? 0);
+        const home = obstacle.home ?? obstacle.position;
+        return home.z - reach <= sim.z + buffer && home.z + reach >= sim.z - 12;
+    });
+}
+
 export class FlightStream {
     retained = new Set<string>();
     proxyIds = new Set<string>();
@@ -33,14 +42,14 @@ export class FlightStream {
         if (this.disposed || !force && this.lastQuality === sim.config.settings.quality && sim.time - this.lastUpdate < 1) return;
         this.lastUpdate = sim.time;
         this.lastQuality = sim.config.settings.quality;
-        const current = sim.sortie ? { theme: { id: sim.theme }, variant: sim.variant } : sim.courseTheme(sim.z);
+        const current = { theme: { id: sim.theme }, variant: sim.variant };
         // The next full theme gets 45 seconds of background download time, rather
         // than being discovered by the renderer two seconds before a collision.
         // Start downloading the next region once airborne; departure only waits for its visible course.
         const lookahead = sim.time > 1 ? 45 : 0;
-        const next = sim.courseTheme(sim.z + sim.speed * lookahead, sim.time + lookahead);
+        const next = sim.courseTheme(sim.z + sim.speed * lookahead);
         const ids = new Set([...flightDeckAssets(current.theme.id, current.variant, this.library.byId), ...flightDeckAssets(next.theme.id, next.variant, this.library.byId)]);
-        for (const e of sim.encounters) for (const p of e.placements) if (p.z > sim.z - 180) ids.add(p.model);
+        for (const e of sim.encounters) for (const p of e.placements) if (p.z > sim.z - 180 && p.collision) ids.add(p.model);
         const keys = new Set<string>(); this.proxyIds = ids;
         // Nearby collision models enter the priority queue before the rest of a deck.
         const near = new Set(sim.encounters.flatMap(e => e.placements).filter(p => p.collision && p.z > sim.z - 60 && p.z < sim.z + Math.max(400, sim.speed * 6)).map(p => p.model));
@@ -49,20 +58,28 @@ export class FlightStream {
             const lod = residentModelLOD(meta, sim.config.settings.quality), key = this.library.cacheKey(id, lod); keys.add(key);
             if (!this.retained.has(key)) this.library.retain(key);
             if (this.pending.has(key) || this.library.ready(id) && this.library.cache.has(key) || !this.library.canRequest(id, lod) || !this.library.canRequestProxy(id)) continue;
-            const request = this.library.load(id, lod, 0).then(() => { if (!this.disposed) return this.library.loadProxy(id); }).then(() => { if (!this.disposed) this.failures.delete(id); }).catch(() => { if (!this.disposed) this.failures.add(id); }).finally(() => this.pending.delete(key));
+            const request = this.library.load(id, lod, near.has(id) ? 0 : 2).then(() => { if (!this.disposed) return this.library.loadProxy(id); }).then(() => { if (!this.disposed) this.failures.delete(id); }).catch(() => { if (!this.disposed) this.failures.add(id); }).finally(() => this.pending.delete(key));
             this.pending.set(key, request);
         }
         for (const key of this.retained) if (!keys.has(key)) this.library.release(key);
         this.retained = keys;
     }
-    async prepare(sim: FlightSimulation, onProgress?: (ready: number, total: number) => void) {
+    async prepare(sim: FlightSimulation, onProgress?: (ready: number, total: number) => void, collisionOnly = false) {
         this.update(sim, true);
-        const total = this.retained.size; let done = total - this.pending.size;
+        const idFromKey = (key: string) => key.slice(0, key.lastIndexOf(':'));
+        const collisionIds = new Set(approachingObstacles(sim, 2).map(obstacle => obstacle.model));
+        const wanted = [...this.retained].filter(key => !collisionOnly || collisionIds.has(idFromKey(key)));
+        const pending = wanted.flatMap(key => this.pending.get(key) ?? []);
+        const total = wanted.length; let done = total - pending.length;
         onProgress?.(done, total);
-        await Promise.all([...this.pending.values()].map(request => request.then(() => onProgress?.(++done, total))));
-        const missing = [...this.retained].filter(key => { const split = key.lastIndexOf(':'); return !this.library.ready(key.slice(0, split)) || !this.library.cache.has(key); });
+        await Promise.all(pending.map(request => request.then(() => onProgress?.(++done, total))));
+        const missing = wanted.filter(key => !this.library.ready(idFromKey(key)) || !this.library.cache.has(key));
         if (this.disposed) throw new Error('Flight preparation cancelled');
-        if (missing.length) throw new Error('비행 환경 다운로드 실패 · ' + missing.length + ' · 다시 시도해 주세요');
+        if (missing.length) {
+            const id = idFromKey(missing[0]);
+            const detail = this.library.failures.get(missing[0]) ?? this.library.proxyFailures.get(id);
+            throw new Error(detail?.message ?? 'Required flight model unavailable · ' + id);
+        }
     }
     dispose() {
         this.disposed = true;

@@ -50,15 +50,15 @@ for (const reasonEn of ['STRUCTURE IMPACT', 'HIGH SPEED IMPACT']) {
 }
 check(debriefInsight(result({ debrief: undefined })) === null, 'Legacy records without skill telemetry remain supported');
 for (const ko of [true, false]) {
-    const briefing = renderToStaticMarkup(<PilotBriefing ko={ko} control="hold" onClose={() => {}} onControls={() => {}} onLaunch={() => {}}/>);
+    const briefing = renderToStaticMarkup(<PilotBriefing ko={ko} onClose={() => {}} onControls={() => {}} onLaunch={() => {}}/>);
     check(briefing.includes('role="dialog"') && briefing.includes('aria-modal="true"'), 'Optional tutorial has an accessible modal identity');
     check(briefing.includes('W A S D') && briefing.includes('Shift') && briefing.includes('Space') && briefing.includes('<kbd>F</kbd>'), 'The guide uses actual steering, speed and banking controls');
     check(!briefing.includes('Control') && !briefing.includes('Ctrl'), 'The tutorial cannot teach an unsupported brake binding');
     check(briefing.includes(ko ? '방패가 없으면 한 번만' : 'can save one lethal hit'), 'The guide warns about lethal large structures before flight');
     check(briefing.includes(ko ? '전체 조작법' : 'ALL CONTROLS') && briefing.includes(ko ? '준비됐어요 · 출격' : 'READY. TAKE FLIGHT.'), 'Guide buttons have real close/controls/departure purposes');
 }
-const gearBriefing = renderToStaticMarkup(<PilotBriefing ko control="gear" onClose={() => {}} onControls={() => {}} onLaunch={() => {}} launchDisabled/>);
-check(gearBriefing.includes('기어를 올리고 Space로 내립니다') && gearBriefing.includes('disabled=""'), 'Gear-mode instructions and launch readiness match the actual selected settings');
+const disabledBriefing = renderToStaticMarkup(<PilotBriefing ko onClose={() => {}} onControls={() => {}} onLaunch={() => {}} launchDisabled/>);
+check(!disabledBriefing.includes('기어') && disabledBriefing.includes('disabled=""'), 'Hold-mode instructions and launch readiness match the actual selected settings');
 const save = ensureQuests(freshSave()); save.nickname = 'TEST';
 const state = { ...useAirrun.getState(), phase: 'hangar' as const, save };
 const props = { state, ko: true, launching: false, onLaunch: () => {}, onPanel: () => {}, onView: () => {}, onZoom: () => {} };

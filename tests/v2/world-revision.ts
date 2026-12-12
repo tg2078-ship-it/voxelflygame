@@ -138,7 +138,7 @@ Object.assign(renderer, {
     accumulator: 0, lastHUD: 9999, frames: 0, fpsStart: 1000, sim, streamResume: true, renderPose: readFlightPose(sim), previousPose: readFlightPose(sim),
     flightOffset: DEPARTURE.flightOffset,
     camera: new T.PerspectiveCamera(), planeRoot: new T.Group(), airport: { root: new T.Group() },
-    world: { root: new T.Group(), update: () => {}, modelPlacements: [] }, fx: { root: new T.Group(), update: () => {} },
+    world: { root: new T.Group(), update: () => {}, flightBlocker: () => undefined, modelPlacements: [] }, fx: { root: new T.Group(), update: () => {} },
     plane: null, insignia: null, studio: null, audio: { update: () => {} }, library: { byId: catalog, ready: () => true, peek: () => ({}) },
     completeLoading: () => {}, applyQuality: () => {}, livery: () => {}, render: () => {},
     selectPlane: async () => { selected++; }, hangarCamera: () => { cameraMoves++; }, flightCamera: () => { cameraMoves++; },

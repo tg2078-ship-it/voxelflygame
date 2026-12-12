@@ -51,6 +51,9 @@ export interface ProceduralGeneration {
     pressure?: ReturnType<typeof coursePressure>;
     beats?: number[];
     minimumSpacing?: number;
+    legMinimums?: number[];
+    harborDeparture?: boolean;
+    recovery?: boolean;
 }
 export type ProceduralPattern = Pattern & { generation: ProceduralGeneration };
 
@@ -208,5 +211,45 @@ export function proceduralPattern(theme: ThemeId, variant: number, seed: number,
         steps, spacing,
         generation: { procedural: true, difficulty, intensity, lead, spacing, pressure, minimumSpacing: technical ? (inland ? 136 : 145) : 150,
             beats },
+    };
+}
+
+/** A broad harbour lane leads into a progressive bend and an optional precision line. */
+export function harborDeparture(pattern: ProceduralPattern, seed: number): ProceduralPattern {
+    const side = ((seed ^ (seed >>> 7)) & 1) ? -1 : 1;
+    const expert = pattern.generation.difficulty === 'expert';
+    return { ...pattern, name: '해안 · 방파제 출항', en: 'COAST · HARBOUR DEPARTURE',
+        steps: [['wall', side * 9, 24], ['slalom', -side * (expert ? 30 : 24), 27], ['over', side * 16, 35]],
+        generation: { ...pattern.generation, harborDeparture: true, lead: Math.max(410, pattern.generation.lead),
+            spacing: Math.max(190, pattern.generation.spacing), beats: [1.14, 1.26] } };
+}
+
+/** If an asset opening cannot be reached, keep the seeded turns and rebuild
+ * with open-sided architecture. Speed constrains each leg separately. */
+export function recoveryLine(pattern: ProceduralPattern, from: { x:number; y:number }, speed:number, handling:number, span:number, initial:boolean): ProceduralPattern {
+    const width = Math.max(23, span * 1.55);
+    const scalar = pattern.theme === 'coast' ? .56 : .62;
+    const steps: ProceduralPattern['steps'] = [];
+    const distances: number[] = [];
+    let x = from.x, y = from.y;
+    for (const [action, side, level] of pattern.steps) {
+        const nextX = clamp(side, -29, 29);
+        const nextY = clamp(level, Math.max(18, y-10), Math.min(36,y+10));
+        // Include the seeded one-metre jitter on each end of the leg.
+        const turn = Math.abs(nextX * scalar - x) + 4;
+        const climb = Math.abs(nextY - y);
+        distances.push(Math.ceil(speed * (.7 + Math.max(turn / (18 * handling), climb / (12 * handling)))));
+        const safe: Action = ['slalom','spire','wall','crane','cross','mover'].includes(action)
+            ? action : steps.length === 1 ? 'slalom' : 'wall';
+        steps.push([safe,nextX,nextY]);
+        x = nextX * scalar; y = nextY;
+    }
+    return {
+        ...pattern, name: '엇갈린 관문', en: 'OFFSET GATES', steps,
+        generation: {
+            ...pattern.generation, harborDeparture: false, recovery: true, fieldFeatures: false,
+            lead: Math.max(initial ? 340 : 145, distances[0]), legMinimums: distances.slice(1),
+            pressure: pattern.generation.pressure && { ...pattern.generation.pressure, width },
+        },
     };
 }
