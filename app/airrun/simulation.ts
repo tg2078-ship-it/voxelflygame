@@ -101,6 +101,7 @@ export class FlightSimulation {
     hazard = false;
     rush = new RushDrive();
     readonly loadout = new FlightLoadout();
+    private upgradeReceipt?: {value: NonNullable<HUD['recentUpgrade']>; until: number};
     readonly fieldChallenge = new FieldChallenge();
     get fieldEnabled() { return !this.config.practice && !this.sortie && this.config.mode !== 'daily'; }
     get rollCooldown() { return DODGE.cooldown * (this.loadout.installed.has('bearing') ? FIELD.rollRecovery : 1); }
@@ -394,6 +395,7 @@ export class FlightSimulation {
         if (fieldActive || this.loadout.offer) {
             const picked=this.loadout.step(this.config.seed,this.z,this.time,input.perk);
             if (picked) {
+                this.upgradeReceipt = {value: {id:picked, automatic:!input.perk}, until:this.time + FIELD.receiptSeconds};
                 if (picked==='patch') { const hp=Math.min(FIELD.repair,this.maxHp-this.hp); this.hp+=hp; this.metrics.repair+=hp; }
                 if (picked==='shield') this.effects.set('shield',FIELD.shieldSeconds);
                 if (picked==='cell') this.rush.recharge(FIELD.rushCharge);
@@ -1062,6 +1064,8 @@ export class FlightSimulation {
     hud(input: Input): HUD { const ghost = this.config.rival ? replayPose(this.config.rival.replay, this.time) : null; const choice = this.upcomingChoice(); const ahead = this.encounters.flatMap(e => e.route).filter(point => point.z > this.z + 5).slice(0,3);
         const next = ahead[0], signal = this.nextSignal; return {
         flightLine:ahead.map((p,i)=>({side:p.x-(i ? ahead[i-1].x : this.x),climb:p.y-(i ? ahead[i-1].y : this.y),distance:p.z-this.z})),
+        recentUpgrade: this.upgradeReceipt && this.time < this.upgradeReceipt.until ? this.upgradeReceipt.value : undefined,
+        installedUpgrades: this.loadout.installed.size ? [...this.loadout.installed] : undefined,
         draft: this.loadout.offer && {choices:this.loadout.offer.choices,seconds:Math.max(0,(this.loadout.offer.deadline-this.time)/FIELD.draftTimeScale)},
         fieldEvent: this.fieldChallenge.active && {id:this.fieldChallenge.active.id,passes:this.fieldChallenge.active.passes,distance:Math.max(0,this.fieldChallenge.active.end-this.z),won:this.fieldChallenge.active.won,
             paceDelta:this.fieldChallenge.active.id==='chase'?this.z-this.fieldChallenge.active.startZ-(this.time-this.fieldChallenge.active.startTime)*this.fieldChallenge.active.pace*FIELD.chasePace:undefined},

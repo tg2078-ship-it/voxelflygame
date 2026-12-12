@@ -67,7 +67,7 @@ export function coursePressure(distance: number, difficulty: 'relaxed'|'rookie'|
 }
 
 export const FIELD = {
-    draftEvery: 4000, draftSeconds: 3, draftTimeScale: .35,
+    draftEvery: 4000, draftSeconds: 3, draftTimeScale: .35, receiptSeconds: 3,
     firstFeature: 1650, featureJitter: 480, featureEvery: 5000, featureLength: 1350,
     featurePasses: 3, featureAward: 850, chasePace: .96, warningDistance: 265,
     hazardRadius: 9, hazardHeight: 7, hazardOffset: 9, hazardAward: 160, hazardDamage: 14,

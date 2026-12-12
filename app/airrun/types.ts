@@ -250,6 +250,8 @@ export interface Weather {
 }
 export interface HUD {
     flightLine?: {side:number; climb:number; distance:number}[];
+    recentUpgrade?: {id: import('./field-course').Perk; automatic: boolean};
+    installedUpgrades?: import('./field-course').Perk[];
     draft?: {choices: import('./field-course').Perk[]; seconds:number};
     fieldEvent?: {id:import('./field-course').Feature; passes:number; distance:number; won:boolean; paceDelta?:number};
     signal?: import('./field-course').Signal & {distance:number};
