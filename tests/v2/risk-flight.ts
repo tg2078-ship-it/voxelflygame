@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { AIRCRAFT, baseSpeed, DEFAULT_SETTINGS, freshSave, stats } from '../../app/airrun/data';
-import { DODGE, FLIGHT, POINTS, difficultyIndex, flightReward } from '../../app/airrun/tuning';
+import { FLIGHT, POINTS, difficultyIndex, flightReward } from '../../app/airrun/tuning';
 import { readControls, validTrace } from '../../app/airrun/rematch';
 import { applyRun, ensureQuests } from '../../app/airrun/progression';
 import { parseSave, validateResult } from '../../app/airrun/state';
@@ -20,21 +20,16 @@ assert.equal(sim.hp,sim.maxHp);
 const cruise=sim.speed;for(let i=0;i<90;i++)sim.step(1/60,controls());assert(sim.speed<cruise);
 assert.equal(Math.round(baseSpeed(1e8)*stats(AIRCRAFT[0],1).speed),90);
 assert(difficultyIndex(100000)>difficultyIndex(60000));
-assert(baseSpeed(60000)<FLIGHT.baseLimit && POINTS.perfectRoll>POINTS.boostedNear && POINTS.boostedNear>POINTS.near && POINTS.near>POINTS.survey);
-const rolled=field();rolled.obstacles=[wall(2.5)];
-rolled.step(1/60,{...controls(),dodge:true});
-assert.equal(rolled.hp,rolled.maxHp);assert.equal(rolled.bonus,POINTS.perfectRoll);
-const first=rolled.rollStarted;
-for(let i=0;i<40;i++)rolled.step(1/60,{...controls(),dodge:true});
-assert.equal(rolled.rollStarted,first);
-assert(rolled.hud(controls()).handling!.dodge<DODGE.cooldown);
-const ordinary = field();
-ordinary.step(1/60, {...controls(), dodge:true});
-for (let i=0;i<11;i++) ordinary.step(1/60,controls());
-ordinary.obstacles=[wall(ordinary.z+2.5)];
+assert(baseSpeed(60000)<FLIGHT.baseLimit && POINTS.boostedNear>POINTS.near && POINTS.near>POINTS.survey);
+const ordinary=field(), legacy=field();
+for(const test of [ordinary,legacy]) test.obstacles=[wall(2.5)];
+const retired={...controls(),dodge:true,bank:true};
 ordinary.step(1/60,controls());
-assert.equal(ordinary.hp,ordinary.maxHp);
-assert.equal(ordinary.bonus,0,'a roll outside the perfect window prevents light damage without a precision award');
+legacy.step(1/60,retired);
+assert(ordinary.hp<ordinary.maxHp);
+assert.equal(legacy.hp,ordinary.hp);
+assert.equal(legacy.bonus,0);
+assert(!('dodge' in legacy.hud(controls()).handling!));
 const warning=field(), cues:string[]=[];
 warning.config.onEvent=(name)=>{cues.push(name);};
 warning.obstacles=[wall(30,false)];
@@ -48,21 +43,21 @@ for(let i=0;i<3;i++){
     gates.step(1/60,controls());
 }
 assert.equal(gates.hud(controls()).ringPass?.streak,3);
-const rescue=field();rescue.obstacles=[wall(2,false)];rescue.step(1/60,{...controls(),dodge:true});
+const rescue=field();rescue.obstacles=[wall(2,false)];rescue.step(1/60,{...controls()});
 assert(rescue.rescueUsed && rescue.hp===1 && !rescue.failed);
 rescue.damage(100);assert(!rescue.failed);
 for(let i=0;i<92;i++)rescue.step(1/60,controls());
 rescue.damage(3);assert(rescue.failed);
 
 const flight=field();
-for(let i=0;i<600;i++)flight.step(1/60,{...controls(),x:Math.sin(i/37)*.44,y:Math.cos(i/41)*.22,boost:i%93<40,dodge:i===180});
+for(let i=0;i<600;i++)flight.step(1/60,{...controls(),x:Math.sin(i/37)*.44,y:Math.cos(i/41)*.22,boost:i%93<40});
 flight.fail('테스트','TEST',flight);
 const result=flight.result(), trace=result.trace!;
 assert(validateResult(result) && validTrace(trace));
 assert.equal(flightReward(result.distance,result.bonus,result.coins),result.reward);
 const replay=field();
 for(const input of readControls(trace.inputStream))replay.step(1/60,input);
-for(const k of ['x','y','z','speed','boost','rollStarted','bonus','hp'] as const)assert.equal(replay[k],flight[k],k);
+for(const k of ['x','y','z','speed','boost','bonus','hp'] as const)assert.equal(replay[k],flight[k],k);
 const saved=applyRun(ensureQuests(freshSave()),result);
 assert(parseSave(saved) && saved.personalFlights?.endless?.seed===flight.config.seed);
 assert(!saved.runs[0].trace);
@@ -74,7 +69,7 @@ const recordedEvents: string[] = [], replayEvents: string[] = [];
 const live = createSim({ seed:14, onEvent: name=>recordedEvents.push(name) });
 for (let frame=0; frame<3600 && !live.failed; frame++) {
     live.step(1/60,{...controls(), x:frame<120 ? .28 : 0, y:frame>=360 ? -1 : 0,
-        boost:frame<410, dodge:frame===105});
+        boost:frame<410});
 }
 const final = live.result(), recording = final.trace!;
 assert(live.failed && live.rescueUsed && validTrace(recording) && validateResult(final));
@@ -88,6 +83,6 @@ assert.deepEqual(replayEvents,recordedEvents);
 assert.equal(end.reward,final.reward);
 assert(recordedEvents.includes('rescue') && recordedEvents.includes('crash'));
 assert(!validateResult({...final,trace:{...recording,mode:'daily'}}));
-console.log(JSON.stringify({continuousBoostSeconds:30, roll:true, rescue:true, replayFrames:trace.frames,
+console.log(JSON.stringify({continuousBoostSeconds:30, lightImpact:true, rescue:true, replayFrames:trace.frames,
     streamBytes:atob(trace.inputStream).length, storedTrace:true, generatedCourseFrames:recording.frames,
     replayedImpact:playback.impact, matchedEvents:replayEvents.length}));

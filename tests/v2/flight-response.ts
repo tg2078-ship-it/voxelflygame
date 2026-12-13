@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { FlightMotion, rollAngle } from '../../app/airrun/flight-motion';
+import { FlightMotion } from '../../app/airrun/flight-motion';
 import { BankExit } from '../../app/airrun/bank-exit';
 import { COURSE_EDITION, AIRCRAFT } from '../../app/airrun/data';
 import { proceduralPattern, recoveryLine } from '../../app/airrun/encounter-director';
@@ -16,8 +16,6 @@ function motionAt(rate:number) {
 const low = motionAt(30), high = motionAt(120);
 for (const key of Object.keys(low) as (keyof typeof low)[])
     assert(Math.abs(low[key]-high[key]) < 1e-8, key);
-assert(rollAngle(.08) < 0 && rollAngle(1.04) > Math.PI*2);
-assert.equal(rollAngle(1.55),0);
 const response = new FlightMotion();
 response.cue('damage',1,false);
 assert.equal(response.advance(.03,false),0);

@@ -124,11 +124,6 @@
 .debrief-breakdown dd { margin: 0; font-size: 13px; color: #e5e7d2; }
 .debrief-breakdown > .total { margin-top: 5px; border-top-color: #c9d7bf42; }
 .debrief-breakdown > .total dt, .debrief-breakdown > .total dd { font-size: 13px; color: #ecd39b; }
-.debrief-vault { display: flex; gap: 10px; padding: 12px; margin: 13px 0; border: 1px solid #bdd6bf29; border-radius: 4px; background: #b5d8c009; color: #b8d3c4; }
-.debrief-vault > div { flex: 1; display: flex; flex-direction: column; gap: 5px; }
-.debrief-vault b { font-weight: 500; font-size: 12px; }
-.debrief-vault span, .debrief-vault small { font-size: 11px; }
-.debrief-vault strong { font-weight: 500; color: #dfbc89; margin-left: 7px; }
 .debrief-rating-note { display: block; color: #99b9b1; font-size: 10px; line-height: 1.8; }
 .debrief-seven .debrief-score { font-size: 11px; line-height: 1.7; }
 .debrief-seven .debrief-score > b { font-size: 14px; }

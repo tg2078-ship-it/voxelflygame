@@ -34,17 +34,17 @@ sim.adventure.event('ring', 'ui:1', true); sim.adventure.event('ring', 'ui:2', t
 const clock = new SortieDirector();
 for (let i = 0; i < 75; i++) clock.advance(1, false, { operations: 1, perfectPasses: 2 });
 const hud = { ...sim.hud(controls()), sortie: clock.hud() };
-const deck = renderToStaticMarkup(<FlightDeck hud={hud} ko hyper={<button>E</button>} onPause={() => {}} onBank={() => {}}/>);
+const deck = renderToStaticMarkup(<FlightDeck hud={hud} ko hyper={<button>E</button>} onPause={() => {}}/>);
 check(deck.includes('재정비 구간') && deck.includes('1:45'), 'HUD displays the real current stage and remaining manual time');
 check(deck.includes('출격 진행') && deck.includes('aria-valuenow="75"'), 'Finite progress is exposed as elapsed seconds rather than an invented progress value');
-check(deck.includes('미정산 플로우') && deck.includes('점 확정'), 'The flight contains an actionable banking control when pending points exist');
-const hyper = renderToStaticMarkup(<FlightDeck hud={{ ...hud, eRemaining: 10 }} ko hyper={<button>E</button>} onPause={() => {}} onBank={() => {}}/>);
+check(deck.includes('연속') && !/미정산|점 확정|회피 롤|f6-bank/.test(deck), 'Only the automatic chain is shown');
+const hyper = renderToStaticMarkup(<FlightDeck hud={{ ...hud, eRemaining: 10 }} ko hyper={<button>E</button>} onPause={() => {}}/>);
 check(hyper.includes('E 비행 중 · 출격 시계 멈춤') && hyper.includes('clock-held'), 'Hyper visually explains a stopped sortie clock');
-check(/class="f6-bank"[^>]*disabled=""/.test(hyper), 'Banking is disabled during automatic Hyper flight');
+check(!hyper.includes('f6-flow'), 'No inactive chain display during Hyper');
 const noSortie = renderToStaticMarkup(<FlightDeck hud={sim.hud(controls())} ko hyper={null} onPause={() => {}}/>);
 check(!noSortie.includes('sortie-flight-progress'), 'Endless HUD does not imply a finish timer');
 
-const base = sim.result(true, true);
+const base = sim.result(true);
 const unfinished = { ...base, mode: 'sortie' as const, sortie: clock.result() };
 const abortHTML = renderToStaticMarkup(<SortieDebrief result={unfinished} ko/>);
 check(abortHTML.includes('출격 중도 종료') && abortHTML.includes('완주 보너스 없음') && abortHTML.includes('+0 PTS'), 'Controlled exit cannot masquerade as a completed/rewarded sortie');

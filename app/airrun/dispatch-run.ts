@@ -1,3 +1,4 @@
+import { AuroraExpress, EXPRESS, type ExpressHud } from './aurora-express';
 import { regionExists } from './air-post';
 import { COURSE_EDITION, THEMES, smooth } from './data';
 import { validReplay, type FlightReplay } from './mastery';
@@ -15,8 +16,8 @@ export function inSeason(date=new Date(), id:keyof typeof SEASONS='winter') {
 export function timed(kind?:Special) { return kind==='trial' || kind==='race'; }
 export const CIRCUIT_LIMIT=49;
 export const CHECKS=4;
-export function circuitSeed(region:ThemeId) {
-    return 0x41ce0000 + COURSE_EDITION*100 + THEMES.findIndex(t=>t.id===region);
+export function circuitSeed(region:ThemeId, edition:number=COURSE_EDITION) {
+    return 0x41ce0000 + edition*100 + THEMES.findIndex(t=>t.id===region);
 }
 export interface PersonalLap {
     edition:number;
@@ -26,11 +27,13 @@ export interface PersonalLap {
 }
 export interface PilotLog {
     winter:number;
+    conductor?:true;
     laps:Partial<Record<ThemeId,PersonalLap>>;
 }
 export interface DispatchReport {
     kind:Special;
     start:number;
+    conductor?:true;
     splits:number[];
     rival?:number;
     lap?:PersonalLap;
@@ -44,7 +47,7 @@ export function validLap(lap:PersonalLap) {
         && Math.abs(lap.replay.samples.at(-1)![3]-lap.distance)<1.1;
 }
 export function validLog(log:PilotLog) {
-    return !!log && Number.isInteger(log.winter) && log.winter>=0 && log.winter<=CHECKS
+    return !!log && (log.conductor === undefined || log.conductor === true) && Number.isInteger(log.winter) && log.winter>=0 && log.winter<=CHECKS
         && !!log.laps && typeof log.laps==='object' && !Array.isArray(log.laps)
         && Object.entries(log.laps).every(([k,v])=>regionExists(k) && validLap(v));
 }
@@ -57,9 +60,11 @@ export function validDispatch(run:RunResult) {
         || !Array.isArray(splits) || splits.length+start>CHECKS || run.practice!==(kind==='free')
         || !splits.every((v,i)=>Number.isFinite(v) && v>(splits[i-1]??0)+1 && v<=run.metrics.time+.001)
         || run.distance < 350*splits.length) return false;
+    if (report.conductor!==undefined && (report.conductor!==true || kind!=='winter' || (run.courseEdition??0)<15
+        || run.metrics.time<EXPRESS.seconds || run.bonus<EXPRESS.bonus)) return false;
     if (kind==='race' ? !Number.isFinite(rival) || rival!<=0 || rival!>CIRCUIT_LIMIT : rival!==undefined) return false;
     if (timed(kind)) {
-        if (run.seed!==circuitSeed(run.mailRoute) || run.planeId!=='skyhawk' || run.level!==1
+        if (!run.courseEdition || run.courseEdition>COURSE_EDITION || run.seed!==circuitSeed(run.mailRoute,run.courseEdition) || run.planeId!=='skyhawk' || run.level!==1
             || run.difficulty!=='standard' || run.eUsed || splits.some(t=>t>CIRCUIT_LIMIT)) return false;
         return lap===undefined || (validLap(lap) && lap.edition===run.courseEdition && lap.distance===run.distance
             && lap.splits.every((v,i)=>v===splits[i]));
@@ -70,6 +75,8 @@ export function validDispatch(run:RunResult) {
 export interface DispatchHud {
     kind:Special;
     stage:number;
+    train?:ExpressHud;
+    contact?:boolean;
     remaining:number;
     delta?:number;
     distance?:number;
@@ -80,11 +87,14 @@ export interface DispatchHud {
 export class DispatchRun {
     readonly splits:number[]=[];
     readonly clock:boolean;
+    readonly train?:AuroraExpress;
+    contact=false;
     private nextAt=380;
     private missedUntil=0;
     private stormAt=-Infinity;
     constructor(readonly kind:Special,readonly start=0, readonly record?:PersonalLap) {
         this.clock=timed(kind);
+        if (kind==='winter') this.train=new AuroraExpress();
         if (start===1) this.stormAt=0;
     }
     get sleigh() { return this.kind==='winter'||this.kind==='sleigh'; }
@@ -124,13 +134,13 @@ export class DispatchRun {
     }
     hud(time:number,distance?:number):DispatchHud {
         const i=this.splits.length-1, previous=this.record?.splits[i];
-        return { kind:this.kind, stage:this.stage, remaining:Math.max(0,CIRCUIT_LIMIT-time),
+        return { kind:this.kind, stage:this.stage, train:this.train?.hud(), contact:this.contact, remaining:Math.max(0,CIRCUIT_LIMIT-time),
             delta:previous!==undefined ? this.splits[i]-previous : undefined,
             distance, missed:time<this.missedUntil, best:this.record?.splits.at(-1) };
     }
     report(distance:number,replay?:FlightReplay):DispatchReport {
         const splits=this.splits.slice();
         const lap=this.clock && this.finished && replay ? {splits,distance,replay,edition:COURSE_EDITION} : undefined;
-        return {kind:this.kind,start:this.start,splits,rival:this.rivalTime,lap};
+        return {kind:this.kind,start:this.start,splits,rival:this.rivalTime,lap,...(this.train?.won?{conductor:true as const}:{})};
     }
 }

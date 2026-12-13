@@ -39,10 +39,10 @@ const ace = result({ debrief: { ...opening.debrief!, medal: 'ace', rating: 100, 
 equal(debriefInsight(ace)!.next, null, 'An ace is not shown a fictional higher medal');
 equal(debriefInsight(ace)!.requirements, [], 'Top medal has no impossible progress bar');
 const vault = result({ debrief: { ...opening.debrief!, vault: { pending: 0, secured: 70, lost: 500, banks: 2, peak: 500 } } });
-equal(debriefInsight(vault)!.coach, 'bank', 'Losing pending flow explains the actual bank choice');
+equal(debriefInsight(vault)!.coach, debriefInsight(opening)!.coach, 'Legacy totals cannot suggest retired controls');
 equal(debriefInsight(vault)!.skillBonus, 470, 'Lost points do not inflate the settled skill bonus');
 const vaultHTML = renderToStaticMarkup(<FlightDebrief result={vault} ko/>);
-check(vaultHTML.includes('잃은 미정산 보너스') && vaultHTML.includes('플로우 확정'), 'Secured and lost flow are distinguished in the debrief');
+check(!/미정산|플로우 확정/.test(vaultHTML), 'No retired controls in debrief');
 for (const reasonEn of ['STRUCTURE IMPACT', 'HIGH SPEED IMPACT']) {
     const impact = debriefInsight(result({ reasonEn, metrics: { ...opening.metrics, damage: 0 } }))!;
     equal(impact.coach, 'impact', 'Fatal impact feedback works even though no HP damage event is recorded');
@@ -52,7 +52,7 @@ check(debriefInsight(result({ debrief: undefined })) === null, 'Legacy records w
 for (const ko of [true, false]) {
     const briefing = renderToStaticMarkup(<PilotBriefing ko={ko} onClose={() => {}} onControls={() => {}} onLaunch={() => {}}/>);
     check(briefing.includes('role="dialog"') && briefing.includes('aria-modal="true"'), 'Optional tutorial has an accessible modal identity');
-    check(briefing.includes('W A S D') && briefing.includes('Shift') && briefing.includes('Space') && briefing.includes('<kbd>F</kbd>'), 'The guide uses actual steering, speed and banking controls');
+    check(briefing.includes('W A S D') && briefing.includes('Shift') && briefing.includes('Space') && !/<kbd>[CF]<\/kbd>/.test(briefing), 'The guide uses actual steering, speed and turn controls');
     check(!briefing.includes('Control') && !briefing.includes('Ctrl'), 'The tutorial cannot teach an unsupported brake binding');
     check(briefing.includes(ko ? '방패가 없으면 한 번만' : 'can save one lethal hit'), 'The guide warns about lethal large structures before flight');
     check(briefing.includes(ko ? '전체 조작법' : 'ALL CONTROLS') && briefing.includes(ko ? '준비됐어요 · 출격' : 'READY. TAKE FLIGHT.'), 'Guide buttons have real close/controls/departure purposes');

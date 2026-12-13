@@ -25,6 +25,9 @@ export function lightAt(t: number) {
     const night = nightAt(t);
     return { night, dawn, warm: Math.max(dawn, sunset), phase: dawn > .2 ? 'dawn' : sunset > .2 ? 'sunset' : night > .5 ? 'night' : 'day' } as const;
 }
+export const SUN_PRESETS = { dawn:6, day:55, sunset:114, night:146 } as const;
+export type SunPreset = keyof typeof SUN_PRESETS | 'auto';
+export type SkyPreset = WeatherKind | 'snow' | 'auto';
 export class WeatherController {
     wet = 0;
     cycleSeed = -1;
@@ -35,9 +38,10 @@ export class WeatherController {
         t: number;
         kind: WeatherKind;
     }[] = [];
-    get(t: number, dt: number, theme: ThemeId, seed: number, practice: PracticeConfig | null): Weather {
+    get(t: number, dt: number, theme: ThemeId, seed: number, practice: PracticeConfig | null, sky:SkyPreset='auto'): Weather {
         let a: WeatherKind = 'clear', b: WeatherKind = 'clear', blend = 0;
-        if (practice) {
+        if (sky !== 'auto') a = b = sky === 'snow' ? 'rain' : sky;
+        else if (practice) {
             a = b = practice.weather;
         }
         else if (t < 180) {
@@ -101,6 +105,6 @@ export class WeatherController {
         }
         const storm = kind === 'storm';
         const lightning = storm && Math.sin(t * 1.9 + seed) > .993 ? Math.pow(Math.max(0, Math.sin(t * 1.9 + seed)), 50) : 0;
-        return { kind, cloud: mix(A.cloud, B.cloud, blend), rain, fog: mix(A.fog, B.fog, blend), wind: mix(A.wind, B.wind, blend), wet: this.wet, night: practice ? +practice.night : nightAt(t), lightning, snow: theme === 'ice' || theme === 'aurora' };
+        return { kind, cloud: mix(A.cloud, B.cloud, blend), rain, fog: mix(A.fog, B.fog, blend), wind: mix(A.wind, B.wind, blend), wet: this.wet, night: practice ? +practice.night : nightAt(t), lightning, snow: sky === 'snow' || (sky === 'auto' && (theme === 'ice' || theme === 'aurora')) };
     }
 }

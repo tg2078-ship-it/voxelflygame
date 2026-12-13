@@ -1,4 +1,5 @@
 import { Skyline } from './skyline';
+import { ExpressView } from './express-view';
 import { WinterVillage } from './winter-village';
 import { Blocks } from './voxel-batch';
 import * as T from 'three';
@@ -19,6 +20,7 @@ export class PostFlightFX {
     readonly root = new T.Group();
     private skyline?:Skyline;
     private village?:WinterVillage;
+    private railway?:ExpressView;
     private traffic = new Blocks(192);
     private parade=new Blocks(144);
     private stamp = new Blocks(48);
@@ -100,7 +102,15 @@ export class PostFlightFX {
                 this.root.add(this.village.batch.mesh);
             }
             this.village.draw(sim,t,detail);
-        } else if(this.village) this.village.batch.mesh.visible=false;
+            if(!this.railway){
+                this.railway=new ExpressView();
+                this.root.add(this.railway.batch.mesh);
+            }
+            this.railway.draw(sim,t,detail);
+        } else {
+            if (this.village) this.village.batch.mesh.visible=false;
+            if (this.railway) this.railway.batch.mesh.visible=false;
+        }
         this.traffic.mesh.count=0;
         const cell=Math.floor(sim.z/610);
         for(let i=cell;i<=cell+1;i++) {

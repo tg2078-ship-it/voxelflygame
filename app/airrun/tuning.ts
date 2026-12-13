@@ -14,14 +14,12 @@ export const FLIGHT = {
     baseLimit: 90 / 1.15, maxBurstFactor: 1.42, difficultyDistance: 35000,
     boost: 1.35, brake: .7,
 } as const;
-export const DODGE = {
-    active: .35, cooldown: 4, perfect: .15, slowTime: .32, timeScale: .55,
-} as const;
 export const IMPACT = {
+    timeScale: .55,
     grace: 1.5, slowTime: .48, recoveryHeight: 5, groundThreshold: 1.5,
     smallBase: 18, smallSpeed: .38, maxSmall: 95, lookahead: .95, scanPeriod: .13,
 } as const;
-export const POINTS = { near: 240, boostedNear: 420, narrow: 390, perfectRoll: 550, survey: 75, metresPerCoin: 36, pointsPerCoin: 115 } as const;
+export const POINTS = { near: 240, boostedNear: 420, narrow: 390, survey: 75, metresPerCoin: 36, pointsPerCoin: 115 } as const;
 export const flightReward = (distance:number, bonus:number, coins:number) => Math.floor(distance/POINTS.metresPerCoin)+Math.floor(bonus/POINTS.pointsPerCoin)+coins;
 export const difficultyIndex = (distance: number) => Math.log1p(Math.max(0, distance) / FLIGHT.difficultyDistance);
 export const ECONOMY = {
@@ -72,8 +70,8 @@ export const FIELD = {
     featurePasses: 3, featureAward: 850, chasePace: .96, warningDistance: 265,
     hazardRadius: 9, hazardHeight: 7, hazardOffset: 9, hazardAward: 160, hazardDamage: 14,
     escapeFactor: .74, verticalEscape: .5, bypassFactor: 2.5,
-    rollRecovery: .72, brakingRudder: 1.22, response: 1.35, magnet: 7,
-    ringAward: 90, crystalAward: 65, rollAward: 220, repair: 30, shieldSeconds: 25, rushCharge: 72,
+    brakingRudder: 1.22, response: 1.35, magnet: 7,
+    ringAward: 90, crystalAward: 65, nearAward: 120, precisionAward: 60, repair: 30, shieldSeconds: 25, rushCharge: 72,
     approach: { minLeg:135, modelWidth:27, modelDepth:36, flankHeight:33, roofClearance:9, wingMargin:6,
         trials:3, secondChance:.62, riseThreshold:28, maxEmpty:190, introClear:145,
         infillWidth:27, infillDepth:36, infillHeight:39, beginnerEmpty:290, beginnerMargin:5, sideBias:8, flightFloor:15, seamFraction:.48, stationShift:34 },

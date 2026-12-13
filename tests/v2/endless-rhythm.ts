@@ -40,5 +40,17 @@ const mesh=fx.items.get('ring')!;check(mesh.count===5,'All five in-range rings a
 const matrix=new T.Matrix4(),positions=[];
 for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,matrix);positions.push(-matrix.elements[14]);}
 check(positions.sort((a,b)=>a-b).join(',')==='35,70,130,230,900','Every ring stays at its simulated position independent of generation order');
+const alpha=mesh.geometry.getAttribute('gateOpacity');
+check(alpha.getX(2)===1,'An approaching ring stays fully visible');
+sim.z=35;
+fx.update(sim,1/60,new T.Group(),[],'balanced');
+check(alpha.getX(2)===1,'The scoring plane is still fully visible at crossing');
+sim.pickups[2].collected=true;
+sim.z=38;
+fx.update(sim,1/60,new T.Group(),[],'balanced');
+check(alpha.getX(2)>0 && alpha.getX(2)<1 && alpha.getX(3)===1,'Only the passed gate fades');
+sim.z=46;
+fx.update(sim,1/60,new T.Group(),[],'balanced');
+check(mesh.count===4 && alpha.getX(2)===1,'The passed ring clears the chase camera without fading its successor');
 fx.dispose();
 console.log(JSON.stringify({checks,themes:seen.size,sections:156,rewardRings:rings,distinctRhythms:gaps.size,distinctDistricts:districts.size,landscapeConnectors:landscapes,status:'passed'}));

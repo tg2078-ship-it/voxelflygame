@@ -33,9 +33,9 @@ for (const difficulty of ['relaxed', 'standard', 'expert'] as Difficulty[])
         check(stages.size === 5, 'The controller flies through all five stages');
         check(result.sortie?.elapsed === 180 && result.sortie.completed && result.sortie.bonus === SORTIE_COMPLETION_BONUS, 'Real flight emits one fixed completion award');
         check(!result.interrupted && validateResult(result), 'A natural finish passes the real save validator');
-        const before = { time: sim.time, bonus: sim.bonus, z: sim.z, flow: result.debrief?.vault };
-        sim.step(1, input); sim.bankFlow(); sim.observeModel('rocky_arch');
-        check(JSON.stringify(before) === JSON.stringify({ time: sim.time, bonus: sim.bonus, z: sim.z, flow: sim.result().debrief?.vault }), 'Completed flight cannot continue physics, bank twice or discover new score');
+        const before = { time: sim.time, bonus: sim.bonus, z: sim.z, flow: result.debrief?.flowBonus };
+        sim.step(1, input); sim.observeModel('rocky_arch');
+        check(JSON.stringify(before) === JSON.stringify({ time: sim.time, bonus: sim.bonus, z: sim.z, flow: sim.result().debrief?.flowBonus }), 'Completed flight cannot continue physics, earn twice or discover new score');
         const save = ensureQuests(freshSave()), settled = applyRun(save, result);
         check(applyRun(settled, result).coins === settled.coins && parseSave(settled) !== null, 'Completed sortie settles once and round-trips through storage');
         check(!settled.bests.all && !settled.bests.allE, 'Paced sortie cannot overwrite endless records');
@@ -45,22 +45,22 @@ for (const difficulty of ['relaxed', 'standard', 'expert'] as Difficulty[])
 // Failure/controlled exit are real integration paths, never completion shortcuts.
 const early = createSim({ mode: 'sortie' });
 early.step(1 / 60, controls());
-const exit = early.result(true, true);
+const exit = early.result(true);
 check(!exit.sortie?.completed && exit.sortie?.bonus === 0 && validateResult(exit), 'Early return does not receive a finish bonus');
 early.fail('테스트 충돌', 'TEST IMPACT', early);
 check(!early.result().sortie?.completed && validateResult(early.result()), 'A failed sortie remains a valid incomplete record');
 
-// Pure ledger timing is independent of the visual bank affordance.
+// A choice pays exactly once on the crossing frame.
 const bonus = createSim({ mode: 'sortie' });
-check(bonus.adventure.routeChoice('native-gate', 90), 'Verified alternate passage creates an exposed reserve');
-check(!bonus.adventure.routeChoice('native-gate', 90) && bonus.adventure.hud()!.vault!.pending === 90, 'Same alternate passage cannot deposit twice');
+check(bonus.adventure.routeChoice('native-gate', 90), 'Verified alternate passage pays a route bonus');
+check(!bonus.adventure.routeChoice('native-gate', 90) && bonus.bonus === 90, 'Same alternate passage cannot pay twice');
 bonus.effects.set('multiplier', 5);
-check(bonus.adventure.routeChoice('second-native-gate', 90) && bonus.adventure.hud()!.vault!.pending === 270, 'Choice value uses the multiplier at the time of crossing');
+check(bonus.adventure.routeChoice('second-native-gate', 90) && bonus.bonus === 270, 'Choice value uses the multiplier at the time of crossing');
 bonus.effects.delete('multiplier');
-const paid = bonus.adventure.finish(), again = bonus.adventure.finish();
-check(paid === 270 && again === 0 && bonus.adventure.hud()!.vault!.banks === 0 && bonus.bonus === 270, 'Automatic finish secures flow exactly once without manufacturing a manual bank');
+bonus.adventure.finish(); bonus.adventure.finish();
+check(bonus.adventure.debrief().flowBonus === 270 && bonus.bonus === 270, 'Finish cannot pay points already earned');
 const hyper = createSim({ mode: 'sortie' });
 hyper.adventure.hyperStart();
-check(!hyper.adventure.routeChoice('cinematic', 90), 'Cinematic cannot farm route-choice reserves');
+check(!hyper.adventure.routeChoice('cinematic', 90), 'Cinematic cannot farm route-choice points');
 
 console.log(JSON.stringify({ sortieFlightChecks: checks, controlledNativeFlights: flights, humanFunVerified: false, status: 'passed' }));

@@ -3,6 +3,7 @@ import { lazy, Suspense, useState } from 'react';
 import { ArrowUpRight, Flag, Gift, Mail, Medal, Snowflake, Telescope, Timer } from 'lucide-react';
 import { assetUrl } from './asset-url';
 import { inSeason, SEASONS, timed, type Special } from './dispatch-run';
+import { EXPRESS } from './aurora-express';
 import { COURSE_EDITION, THEMES } from './data';
 import { SECRETS, postalWeek, weeklyStops, WEEKLY_REWARD, type Secret } from './air-post';
 import type { HUD, RunResult, Save, ThemeId } from './types';
@@ -26,7 +27,7 @@ const letters: Record<ThemeId,[string,string]> = {
 };
 const secrets: Record<Secret,[string,string,string,string]>={
     crane:['종이학','Paper crane','두 번 연달아 특급으로','Deliver two express letters in a row'],
-    loop:['곡예 우표','Barrel stamp','편지를 받은 직후에 회전','Roll just after collecting a letter'],
+    loop:['바늘귀 우표','Needle stamp','봉투 중심에서 1m 이내로 통과','Pass within 1 m of the envelope centre'],
     midnight:['별자리','Constellation','특급 배송 직후 세 개의 링을 이어서','Chain three rings just after express delivery'],
 };
 const steps=[['선물 찾기','Find the parcel'],['눈보라 통과','Cross the squall'],['작업장 찾기','Find the workshop'],['가속 배송','Boost delivery']];
@@ -80,11 +81,12 @@ export function PostOffice({save,ko,busy,launch,hangar}:{save:Save;ko:boolean;bu
                 <div className="post-instructions">
                 {page==='post' && <>{t('민트색 봉투 아래를 통과해 편지를 여세요. 다음 금색 표식을 가속하며 통과하면 특급 우표를 받습니다.','Fly through the mint brackets under a letter. Boost through the next gold mark to stamp it express.')}
                     {unlocked && <button className="choose-sleigh" aria-pressed={sleigh} onClick={()=>equip(!sleigh)}><Snowflake size={15}/>{t('산타의 썰매 · 가속 중 코인 자석','Santa’s Sleigh · boost magnet')} {sleigh?'✓':'+'}</button>}</>}
-                {page==='free' && t('충돌과 점수 부담 없이 탐험하세요. 75초마다 새 풍경으로 이어집니다. 일시정지로 마칠 수 있습니다. 기록과 보상은 저장되지 않습니다.','Explore without collisions or scoring. New scenery every 75 cruise seconds. End from pause. No rewards or records.')}
+                {page==='free' && t('일시정지에서 충돌 피해와 날씨를 선택하고 사진을 찍으세요. 기록과 보상은 저장되지 않습니다.','Pause for optional impacts, weather and photos. No records or rewards.')}
                 {timed(kind) && <>{t('스카이호크 Lv.1 · 보통 · 수동 비행','Skyhawk Lv.1 · Standard · Manual')}<br/>
                     {page==='trial'?t('49초 안에 체크 깃발 아래 표식 4개를 통과하세요. 놓치면 다음 표식에서 만회할 수 있습니다.','Hit four marked checkpoints in 49 seconds. A missed gate can be made up at the next flag.'):record?t('내 최고 기록과 경주합니다. 구간마다 시간 차이를 확인하고 먼저 4개를 통과하세요.','Beat your fastest flight. Watch the split delta and reach four flags first.'):t('이 지역에서 타임어택을 완주하면 내 기록과 경주할 수 있습니다.','Qualify in a time trial here to race your own ghost.')}
                     {record&&<strong>{t('개인 최고','Personal best')} · {record.splits[3].toFixed(2)} s</strong>}</>}
-                {winter && (open?t('썰매로 선물 아래 금색 표식을 통과하세요. 마지막은 가속이 필요합니다. 진행도는 비행 종료 시 저장됩니다.','Fly the sleigh through gold marks below gifts. Boost through the last one. Stages save on debrief.'):t('12월 1일부터 1월 6일까지 열립니다. 해금한 썰매는 우편 탐험에서 계속 이용할 수 있습니다.','Open Dec 1 – Jan 6 UTC. Keep flying your unlocked sleigh in Adventure.'))}
+                {winter && (open?t('선물 아래로 통과하고 마지막은 가속하세요. 열차 뒤 80~130m에서 5초간 비행하면 특별 승차권을 받습니다.','Pass under the gifts, boost through the last. Fly 80–130 m behind the train for 5s to earn a ticket.'):t('12월 1일부터 1월 6일까지 열립니다. 해금한 썰매는 우편 탐험에서 계속 이용할 수 있습니다.','Open Dec 1 – Jan 6 UTC. Keep flying your unlocked sleigh in Adventure.'))}
+                {winter && save.logbook?.conductor && <strong>{t('✦ 오로라 특급 승차권','✦ Aurora Express ticket')}</strong>}
                 {winter && unlocked && <strong>{t('해금 완료 · 우편 탐험에서 장착','Unlocked · Equip in Adventure')}</strong>}
                 </div>
                 <button className="post-launch" disabled={busy} onClick={()=>!owned?hangar():winter&&!open?select('post'):launch(id,kind)}>
@@ -124,12 +126,18 @@ export function DispatchCue({hud,ko}:{hud:HUD;ko:boolean}) {
             <small>{t(f.action,f.how)} · {hits}/2</small></div>;
     }
     if(!d || d.kind==='sleigh') return null;
-    if(d.kind==='free') return <div className="delivery-cue"><Telescope size={15}/>{t('자유 비행','Free flight')}</div>;
-    const winter=d.kind==='winter';
+    if(d.kind==='free') return <div className="delivery-cue"><Telescope size={15}/>{d.contact?t('자유 비행 · 충돌 주의','Free flight · Impacts on'):t('자유 비행 · 일시정지로 촬영','Free flight · Pause for camera')}</div>;
+    const winter=d.kind==='winter', train=d.train;
     return <div className={'delivery-cue express '+(d.missed?'missed':'')} key={d.stage}>
         <b>{d.missed?t('다음 표식으로','Next mark'):winter?steps[Math.min(3,d.stage)][ko?0:1]:(d.kind==='race'?t('경주','RACE'):t('남은 시간','TIME'))+' '+d.remaining.toFixed(1)+'s'}</b>
         <strong>{d.stage}/4</strong>
         <small>{d.distance!==undefined?'▸ '+d.distance+' m':t('다음 표식 대기','Next checkpoint')}{d.delta!==undefined?'  ·  '+(d.delta>0?'+':'')+d.delta.toFixed(2)+'s':''}</small>
+        {train && <div className={'express-pace '+train.cue}>
+            {train.cue==='done'?<b>{t('✦ 오로라 특급 승차권','✦ Express ticket')} +{EXPRESS.bonus}</b>
+                : <><span>{t('열차','Train')} {train.gap}m · {train.cue==='close'?t('가속','Boost'):train.cue==='slow'?t('감속','Brake'):t('유지','Hold')}</span>
+                    <b>{(Math.floor(train.held*10)/10).toFixed(1)} / {EXPRESS.seconds}s</b>
+                    <progress max={EXPRESS.seconds} value={train.held} aria-label={t('열차 동행','Train pursuit')}/></>}
+        </div>}
     </div>;
 }
 
@@ -141,6 +149,7 @@ export function DispatchReceipt({result,ko}:{result:RunResult;ko:boolean}) {
     return <div className="dispatch-receipt">
         {found&&<><b>{t('수집한 편지','Letters')} {found.letters.map(id=>{const r=THEMES.find(v=>v.id===id)!;return t(r.name,r.en)}).join(' · ')}</b>
             <span>{t('특급 우표','Express')} ×{found.gold.length} {found.secrets.map(k=>'✦ '+secrets[k][ko?0:1])}</span></>}
+        {d?.conductor && <b>{t('✦ 오로라 특급 승차권','✦ Aurora Express ticket')} · +{EXPRESS.bonus} PTS</b>}
         {winter && (count===4 ? <div className="sleigh-unlock"><Snowflake size={38}/><strong>Santa’s Sleigh</strong><span>{t('배송 성공 · 우편 탐험에서 썰매를 선택하세요','Delivered · Equip your sleigh in Adventure')}</span></div>:<b>{t('별빛 배송','Starlight')} · {count}/4</b>)}
         {d && timed(d.kind) && <><b>{t('구간 통과 시각','Split times')} · {count}/4 {d.rival?' / '+t('상대','Rival')+' '+d.rival.toFixed(2)+'s':''}</b><span>{d.splits.map((v,i)=><i key={i}>{i+1} · {v.toFixed(2)}s </i>)}</span></>}
         {d?.kind==='free' && <b>{t('자유 비행 · 기록 및 보상 제외','Free flight · No records or rewards')}</b>}
@@ -170,7 +179,7 @@ export function SpecialDebrief({result,ko,save,retry,office,home,busy}:{
                 <h1>{metric}</h1>
                 <p>{reason}</p>
                 <DispatchReceipt result={result} ko={ko}/>
-                {clock && lap && <p>{t('최고 기록','Best time')} · {lap.splits[3].toFixed(2)} s</p>}
+                {clock && lap?.edition===COURSE_EDITION && <p>{t('최고 기록','Best time')} · {lap.splits[3].toFixed(2)} s</p>}
                 {d?.kind!=='free' && <footer><span>{result.score.toLocaleString()} PTS</span><strong>+{result.reward} {t('코인','coins')}</strong></footer>}
             </div>
             <div className="slip-controls">

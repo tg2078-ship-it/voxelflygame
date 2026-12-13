@@ -32,6 +32,9 @@ export class FlightFX {
     trails: T.Mesh[] = [];
     private postFx = new PostFlightFX();
     wake = new FlightWake();
+    // World distance relative to the interpolated aircraft, not the chase
+    // camera. A gate stays opaque right up to its scoring plane.
+    private readonly ringAlpha = new T.InstancedBufferAttribute(new Float32Array(220),1).setUsage(T.DynamicDrawUsage);
     private readonly ringGold = new T.Color('#ffd667');
     private readonly speedGateColor = new T.Color('#51ffe2');
     private readonly ringPassed = new T.Color('#9ee7c2');
@@ -110,6 +113,17 @@ export class FlightFX {
                 shape.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
             }
             const material = kind === 'ring' ? new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) : new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: glow, roughness: kind === 'coin' ? .22 : .38, metalness: kind === 'coin' ? .82 : .3 });
+            if (kind === 'ring') {
+                shape.setAttribute('gateOpacity',this.ringAlpha);
+                material.transparent=true;
+                material.depthWrite=false;
+                material.onBeforeCompile=shader=>{
+                    shader.vertexShader='attribute float gateOpacity; varying float gateAlpha;\n'+shader.vertexShader.replace(
+                        '#include <begin_vertex>', '#include <begin_vertex>\ngateAlpha=gateOpacity;');
+                    shader.fragmentShader='varying float gateAlpha;\n'+shader.fragmentShader.replace(
+                        '#include <alphatest_fragment>', 'diffuseColor.a*=gateAlpha;\n#include <alphatest_fragment>');
+                };
+            }
             if (kind === 'coin') {
                 material.transparent = true;
                 material.opacity = .64;
@@ -204,12 +218,12 @@ export class FlightFX {
         if (!sim)
             return;
         const p = position ?? { x: sim.x, y: sim.y, z: sim.z };
-        const spray = ['festival-clear','gift','starlight-unlock','lap-split','lap-finish','mail-express','mail-secret','mail-collect','speed-pass','apex-exit','corner-exit','perfect-roll'].includes(kind);
-        const success = spray || kind === 'relay' || kind === 'operation-complete' || kind === 'precision' || kind === 'flow-bank' || kind === 'choice' || kind === 'sortie-complete';
+        const spray = ['festival-clear','express-pass','gift','starlight-unlock','lap-split','lap-finish','mail-express','mail-secret','mail-collect','speed-pass','apex-exit','corner-exit'].includes(kind);
+        const success = spray || kind === 'relay' || kind === 'operation-complete' || kind === 'precision' || kind === 'choice' || kind === 'sortie-complete';
         if (['crash', 'damage', 'repair', 'shield', 'risk', 'e-start', 'ring', 'crystal'].includes(kind) || success) {
             const reduced = sim.config.settings.reducedMotion;
-            const count = Math.ceil((kind === 'crash' ? 110 : kind === 'e-start' ? 64 : kind === 'flow-bank' ? 32 : kind === 'damage' ? 30 : kind === 'operation-complete' ? 24 : 16) * (reduced ? .35 : 1));
-            const color = new T.Color(kind === 'crash' ? '#ffaf65' : kind === 'repair' ? '#8fedb5' : kind === 'operation-complete' ? '#9ee5be' : kind === 'flow-bank' ? '#83ddf1' : kind === 'ring' || kind === 'precision' ? '#ffd278' : '#88d9ff');
+            const count = Math.ceil((kind === 'crash' ? 110 : kind === 'e-start' ? 64 : kind === 'damage' ? 30 : kind === 'operation-complete' ? 24 : 16) * (reduced ? .35 : 1));
+            const color = new T.Color(kind === 'crash' ? '#ffaf65' : kind === 'repair' ? '#8fedb5' : kind === 'operation-complete' ? '#9ee5be' : kind === 'ring' || kind === 'precision' ? '#ffd278' : '#88d9ff');
             for (let i = 0; i < count; i++) {
                 const r = hash(i * 819 + Math.floor(sim.z));
                 if (spray) {
@@ -223,9 +237,9 @@ export class FlightFX {
             }
             this.particles = this.particles.slice(-200);
         }
-        if (kind === 'e-start' || kind === 'ring' || kind === 'operation-complete' || kind === 'flow-bank') {
+        if (kind === 'e-start' || kind === 'ring' || kind === 'operation-complete') {
             this.pulseOrigin = { ...p };
-            this.pulseOpacity = kind === 'flow-bank' ? .36 : .55;
+            this.pulseOpacity = .55;
             (this.pulse.material as T.MeshBasicMaterial).color.set(kind === 'operation-complete' ? '#9ee5be' : kind === 'ring' ? '#ffd278' : '#79d6ff');
             this.pulse.userData.born = this.time;
         }
@@ -244,10 +258,15 @@ export class FlightFX {
         const object = this.object;
         for (const [kind, mesh] of this.items) {
             let n = 0;
-            for (const p of sim.pickups) {
+            if (!sim.scenic) for (const p of sim.pickups) {
                 if (p.kind !== kind || (p.collected && kind !== 'ring') || p.z > sim.z + 1000 || p.z < sim.z - (kind === 'ring' ? 65 : 10) || n >= mesh.instanceMatrix.count)
                     continue;
 
+                if(kind==='ring') {
+                    const age=clamp((emitter.z-p.z)/Math.min(10,Math.max(5,sim.speed*.14)),0,1);
+                    if(age>=1) continue;
+                    this.ringAlpha.setX(n,1-age*age*(3-2*age));
+                }
                 object.position.set(p.x, p.y, sim.z - p.z);
                 object.rotation.set(kind === 'coin' ? Math.PI / 2 : 0, kind === 'ring' ? 0 : sim.time * 1.6 + p.id, kind === 'ring' ? sim.time * .12 : 0);
                 const size = kind === 'ring' ? p.radius : 1;
@@ -258,6 +277,7 @@ export class FlightFX {
                 if (kind === 'ring') mesh.setColorAt(n, p.collected ? this.ringPassed : p.speedGate ? this.speedGateColor : this.ringGold);
                 mesh.setMatrixAt(n++, object.matrix);
             }
+            if (kind==='ring' && n) this.ringAlpha.needsUpdate=true;
             if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
             mesh.count = n;
             mesh.visible = n > 0;

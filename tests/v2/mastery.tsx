@@ -43,7 +43,7 @@ check(replayPose(replay,-1)===null&&replayPose(replay,1000)===null,'Ghost never 
 check(!validReplay({...replay,samples:[...replay.samples,[181,0,24,7200,0]]},180,7200),'Replay cannot extend beyond recorded flight');
 const copy=recorder.result();copy.samples[0][1]=999;check(recorder.result().samples[0][1]!==999,'Replay snapshots are detached');
 const sim=createSim({mode:'sortie',seed:71});
-const result=sim.result(true,true);check(validateResult(result),'New partial metadata is save-compatible');
+const result=sim.result(true);check(validateResult(result),'New partial metadata is save-compatible');
 check(!validateResult({...result,contract:{...result.contract!,targets:[1,2,3]}}),'Saved targets must match actual aircraft and difficulty');
 check(!validateResult({...result,replay}),'Incomplete results cannot carry a completed personal ghost');
 const completed={...result,interrupted:false,eUsed:false,sortie:{...result.sortie!,completed:true},replay};
@@ -72,7 +72,7 @@ check(positionGhost(60)===.22&&ghost.visible,'Distant comparable ghost remains v
 positionGhost(351);check(!ghost.visible,'Ghost rendering stays within its bounded view distance');
 sim.failed=true;marks.update(sim);check(!marks.root.visible,'Crash never leaves an active target or ghost');marks.dispose();marks.dispose();check(!scene.children.includes(marks.root),'Guide resources detach cleanly and repeated disposal is safe');
 const effectsSim=createSim(),fx=new FlightFX(scene,effectsSim.config.catalog),camera=new T.PerspectiveCamera();
-camera.position.set(0,24,1);fx.event('flow-bank',{x:0,y:24,z:0},effectsSim);
+camera.position.set(0,24,1);fx.event('operation-complete',{x:0,y:24,z:0},effectsSim);
 fx.update(effectsSim,1/60,new T.Group(),[],'balanced',undefined,effectsSim.motionTime,camera);
 check(fx.parts.count===0,'Success cubes entering the camera are removed before they obscure the flight');fx.dispose();
 const selected=renderToStaticMarkup(<ContractSelector selected="velocity" onSelect={()=>{}} ko/>);

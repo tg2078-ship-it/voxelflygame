@@ -20,7 +20,7 @@ import { validDebrief } from './adventure';
 import { DIFFICULTIES } from './encounter-director';
 import { sortieBestKey, validSortieResult } from './sortie';
 export const input: Input = { x: 0, y: 0, boost: false, brake: false };
-export function releaseInput() { input.x = 0; input.y = 0; input.boost = false; input.brake = false; delete input.perk; delete input.bank; delete input.dodge; delete input.rush; }
+export function releaseInput() { input.x = 0; input.y = 0; input.boost = false; input.brake = false; delete input.perk; delete input.rush; }
 export const EMPTY_HUD: HUD = { distance: 0, score: 0, bonus: 0, coins: 0, combo: 0, maxCombo: 0, speed: 144, hp: 100, maxHp: 100, altitude: 23, time: 0, theme: 'coast', variant: 0, weather: { kind: 'clear', cloud: .15, rain: 0, fog: 0, wind: 0, wet: 0, night: 0, lightning: 0, snow: false }, boost: 0, eUsed: false, eRemaining: 0, effects: [], message: '', messageEn: '', messageUntil: 0, route: '', routeEn: '', fps: 0, draws: 0, triangles: 0, metrics: emptyMetrics() };
 let connection: Promise<IDBDatabase> | null = null;
 function database() {
@@ -197,7 +197,7 @@ export function validateResult(value: unknown): value is RunResult {
         || v.debrief.operationBonus + v.debrief.precisionBonus + v.debrief.flowBonus > v.bonus
         || !['controlDistance', 'lowDistance', 'boostDistance', 'cleanDistance'].every(key => v.debrief![key as 'controlDistance'] <= v.distance))) return false;
     if (v.debrief?.manualSeconds !== undefined && v.debrief.manualSeconds > v.metrics.time + 1e-6) return false;
-    if (v.debrief?.vault && v.debrief.vault.secured !== v.debrief.flowBonus) return false;
+    if (v.debrief?.vault && ((v.courseEdition ?? 0) >= 15 || v.debrief.vault.secured !== v.debrief.flowBonus)) return false;
     if (v.mode === 'sortie') {
         if (v.practice || !validSortieResult(v.sortie) || !v.debrief || v.debrief.manualSeconds === undefined
             || v.sortie.elapsed > v.metrics.time + 1e-6 || v.sortie.elapsed > v.debrief.manualSeconds + 1e-6
@@ -391,7 +391,6 @@ interface GameState {
     resumeCountdown: number;
     pausedPhase: 'flying' | 'takeoff';
     eRequest: number;
-    bankRequest: number;
     maintenanceAt: number;
     tracked: string;
     skinPreview: string | null;
@@ -411,7 +410,6 @@ interface GameState {
     setFlightMode: (mode: FlightMode) => void;
     skipTakeoff: () => void;
     hyper: () => void;
-    bankFlow: () => void;
     pause: () => void;
     resume: () => void;
     airport: () => void;
@@ -431,7 +429,7 @@ function tagRun(result: RunResult, state: Pick<GameState, 'runId' | 'flightMode'
     return { ...result, mode: state.flightMode, ...(state.flightMode === 'daily' && state.dailyKey ? { dailyKey: state.dailyKey } : {}) };
 }
 function mutate(fn: (s: Save) => Save) { const s = fn(structuredClone(useAirrun.getState().save)); useAirrun.setState({ save: s }); void persistSave(s).catch(() => useAirrun.setState({ saveError: storageMessage(useAirrun.getState().save.settings.language, 'write') })); }
-export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', panel: 'hangar', save: ensureQuests(freshSave()), progress: 0, loadingLabel: '격납고 준비 중', notice: '', audioFailures: [], saveError: '', renderError: '', modelBusy: false, modelError: '', celebration: null, ready: false, assetsReady: false, runId: '', seed: 1, runLevel: null, contractId: 'precision', flightMode: 'endless', dailyKey: null, practice: null, comparisonLevel: null, hud: { ...EMPTY_HUD }, result: null, resumeCountdown: 0, pausedPhase: 'flying', eRequest: 0, bankRequest: 0, maintenanceAt: 0, tracked: 'career', skinPreview: null, backupPreview: null, recoveryData: null, previewImages: {},
+export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', panel: 'hangar', save: ensureQuests(freshSave()), progress: 0, loadingLabel: '격납고 준비 중', notice: '', audioFailures: [], saveError: '', renderError: '', modelBusy: false, modelError: '', celebration: null, ready: false, assetsReady: false, runId: '', seed: 1, runLevel: null, contractId: 'precision', flightMode: 'endless', dailyKey: null, practice: null, comparisonLevel: null, hud: { ...EMPTY_HUD }, result: null, resumeCountdown: 0, pausedPhase: 'flying', eRequest: 0, maintenanceAt: 0, tracked: 'career', skinPreview: null, backupPreview: null, recoveryData: null, previewImages: {},
     load: async () => {
         try {
             const raw = await readStored(), hasRaw = raw !== null && raw !== undefined;
@@ -556,7 +554,7 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
         if (special==='race' && s.logbook?.laps[mailRoute!]?.edition!==COURSE_EDITION) return;
         const flightMode = mailRoute ? 'endless' : get().flightMode;
         const route = flightMode === 'daily' ? dailyRoute() : null;
-        set({ mailRoute, special, flightMode, practice: null, comparisonLevel: null, runLevel: null, runId: crypto.randomUUID(), seed: timed(special) ? circuitSeed(mailRoute!) : route?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0], dailyKey: route?.key ?? null, phase: 'preflight', progress: 0, loadingLabel: '비행 경로 준비', panel: 'hangar', result: null, hud: { ...EMPTY_HUD }, eRequest: 0, bankRequest: 0, skinPreview: null, modelError: '' });
+        set({ mailRoute, special, flightMode, practice: null, comparisonLevel: null, runLevel: null, runId: crypto.randomUUID(), seed: timed(special) ? circuitSeed(mailRoute!) : route?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0], dailyKey: route?.key ?? null, phase: 'preflight', progress: 0, loadingLabel: '비행 경로 준비', panel: 'hangar', result: null, hud: { ...EMPTY_HUD }, eRequest: 0, skinPreview: null, modelError: '' });
     },
     skipTakeoff: () => {
         if (get().phase === 'takeoff')
@@ -564,11 +562,6 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
     }, hyper: () => {
         if (get().phase === 'flying' && !get().hud.eUsed && !get().hud.ePreparing)
             set({ eRequest: get().eRequest + 1 });
-    },
-    bankFlow: () => {
-        const state = get();
-        if (state.phase === 'flying' && !state.hud.eRemaining && !state.hud.ePreparing && (state.hud.adventure?.vault?.pending ?? 0) > 0)
-            set({ bankRequest: state.bankRequest + 1 });
     },
     pause: () => {
         if (['flying', 'takeoff'].includes(get().phase)) {
@@ -588,14 +581,10 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
         const state = get(), s = state.save;
         if (s.settled.includes(r.id)) return;
         releaseInput();
-        // Interrupted checkpoints contain only secured score. Their unbanked
-        // reserve is forfeited rather than silently added to a recovered record.
-        const vault = r.debrief?.vault;
-        const finalized = vault?.pending ? { ...r, debrief: { ...r.debrief!, vault: { ...vault, pending: 0, lost: vault.lost + vault.pending } } } : r;
-        const tagged = tagRun(finalized, state);
+        const tagged = tagRun(r, state);
         const previous = tagged.mode === 'daily' && tagged.dailyKey ? dailyBest(s, tagged.dailyKey, tagged.eUsed, tagged.courseEdition)
             : s.bests[tagged.mode === 'sortie' ? sortieBestKey(tagged.difficulty, tagged.eUsed) : tagged.eUsed ? 'allE' : 'all'];
-        const newBest = tagged.dispatch ? !!tagged.dispatch.lap && tagged.dispatch.splits[3]<(s.logbook?.laps[tagged.mailRoute!]?.splits[3]??Infinity)
+        const newBest = tagged.dispatch ? !!tagged.dispatch.lap && (s.logbook?.laps[tagged.mailRoute!]?.edition !== tagged.dispatch.lap.edition || tagged.dispatch.splits[3]<s.logbook.laps[tagged.mailRoute!]!.splits[3])
             : !tagged.mailRoute && !tagged.practice && (tagged.mode === 'sortie' ? tagged.score > (previous?.score ?? 0) : tagged.distance > (previous?.distance ?? 0));
         const result = { ...tagged, newBest };
         mutate(s => applyRun(s, result));

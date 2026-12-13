@@ -36,7 +36,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultyProfile> = {
     },
     expert: {
         label: '극한 비행', en: 'EXPERT', description: '짧은 판단 간격과 큰 경로 변화. 정확한 감속·회피가 필요합니다.',
-        descriptionEn: 'Shorter decision gaps and stronger route changes. Brake and dodge precisely.',
+        descriptionEn: 'Shorter decision gaps and stronger route changes. Brake before tight turns.',
         xAmplitude: 41, altitudeDelta: 17, spacing: 151, initialLead: 280, lead: 104, speedMultiplier: 1.15,
     },
 };

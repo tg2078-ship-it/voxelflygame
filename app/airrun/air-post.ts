@@ -70,8 +70,7 @@ export class AirPost {
     private readonly letters = new Set<ThemeId>();
     private readonly gold = new Set<ThemeId>();
     private readonly secrets = new Set<Secret>();
-    private lastPickup = -Infinity;
-    private lastRoll = -Infinity;
+    private bullseyeAt = -Infinity;
     private previousDelivery = -Infinity;
     private deliveryCount = 0;
     get express() { return this.pending !== undefined; }
@@ -99,7 +98,7 @@ export class AirPost {
             if (point.z>z && point.role!=='orientation' && (this.pending || point.airmail)) return this.target(point,sector.theme);
         }
     }
-    interrupt() { this.pending=undefined; this.deliveryCount=0; this.lastPickup=-Infinity; }
+    interrupt() { this.pending=undefined; this.deliveryCount=0; this.bullseyeAt=-Infinity; }
     cross(point:RoutePoint, theme:ThemeId, dx:number, dy:number, time:number, boosting:boolean) {
         if (point.role==='orientation' || (!point.airmail && !this.pending)) return;
         const target=this.target(point,theme);
@@ -111,7 +110,7 @@ export class AirPost {
         if (target.step==='collect') {
             this.pending=theme;
             this.letters.add(theme);
-            this.lastPickup=time;
+            this.bullseyeAt = Math.hypot(dx, dy) <= 1 ? time : -Infinity;
             return {theme,points:160,kind:'mail-collect' as const};
         }
         if (!boosting) { this.deliveryCount=0; return; }
@@ -123,10 +122,9 @@ export class AirPost {
     received(theme:ThemeId, points:number, time:number, express:boolean) {
         this.receipt={hud:{theme,step:express?'sealed':'received',points},expires:time+(express?2.4:1.1)};
     }
-    roll(time:number) { this.lastRoll=time; }
     discover(theme:ThemeId,time:number,ringStreak:number): Secret | undefined {
         const id = this.deliveryCount>=2 && !this.secrets.has('crane') ? 'crane'
-            : this.lastRoll>=this.lastPickup && time-this.lastPickup<=3 && this.lastPickup>0 && !this.secrets.has('loop') ? 'loop'
+            : time>=this.bullseyeAt && time-this.bullseyeAt<=1 && !this.secrets.has('loop') ? 'loop'
             : time-this.previousDelivery<10 && ringStreak>=3 ? 'midnight' : undefined;
         if (!id || this.secrets.has(id)) return;
         this.secrets.add(id);

@@ -24,7 +24,7 @@ export interface FlightTrace {
 type FlightIdentity = Pick<FlightTrace, 'mailRoute' | 'mode' | 'seed' | 'plane' | 'level' | 'difficulty'> & { edition?: number };
 const MAX_BYTES = 64 * 1024;
 const SPAN_BYTES = 5;
-const FLAGS = { boost: 1, brake: 2, rush: 4, dodge: 8, bank: 32 };
+const FLAGS = { boost: 1, brake: 2, rush: 4 };
 const packAxis = (value: number) => Math.round(Math.max(-1, Math.min(1, value)) * 127) + 127;
 const unpackAxis = (byte: number) => (byte - 127) / 127;
 
@@ -42,8 +42,7 @@ export class InputRecorder {
         input.y = unpackAxis(y);
         if (!this.complete) return;
         const flags = ((input.perk ?? 0) << 6) | (input.boost ? FLAGS.boost : 0) | (input.brake ? FLAGS.brake : 0)
-            | (input.rush ? FLAGS.rush : 0) | (input.dodge ? FLAGS.dodge : 0)
-            | (input.bank ? FLAGS.bank : 0);
+            | (input.rush ? FLAGS.rush : 0);
         // Retain the neutral value in the three retired control bits so old spans stay readable.
         const word = x | (y << 8) | (2 << 16) | (flags << 19);
         if (word === this.last && this.repeat < 255) {
@@ -85,8 +84,7 @@ export function* readControls(stream: string): Generator<Input> {
     for (const { x, y, flags, count } of spans(stream)) {
         const input = {
             x, y, boost: !!(flags & FLAGS.boost), brake: !!(flags & FLAGS.brake),
-            rush: !!(flags & FLAGS.rush), dodge: !!(flags & FLAGS.dodge),
-            bank: !!(flags & FLAGS.bank),
+            rush: !!(flags & FLAGS.rush),
             perk: (flags >> 6 || undefined) as Input['perk'],
         };
         for (let i = 0; i < count; i++) yield { ...input };
@@ -97,7 +95,7 @@ export function validTrace(value: unknown): value is FlightTrace {
     if (!value || typeof value !== 'object') return false;
     const t = value as FlightTrace;
     if (t.mailRoute!==undefined && (t.edition<14 || t.mode!=='endless' || !regionExists(t.mailRoute))) return false;
-    if ((t.edition !== 8 && t.edition !== 9 && t.edition !== 10 && t.edition !== 11 && t.edition !== 12 && t.edition !== 13 && t.edition !== COURSE_EDITION) || !['endless', 'sortie', 'daily'].includes(t.mode)
+    if ((t.edition !== 8 && t.edition !== 9 && t.edition !== 10 && t.edition !== 11 && t.edition !== 12 && t.edition !== 13 && t.edition !== 14 && t.edition !== COURSE_EDITION) || !['endless', 'sortie', 'daily'].includes(t.mode)
         || !Number.isInteger(t.seed) || t.seed < 0 || t.seed > 0xffffffff || typeof t.plane !== 'string'
         || !Number.isInteger(t.level) || t.level < 1 || t.level > 20
         || !['relaxed', 'rookie', 'standard', 'expert'].includes(t.difficulty)
@@ -110,6 +108,8 @@ export function validTrace(value: unknown): value is FlightTrace {
         // Sum encoded spans without expanding a potentially very long imported recording.
         let frames = 0;
         for (const span of spans(t.inputStream)) {
+            // Bits 3 and 5 are reserved in older recordings.
+            if (t.edition >= 15 && (span.flags & 0x28)) return false;
             if (t.edition >= 13 && ((span.flags & 16) || span.gear !== 3 || t.control !== 'hold')) return false;
             if (t.edition < 12 && span.flags > 63 || span.flags > 255) return false;
             frames += span.count;

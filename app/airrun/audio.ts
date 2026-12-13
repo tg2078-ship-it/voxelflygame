@@ -182,15 +182,15 @@ export class GameAudio {
             'hangar-door':[146.83,220], 'rally-start':[392,587], 'rally-split':[494,740], relay:[587,740,880,1175],
             festival:[523,659,784], 'festival-clear':[659,784,988,1318],
             'lap-split':[784,1046], 'lap-finish':[523,784,988,1046,1568], 'check-miss':[392,330],
-            gift:[880,1318,1760], 'starlight-unlock':[587,740,880,1175,1109,880,988,1318,1480,1760],
+            'express-pass':[523,659,784,988,1318], gift:[880,1318,1760], 'starlight-unlock':[587,740,880,1175,1109,880,988,1318,1480,1760],
             'sleigh-boost':[1175,1760], 'sleigh-bell':[1175,1568],
             'mail-collect':[659,988,1175], 'mail-express':[494,740,988,1175,1480], 'mail-secret':[784,622,988,1568],
             'field-clear':[392,494,587,784], 'field-kit':[494,660,880], 'hazard-clear':[440,660],
             'apex-exit':[494,740,988,1480], 'speed-pass':[587,880,1175],
             apex:[784,988], 'corner-exit':[392,587,880],
-            'perfect-roll':[523,784,1175,1568], dodge:[262,392], rescue:[165,220,440], 'terrain-warning':[698,698],
+            rescue:[165,220,440], 'terrain-warning':[698,698],
             'record-pass': [523, 659, 784, 1046],
- 'rush-ready': [659, 988, 1318], rush: [196, 392, 784, 1568], coin: [1046, 1568], crystal: [1318, 1975], ring: [784, 1175, 1568], repair: [523, 659, 784], shield: [440, 880], risk: [330, 660], theme: [523, 784, 1046], discover: [659, 880, 1318], 'sortie-complete': [392, 523, 659, 784, 1046, 1318, 1568], 'sortie-stage': [523, 784, 1046], choice: [784, 1175, 1568], 'operation-complete': [392, 587, 784, 988, 1175, 1568], precision: [1175, 1568, 2349], 'flow-bank': [659, 988, 1318, 1975], 'e-start': [110, 220, 440, 880], 'e-end': [880, 659, 523], damage: [80, 51], crash: [47, 32], pass: [587], ui: [740, 988], approval: [523, 659, 784, 1046], reward: [523, 659, 784, 1046, 1318, 1568], upgrade: [392, 523, 659, 784, 1046], notice: [] };
+ 'rush-ready': [659, 988, 1318], rush: [196, 392, 784, 1568], coin: [1046, 1568], crystal: [1318, 1975], ring: [784, 1175, 1568], repair: [523, 659, 784], shield: [440, 880], risk: [330, 660], theme: [523, 784, 1046], discover: [659, 880, 1318], 'sortie-complete': [392, 523, 659, 784, 1046, 1318, 1568], 'sortie-stage': [523, 784, 1046], choice: [784, 1175, 1568], 'operation-complete': [392, 587, 784, 988, 1175, 1568], precision: [1175, 1568, 2349], 'e-start': [110, 220, 440, 880], 'e-end': [880, 659, 523], damage: [80, 51], crash: [47, 32], pass: [587], ui: [740, 988], approval: [523, 659, 784, 1046], reward: [523, 659, 784, 1046, 1318, 1568], upgrade: [392, 523, 659, 784, 1046], notice: [] };
         const bell=kind.startsWith('sleigh-');
         const notes = pitches[kind] ?? [];
         if(bell) notes[0]=[587,740,880,988,784,880,740,494][this.bellIndex++%8];

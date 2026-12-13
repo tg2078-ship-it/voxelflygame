@@ -13,11 +13,11 @@ import { FlightGuidance } from './flight-guidance';
 import { JourneyRibbon, RushControl } from './ace-ui';
 import { SORTIE_STAGES } from './sortie';
 
-export function FlightDeck({ hud, ko, hyper, onPause, onBank, onRush, onCloseCoach, trackedObjective, detailReadouts }: { detailReadouts?:ReactNode; trackedObjective?:ReactNode; onCloseCoach?:()=>void; hud: HUD; ko: boolean; hyper: ReactNode; onPause: () => void; onBank?: () => void; onRush?: () => void; }) {
+export function FlightDeck({ hud, ko, hyper, onPause, onRush, onCloseCoach, trackedObjective, detailReadouts }: { detailReadouts?:ReactNode; trackedObjective?:ReactNode; onCloseCoach?:()=>void; hud: HUD; ko: boolean; hyper: ReactNode; onPause: () => void; onRush?: () => void; }) {
     const [details, setDetails] = useState(false);
     const theme = THEMES.find(theme => theme.id === hud.theme)!;
     const integrity = clamp(hud.hp / Math.max(1, hud.maxHp), 0, 1), adventure = hud.adventure;
-    const operation = adventure?.operation, flow = adventure?.flow, vault = adventure?.vault, sortie = hud.sortie;
+    const operation = adventure?.operation, flow = adventure?.flow, sortie = hud.sortie;
     const speedPercent = clamp(Math.round(hud.speed / (FLIGHT.burstLimit * 3.6) * 100), 0, 100);
     const regionClock = hud.regionCruiseTime ?? hud.time;
     const period = hud.regionSeconds ?? 180;
@@ -37,7 +37,7 @@ export function FlightDeck({ hud, ko, hyper, onPause, onBank, onRush, onCloseCoa
     const marked=timed(hud.dispatch?.kind)||hud.dispatch?.kind==='winter';
     const postCue=!!hud.mail||!!hud.skyEvent||marked||hud.dispatch?.kind==='free';
     return <div data-special={hud.dispatch?.kind} className={'flight-deck flightdeck-six safe-cockpit ' + (details ? 'deck-detail ' : 'deck-clean ') + (hud.eRemaining > 0 ? 'hyper-active ' : '') + (sortie ? 'sortie-active ' : '') + (hud.rush?.remaining ? 'rush-active' : '')} style={{ '--sector-color': theme.color, '--engine': hud.boost, '--integrity': integrity } as CSSProperties}>
-        <FlightGuidance hud={hud} ko={ko}/>
+        {hud.dispatch?.kind!=='free' && <FlightGuidance hud={hud} ko={ko}/>}
         {hud.postSight?.visible && <div className={'post-sight '+(hud.mail?.step==='collect'?'mint':'')}
             style={{left:hud.postSight.x+'%',top:hud.postSight.y+'%'}} aria-hidden="true">
             {hud.dispatch?.kind==='winter'?<Gift size={14}/>:marked?<Flag size={14}/>:<Mail size={14}/>}</div>}
@@ -52,7 +52,7 @@ export function FlightDeck({ hud, ko, hyper, onPause, onBank, onRush, onCloseCoa
         </header>
         <div className="hud-tools">
         <button className="deck-detail-toggle" type="button" aria-pressed={details} onClick={() => setDetails(!details)}>{details ? t('간단히', 'LESS') : t('상세 계기판', 'DETAILS')}</button>
-        {hud.rush && <RushControl rush={hud.rush} ko={ko} disabled={hud.eRemaining > 0} onActivate={onRush}/>}
+        {hud.dispatch?.kind!=='free' && hud.rush && <RushControl rush={hud.rush} ko={ko} disabled={hud.eRemaining > 0} onActivate={onRush}/>}
         </div>
         <div className="hud-course"><FieldReadout hud={hud} ko={ko}/></div>
         {hud.draft && <LoadoutSelector draft={hud.draft} ko={ko}/>}
@@ -88,12 +88,26 @@ export function FlightDeck({ hud, ko, hyper, onPause, onBank, onRush, onCloseCoa
         {details && detailReadouts}
         <section className="f6-distance" aria-label={t('비행 기록', 'Flight record')}><span>{sortie ? t('완주를 향한 비행', 'FLY IT HOME') : t('비행 거리', 'Distance')}</span><strong>{distance(hud.distance)}</strong><div><b>{fmt(hud.score)}</b><small>PTS</small>{adventure && adventure.completed > 0 && <em><Check size={11}/>{adventure.completed} {t('작전 성공', 'OPS COMPLETE')}</em>}</div>{hud.recordLine !== undefined && hud.recordLine > hud.distance && hud.recordLine - hud.distance < Math.max(320, hud.speed / 3.6 * 10) &&
                 <small className="record-distance">{t('개인 기록까지', 'RECORD AHEAD')} {Math.ceil(hud.recordLine - hud.distance)} m</small>}{hud.ghost && <small className={'mastery-ghost '+(hud.ghost.delta<0?'behind':'ahead')}>{t('내 최고 비행','PERSONAL GHOST')} · {hud.ghost.delta>=0?'+':'−'}{Math.round(Math.abs(hud.ghost.delta))}m {hud.ghost.delta>=0?t('앞섬','AHEAD'):t('뒤처짐','BEHIND')}</small>}</section>
-        {flow && (details || flow.chain > 0 || !!vault?.pending) && <section className={'f6-flow tier-' + flow.tier + (!flow.chain && !vault?.pending ? ' flow-idle' : '')}><header><Flame size={15}/><span>{flowLabel}</span></header><div><b>{flow.chain}<small>{t('연속', 'CHAIN')}</small></b><strong>×{flow.multiplier.toFixed(2).replace(/0$/, '')}</strong></div><div className="f6-flow-track"><i style={{ width: clamp(flow.value, 0, 100) + '%' }}/></div><p>{flow.chain ? t('정밀 통과로 흐름을 이어가세요', 'LINK PRECISION PASSES TO KEEP FLOW') : t('링 · 정밀 통과 · 위험 경로', 'RINGS · PRECISION · RISK LINES')}</p>{vault && vault.pending > 0 && <button type="button" className="f6-bank" onClick={onBank} disabled={!onBank || hud.eRemaining > 0} aria-label={t(`미정산 플로우 ${fmt(vault.pending)}점 확정`, `Bank ${fmt(vault.pending)} pending flow points`)}><span><kbd>F</kbd>{t('플로우 확정', 'BANK FLOW')}<b>+{fmt(vault.pending)}</b></span><small>{t(`${Math.ceil(flow.remaining)}초 내 연결·확정 / 확정 시 배율 재시작`, `${Math.ceil(flow.remaining)}s TO LINK OR BANK · BANK RESETS MULTIPLIER`)}</small></button>}</section>}
+        {!details && !timed(hud.dispatch?.kind) && hud.dispatch?.kind!=='free' &&
+            <div className="instant-score">
+                <div><span>PTS</span><b>{fmt(hud.score)}</b></div>
+                {flow && flow.chain > 1 && !hud.eRemaining &&
+                    <div className="instant-chain" key={flow.tier}><span>{flow.chain} {t('연속','CHAIN')}</span>
+                        <b>×{flow.multiplier.toFixed(2).replace(/0$/, '')}</b>
+                        <i style={{transform:'scaleX('+clamp(flow.remaining/8,0,1)+')'}}/>
+                    </div>}
+            </div>}
+        {flow && !hud.eRemaining && details && hud.dispatch?.kind!=='free' &&
+            <section className={'f6-flow tier-' + flow.tier + (!flow.chain ? ' flow-idle' : '')}>
+                <header><Flame size={15}/><span>{flowLabel}</span></header>
+                <div><b>{flow.chain}<small>{t('연속','CHAIN')}</small></b><strong>×{flow.multiplier.toFixed(2).replace(/0$/, '')}</strong></div>
+                <div className="f6-flow-track"><i style={{width: clamp(flow.remaining / 8,0,1)*100+'%'}}/></div>
+                <p>{t('링·협문·근접을 섞으면 배율이 빨리 올라갑니다.', 'Mix rings, narrow gaps and close calls to build your multiplier.')}</p>
+            </section>}
         </div>
         <div className="hud-instruments">
         <section className={'f6-instruments ' + (hud.boost > .1 ? 'boosting' : '')}>{hud.attitude && <div className="bank-instrument"><div className="bank-dial" aria-hidden="true"><i style={{transform:`rotate(${-hud.attitude.bank}rad) translateY(${clamp(hud.attitude.pitch*16,-8,8)}px)`}}/><b/></div><div><span>{t('승강률','VERTICAL SPEED')}</span><strong>{hud.attitude.climb>0?'+':''}{hud.attitude.climb.toFixed(1)}<small>M/S</small></strong></div></div>}<div><span>AIRSPEED</span><strong>{Math.round(hud.speed)}<small>KM/H</small></strong></div><i/><div><span>{t('지면 고도', 'TERRAIN ALT')}</span><strong>{Math.max(0, Math.round(hud.altitude))}<small>M AGL</small></strong></div><i/><div className="f6-throttle"><span>{hud.boost > .1 && !hud.braking ? <><Zap size={10}/>HYPER BOOST</> : hud.braking ? t('감속', 'BRAKE') : t('순항', 'CRUISE')}</span><strong>{speedPercent}<small>% MAX</small></strong><div><b style={{ width: speedPercent + '%' }}/></div></div></section>
-        {hud.handling && <div className={'maneuver-strip '+(hud.handling.warning?'warning':'')} aria-label={t('기동 상태','Manoeuvres')}>
-            <div><kbd>C</kbd><span>{t('회피 롤','ROLL')}</span><b>{hud.handling.dodge?hud.handling.dodge.toFixed(1)+'s':t('준비','READY')}</b></div>
+        {hud.handling && (hud.handling.warning || hud.handling.rescue || hud.handling.corner) && <div className={'maneuver-strip '+(hud.handling.warning?'warning':'')} aria-label={t('기동 상태','Manoeuvres')}>
             {hud.handling.corner && !(hud.handling.rescue || hud.handling.warning) && <strong className="apex-indicator">{hud.handling.corner === 'ready' ? (t('감속 해제 → 재가속', 'RELEASE BRAKE')) : t('코너 탈출 가속', 'CORNER EXIT BOOST')}</strong>}
             {(hud.handling.rescue || hud.handling.warning) && <strong>{hud.handling.rescue?t('비상 복구 · 회피','RECOVERY · PULL CLEAR'):t('충돌 접근 · 회피','TERRAIN · PULL CLEAR')}</strong>}
         </div>}

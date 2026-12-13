@@ -97,7 +97,7 @@ try {
     if (oldRAF) Object.defineProperty(globalThis, 'requestAnimationFrame', oldRAF); else Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
 }
 
-// Keyboard banking must respect browser shortcuts and input focus. Exercise
+// Retired controls must remain available to browser shortcuts. Exercise
 // the actual registered handler, not a duplicate mapping of key codes.
 const priorWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
 const priorDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
@@ -111,17 +111,15 @@ try {
     Object.defineProperty(globalThis, 'window', { configurable: true, value: { addEventListener: (type: string, handler: (event: KeyboardEvent) => void) => handlers.set(type, handler), removeEventListener() {} } });
     Object.defineProperty(globalThis, 'document', { configurable: true, value: { hidden: false, addEventListener: (type: string, handler: EventListener) => documentHandlers.set(type, handler), removeEventListener() {} } });
     keyRenderer.bind();
-    let requests = 0, prevented = 0;
-    useAirrun.setState({ phase: 'flying', bankFlow: () => requests++ });
+    let prevented = 0;
+    useAirrun.setState({ phase: 'flying' });
     const event = (patch = {}) => ({ target: null, code: 'KeyF', repeat: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => prevented++, ...patch } as unknown as KeyboardEvent);
     handlers.get('keydown')!(event({ ctrlKey: true })); handlers.get('keydown')!(event({ metaKey: true })); handlers.get('keydown')!(event({ altKey: true }));
-    check(requests === 0 && prevented === 0, 'Browser and system shortcuts cannot accidentally bank flow');
-    handlers.get('keydown')!(event());
-    check(requests === 1 && prevented === 1, 'F dispatches one live banking request and consumes the gameplay key');
-    handlers.get('keydown')!(event({ repeat: true }));
-    check(requests === 1, 'Key repeat never duplicates a bank request');
-    useAirrun.setState({ phase: 'hangar' }); handlers.get('keydown')!(event());
-    check(requests === 1, 'F cannot bank from a lobby menu');
+    for (const code of ['KeyC','KeyF']) {
+        handlers.get('keydown')!(event({code})); handlers.get('keydown')!(event({code,repeat:true}));
+        handlers.get('keyup')!(event({code}));
+    }
+    check(prevented === 0 && !('bankFlow' in useAirrun.getState()), 'C and F have no game action');
     useAirrun.setState({ phase: 'flying' }); Reflect.set(document, 'hidden', true);
     documentHandlers.get('visibilitychange')!(new Event('visibilitychange'));
     check(pausedAudio && useAirrun.getState().phase === 'paused', 'Hiding pauses audio immediately before the frame loop stops running');

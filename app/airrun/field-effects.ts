@@ -40,7 +40,7 @@ export class FieldEffects {
                     this.pose.rotation.set(0, .1 * Math.sin(strand), .13 * signal.side);
                     this.pose.scale.set(3.1, .18, .32);
                 } else {
-                    angle += motion === 'roll' ? phase * 1.5 + height : phase * .6;
+                    angle += phase * .6;
                     // Spray fans outward as it rises; sleet falls in a narrow column.
                     radius *= motion === 'rise' ? .28 + age * .68
                         : motion === 'sink' ? .76 : .56 + .38 * Math.abs(height);
@@ -48,8 +48,7 @@ export class FieldEffects {
                     z = Math.sin(angle) * radius;
                     y = (motion === 'sink' ? -height : height) * FIELD.hazardHeight;
                     this.pose.rotation.set(motion === 'sink' ? -.65 : .32, -angle, signal.side * .34);
-                    if (motion === 'roll') this.pose.scale.set(2.4, .28, .43);
-                    else if (motion === 'boost') this.pose.scale.set(.85, .68, .70);
+                    if (motion === 'boost') this.pose.scale.set(.85, .68, .70);
                     else this.pose.scale.set(.35, motion === 'rise' ? 1.15 : 1.85, .45);
                 }
                 this.pose.position.set(signal.x + x, signal.y + y, sim.z - signal.z + z);

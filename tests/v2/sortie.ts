@@ -100,7 +100,7 @@ checkpoint.debrief!.vault = { pending: 22, secured: 0, lost: 0, banks: 0, peak: 
 useAirrun.setState({ phase: 'airport' }); useAirrun.getState().settle(checkpoint);
 const recovered = useAirrun.getState().result!;
 check(!recovered.sortie!.completed && recovered.sortie!.bonus === 0, 'Checkpoint recovery cannot turn an unfinished flight into completion');
-equal(recovered.debrief!.vault, { pending: 0, secured: 0, lost: 22, banks: 0, peak: 22 }, 'Recovery loses pending flow without inventing payout');
+equal(recovered.score, checkpoint.distance + checkpoint.bonus, 'Old checkpoints keep only the score already earned');
 const recoveredSave = useAirrun.getState().save;
 useAirrun.getState().settle(checkpoint);
 equal(useAirrun.getState().save, recoveredSave, 'Recovery settlement is idempotent');

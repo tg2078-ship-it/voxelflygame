@@ -1,8 +1,8 @@
 import { ECONOMY, FLIGHT } from './tuning';
 import type { Aircraft, Theme, Settings, PracticeConfig, Metrics, Save, ThemeId, WeatherKind } from './types';
-export const VERSION = '17.0.0';
+export const VERSION = '18.0.0';
 export const AIRFRAME_REVISION = 'atelier-2';
-export const COURSE_EDITION = 14;
+export const COURSE_EDITION = 15;
 export const WORLD_IMAGE_REVISION = 'v13-flightworks';
 export const AIRCRAFT: Aircraft[] = [
     {

@@ -69,11 +69,6 @@
     /* The bank action must remain available on touch devices without an F key. */
     .flightdeck-six .f6-flow { display: block; position: static; width: auto; border: 0; padding: 0; }
     .flightdeck-six .f6-flow > header, .flightdeck-six .f6-flow > div, .flightdeck-six .f6-flow > p { display: none; }
-    .flightdeck-six .f6-bank { position: absolute; right: 22px; top: 320px; width: 156px; margin: 0; min-height: 56px; padding: 9px 10px; }
-    .sortie-active .f6-bank { top: 362px; }
-    .flightdeck-six .f6-bank > span { font-size: 10px; flex-wrap: wrap; gap: 5px; }
-    .flightdeck-six .f6-bank > span > b { font-size: 17px; }
-    .flightdeck-six .f6-bank > small { font-size: 9px; }
     .sortie-debrief { padding: 15px; }
     .sortie-debrief > header { gap: 8px; flex-wrap: wrap; }
     .sortie-debrief > header > svg { width: 20px; }

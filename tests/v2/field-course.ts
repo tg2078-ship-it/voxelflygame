@@ -33,10 +33,10 @@ assert.deepEqual([...readControls(recorder.encode())].map(f=>f.perk),[undefined,
 assert.deepEqual(Object.keys(HAZARDS).sort(),THEMES.map(t=>t.id).sort());
 for(const kind of Object.keys(HAZARDS) as (keyof typeof HAZARDS)[]) {
     const s={kind,side:1,x:0,y:20,z:250}, action=HAZARDS[kind][2];
-    assert.equal(signalOutcome(s,-8,20,false,false,false),'clear');
-    assert.equal(signalOutcome(s,0,20,false,false,false),'hit');
-    assert.equal(signalOutcome(s,0,20+(action==='rise'?5:action==='sink'?-5:0),action==='brake',action==='boost',action==='roll'),'clear');
-    assert.equal(signalOutcome(s,25,20,false,false,false),'bypass');
+    assert.equal(signalOutcome(s,-8,20,false,false),'clear');
+    assert.equal(signalOutcome(s,0,20,false,false),'hit');
+    assert.equal(signalOutcome(s,0,20+(action==='rise'?5:action==='sink'?-5:0),action==='brake',action==='boost'),'clear');
+    assert.equal(signalOutcome(s,25,20,false,false),'bypass');
 }
 const challenge=new FieldChallenge();
 for(let i=0;i<3;i++) {

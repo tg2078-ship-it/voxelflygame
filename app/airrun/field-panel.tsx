@@ -9,7 +9,7 @@ import { FIELD } from './tuning';
 import { input } from './state';
 import type { HUD, Input } from './types';
 
-const counters = {rise:['상승','climb'],sink:['하강','descend'],brake:['감속','brake'],boost:['부스트','boost'],roll:['회피 롤','roll']} as const;
+const counters = {rise:['상승','climb'],sink:['하강','descend'],brake:['감속','brake'],boost:['부스트','boost']} as const;
 function CourseStatus({hud,ko}:{hud:HUD;ko:boolean}) {
     const locale=ko?0:1;
     if (hud.stormStrike) return <CourseCallout hud={hud} ko={ko}/>;

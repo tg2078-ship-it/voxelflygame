@@ -19,16 +19,6 @@ function ease(t: number) {
     return u*u*u*(10 + u*(6*u-15));
 }
 
-/** A short counter-bank, the sweep, then the wing catches the air.
- * Only the rendered attitude changes. The dodge window starts on keydown. */
-export function rollAngle(phase: number) {
-    if (phase < 0 || phase >= 1.55) return 0;
-    const preload = -.095 * ease(phase / .12);
-    const sweep = (Math.PI*2 + .095) * ease((phase-.085)/.915);
-    const settle = .115 * ease((phase-.76)/.28) * (1-ease((phase-1.04)/.51));
-    return preload + sweep + settle;
-}
-
 export class FlightMotion {
     private bank = new Spring();
     private thrust = new Spring();
@@ -48,7 +38,7 @@ export class FlightMotion {
             this.stop = .065 * this.intensity;
         }
         if (kind === 'gift' || kind==='lap-split' || kind==='mail-express' || kind==='festival-clear'
-            || kind === 'corner-exit' || kind === 'apex-exit' || kind === 'perfect-roll' || kind === 'rush') this.surgeAt = time;
+            || kind === 'corner-exit' || kind === 'apex-exit' || kind === 'rush') this.surgeAt = time;
     }
     get holding() { return this.stop > 0; }
     // Consume wall time only, never skip a recorded input or a simulation step.

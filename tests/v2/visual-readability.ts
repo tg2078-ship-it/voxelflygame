@@ -49,8 +49,8 @@ check(!fx.parts.visible && !fx.pulse.visible && fx.particles.length === 0, 'Expi
 fx.event('precision', { x: 3, y: 26, z: 160 }, sim);
 check(fx.particles.length === 16, 'Precision is distinguished from an ordinary passage by real feedback');
 fx.particles.length = 0;
-fx.event('flow-bank', { x: 3, y: 26, z: 160 }, sim); fx.update(sim, .05, plane);
-check(fx.particles.length === 32 && (fx.pulse.material as T.MeshBasicMaterial).opacity <= .36 && fx.flash.intensity === 0, 'Banking flow produces a distinct blue payoff without an extra light flash');
+fx.event('operation-complete', { x: 3, y: 26, z: 160 }, sim); fx.update(sim, .05, plane);
+check(fx.particles.length === 24 && (fx.pulse.material as T.MeshBasicMaterial).opacity <= .55 && fx.flash.intensity === 0, 'Operation completion produces a bounded payoff without an extra light flash');
 fx.dispose();
 const reducedSim = createSim({ settings: { ...sim.config.settings, reducedMotion: true } }), reduced = new FlightFX(new T.Scene());
 reduced.event('operation-complete', { x: 0, y: 24, z: 0 }, reducedSim); reducedSim.eRemaining = 15; reduced.update(reducedSim, .05, plane);

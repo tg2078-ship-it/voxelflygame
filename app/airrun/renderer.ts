@@ -3,7 +3,7 @@ import { COURSE_EDITION } from './data';
 import { timed, type Special } from './dispatch-run';
 import {setAirframeFinish} from './airframe-finish';
 import {sameFlight} from './rematch';
-import { DODGE, FIELD } from './tuning';
+import { IMPACT, FIELD } from './tuning';
 import { CourseBeacons } from './course-beacons';
 import { personalRival } from './mastery';
 import { projectGuidance, projectRingSight } from './guidance-projection';
@@ -104,7 +104,6 @@ export class AirrunRenderer {
     lastPhase: Phase = 'loading';
     lastRun = '';
     lastERequest = 0;
-    lastBankRequest = 0;
     resumeDeadline = 0;
     lastCountdown = 0;
     frames = 0;
@@ -124,6 +123,52 @@ export class AirrunRenderer {
     modelLoading = false;
     inspectorActive = false;
     photoTimer = 0;
+    private photoHome?: { position:T.Vector3; rotation:T.Quaternion; fov:number };
+    framePhoto(yaw:number, elevation:number, zoom:number) {
+        const s=this.sim, camera=this.camera;
+        if (!s?.scenic || useAirrun.getState().phase!=='paused') return;
+        this.photoHome ??= {position:camera.position.clone(), rotation:camera.quaternion.clone(), fov:camera.fov};
+        const azimuth=clamp(yaw,-105,105)*Math.PI/180, pitch=clamp(elevation,3,58)*Math.PI/180;
+        const radius=Math.max(17, s.plane.length*1.65, s.plane.span*1.28);
+        const subject=this.planeRoot.position;
+        camera.position.set(
+            subject.x+Math.sin(azimuth)*radius*Math.cos(pitch),
+            subject.y+radius*Math.sin(pitch),
+            subject.z+Math.cos(azimuth)*radius*Math.cos(pitch));
+        camera.lookAt(subject);
+        camera.fov=clamp(zoom,32,83);
+        camera.updateProjectionMatrix();
+        this.needsPresentation=true;
+    }
+    restorePhoto() {
+        const home=this.photoHome;
+        if(!home) return;
+        this.photoHome=undefined;
+        this.camera.position.copy(home.position);
+        this.camera.quaternion.copy(home.rotation);
+        this.camera.fov=home.fov;
+        this.camera.updateProjectionMatrix();
+        this.needsPresentation=true;
+    }
+    refreshScenery() {
+        const sim=this.sim;
+        if (!sim?.scenic) return;
+        this.lastCloud=-1;
+        const rain=this.fx?.rainMaterial.uniforms;
+        if (rain) {
+            rain.uSnow.value=+sim.weather.snow;
+            rain.uAmount.value=sim.weather.snow ? Math.max(.3,sim.weather.rain) : sim.weather.rain;
+            this.fx!.rain.visible=rain.uAmount.value>0;
+        }
+        this.environment(sim,sim.time);
+        this.needsPresentation=true;
+    }
+    photoPNG() {
+        if (!this.photoHome || !this.sim?.scenic || useAirrun.getState().phase!=='paused') return;
+        this.environment(this.sim,this.sim.time);
+        this.render(this.sim.time);
+        return this.renderer.domElement.toDataURL('image/png');
+    }
     studio: ThumbnailStudio | null = null;
     previewRequests = new Map<string, number>();
     lastFleetPreview = -Infinity;
@@ -275,12 +320,8 @@ export class AirrunRenderer {
                 if (!e.repeat) input.perk=Number(code.slice(-1)) as 1|2|3;
                 return;
             }
-            if (code === 'KeyC' && !e.repeat && s.phase === 'flying') { e.preventDefault(); input.dodge = true; return; }
             if (code === 'KeyR' && !e.repeat && s.phase === 'results') { e.preventDefault(); void this.begin(true); return; }
             if (code === 'KeyQ' && !e.repeat && s.phase === 'flying' && !this.sim?.eRemaining) { e.preventDefault(); input.rush = true; return; }
-            if (code === 'KeyF' && !e.repeat && s.phase === 'flying') {
-                e.preventDefault(); s.bankFlow(); return;
-            }
             if (code === 'KeyE' && !e.repeat) {
                 s.hyper();
                 return;
@@ -291,6 +332,7 @@ export class AirrunRenderer {
             }
             if (s.phase !== 'flying' || this.sim?.eRemaining || e.repeat && !this.held.has(code))
                 return;
+            if (!['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight'].includes(code)) return;
             this.held.add(code);
             this.syncKeys();
         };
@@ -747,6 +789,7 @@ export class AirrunRenderer {
         if (s.runId && s.runId !== this.lastRun && s.phase === 'preflight')
             this.newRun();
         if (s.phase !== this.lastPhase) {
+            if (s.phase !== 'paused') this.restorePhoto();
             if (s.phase === 'opening') {
                 this.entryFrameAt = ms;
                 this.airport?.openBay(false);
@@ -789,10 +832,6 @@ export class AirrunRenderer {
         // Fresh departure uses an opaque screen while workers and the GPU warm up.
         if (s.phase === 'preflight' && !this.streamResume) return;
         const live = ['flying', 'takeoff', 'crashing'].includes(s.phase), sim = this.sim;
-        if (sim && (s.bankRequest ?? 0) !== (this.lastBankRequest ?? 0)) {
-            this.lastBankRequest = s.bankRequest;
-            if (s.phase === 'flying') input.bank=true;
-        }
         if (sim && s.eRequest !== this.lastERequest) {
             this.lastERequest = s.eRequest;
             if (s.phase === 'flying')
@@ -814,7 +853,7 @@ export class AirrunRenderer {
         }
         if (sim && s.phase === 'flying' && !this.hyperPreparing) {
             const elapsed = (this.response ??= new FlightMotion()).advance(dt, s.save.settings.reducedMotion);
-            this.accumulator += elapsed * (sim.loadout.offer ? FIELD.draftTimeScale : !s.save.settings.reducedMotion && sim.time < sim.slowUntil ? DODGE.timeScale : 1);
+            this.accumulator += elapsed * (sim.loadout.offer ? FIELD.draftTimeScale : !s.save.settings.reducedMotion && sim.time < sim.slowUntil ? IMPACT.timeScale : 1);
             while (!this.response.holding && this.accumulator >= 1 / 60) {
                 this.previousPose = readFlightPose(sim);
                 sim.step(1 / 60, input);
@@ -871,7 +910,7 @@ export class AirrunRenderer {
             this.fx.root.visible = !!running;
             this.fx.root.position.z = this.flightOffset + (running && sim ? (pose?.z ?? sim.z) - sim.z : 0);
         }
-        if (this.beacons) { this.beacons.root.visible = !!running; if (running && sim) this.beacons.update(sim, pose?.z ?? sim.z, this.flightOffset); }
+        if (this.beacons) { this.beacons.root.visible = !!running && !sim?.scenic; if (running && sim && !sim.scenic) this.beacons.update(sim, pose?.z ?? sim.z, this.flightOffset); }
         if (running && sim) {
             this.camera.clearViewOffset();
             if (s.phase === 'flying')
@@ -880,7 +919,7 @@ export class AirrunRenderer {
                 this.flightCamera(sim, dt, s.phase);
             if (s.phase === 'flying' && !this.hyperPreparing && sim.time - this.lastHUD > .10) {
                 const hud = sim.hud(input);
-                if (!sim.eRemaining) {
+                if (!sim.eRemaining && !sim.scenic) {
                     if(hud.mail?.distance!==undefined || hud.dispatch?.distance!==undefined) {
                         const mark=sim.post.ahead(sim.encounters,sim.z);
                         if(mark) hud.postSight=projectGuidance(this.camera,mark,pose?.z??sim.z,this.flightOffset,sim.speed);
@@ -952,7 +991,7 @@ export class AirrunRenderer {
         const previewBudget = (this.lastRenderMilliseconds ?? 0) < 1000 / s.save.settings.targetFPS * .7 || ms - (this.lastPreviewWork ?? -Infinity) >= 1800;
         if (this.studio?.tick(inLobby, ms, quiet && previewBudget)) this.lastPreviewWork = ms;
         this.presentFrame(ms, s.save.settings, s.phase === 'flying');
-        if (sim && !sim.config.practice && s.phase === 'flying' && sim.metrics.themeTime[sim.theme === 'korea' ? `korea:${sim.variant}` : sim.theme] >= 20 && this.lastScreenshotKey !== (sim.theme === 'korea' ? `korea:${sim.variant}` : sim.theme)) {
+        if (sim && !sim.scenic && !sim.config.practice && s.phase === 'flying' && sim.metrics.themeTime[sim.theme === 'korea' ? `korea:${sim.variant}` : sim.theme] >= 20 && this.lastScreenshotKey !== (sim.theme === 'korea' ? `korea:${sim.variant}` : sim.theme)) {
             this.photoTimer += dt;
             if (this.photoTimer > 1)
                 this.captureDiscovery();
@@ -1036,7 +1075,7 @@ export class AirrunRenderer {
         this.surfaceX = motion.aileron;
         this.surfaceY = motion.elevator;
         this.planeRoot.rotation.set(pose.pitch + pose.trickPitch + motion.pitch, pose.yaw + pose.trickYaw,
-            pose.roll + pose.trickRoll + motion.wing + (reduced ? 0 : sim.rollOffset), 'YXZ');
+            pose.roll + pose.trickRoll + motion.wing, 'YXZ');
         const frame = flightFraming(sim.plane.span, sim.plane.length);
         const portrait = this.camera.aspect < .86;
         const offset = new T.Vector3(0, frame.height + (portrait ? 1.5 : 0), frame.distance * (portrait ? 1.22 : 1) + sim.boost * 1.3);
@@ -1113,7 +1152,7 @@ export class AirrunRenderer {
     environment(sim: FlightSimulation | null, time: number) {
         const w = sim?.weather ?? { night: .10, cloud: .2, rain: 0, fog: .04, wet: 0, lightning: 0, snow: false }, theme = THEMES.find(t => t.id === (sim?.theme ?? 'coast'))!;
         const pose = sim && this.renderPose, displayDistance = pose?.z ?? sim?.z ?? 0, displayTime = pose?.motionTime ?? sim?.motionTime ?? time;
-        const lighting = lightAt(sim?.dispatch?.kind==='winter' ? 148 : sim?.time ?? 40);
+        const lighting = lightAt(sim?.solarTime ?? 40);
         const warm = sim ? lighting.warm : .15, dawn = sim ? lighting.dawn : 0;
         this.sky.mesh.position.copy(this.camera.position);
         const u = this.sky.uniforms;
@@ -1125,7 +1164,7 @@ export class AirrunRenderer {
         u.uAurora.value = sim?.theme === 'aurora' || sim?.dispatch?.kind==='winter' ? 1 : 0;
         u.uFlash.value = w.lightning * (useAirrun.getState().save.settings.reducedMotion ? .2 : 1);
         u.uSky.value.lerp(new T.Color(theme.sky), .045);
-        const day = ((sim?.time ?? 40) % 180) / 120, solar = Math.PI * clamp(day, 0, 1);
+        const day = ((sim?.solarTime ?? 40) % 180) / 120, solar = Math.PI * clamp(day, 0, 1);
         u.uSun.value.set(-Math.cos(solar) * .78, .08 + Math.sin(solar) * .88, -.35).normalize();
         const fog = this.scene.fog as T.FogExp2;
         fog.color.copy(skyHorizonColor(w.night, w.cloud, warm, dawn));

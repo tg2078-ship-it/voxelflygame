@@ -1,5 +1,4 @@
 import type { ThemeId, WeatherKind } from './types';
-import { FlowVault, type VaultSnapshot } from './flow-vault';
 import { MEDAL_GOALS } from './debrief-insight';
 
 export type OperationKind = 'pathfinder' | 'rings' | 'precision' | 'low-line' | 'boost-line' | 'collector' | 'risk-line' | 'clean-route';
@@ -13,12 +12,12 @@ export interface AdventureOperation {
 export interface AdventureHUD {
     operation: AdventureOperation; completed: number; expired: number; earnedBonus: number;
     flow: { value: number; tier: 0 | 1 | 2 | 3; chain: number; multiplier: number; remaining: number; bestChain: number };
-    vault?: VaultSnapshot;
     callout?: string; calloutEn?: string;
 }
 export interface RunDebrief {
     manualSeconds?: number;
-    vault?: VaultSnapshot;
+    /** Read-only compatibility for records produced before course 15. */
+    vault?: { pending: number; secured: number; lost: number; banks: number; peak: number };
     version: 1; medal: 'bronze' | 'silver' | 'gold' | 'ace'; rating: number;
     operationsCompleted: number; operationsExpired: number; perfectPasses: number;
     bestFlow: number; flowActions: number; operationBonus: number; precisionBonus: number;
@@ -64,7 +63,8 @@ const LABELS: Record<OperationKind, [string, string, string, string]> = {
 /** Run-local goals driven by real gameplay. The clock pauses during Hyper Trick. */
 export class FlightAdventure {
     private operation: AdventureOperation | null = null;
-    private vault = new FlowVault();
+    private previousMove?: AdventureEvent | 'low';
+    private variety = 0;
     private serial = 0; private clock = 0; private lastTime = 0; private lastDistance = 0;
     private operationStarted = 0; private statusUntil = 0; private lastFlow = -Infinity;
     private flowValue = 0; private chain = 0; private bestChain = 0;
@@ -74,7 +74,7 @@ export class FlightAdventure {
     private cleanDistance = 0; private currentCleanDistance = 0; private lowFlowDistance = 0;
     private callout = ''; private calloutEn = ''; private calloutUntil = 0;
     private hyper = false; private seen = new Set<string>(); private pending: AdventureAward[] = [];
-    constructor(private seed: number, private onAward?: (award: AdventureAward) => number | void, private quoteFlow: (points: number) => number = points => points) { }
+    constructor(private seed: number, private onAward?: (award: AdventureAward) => number | void) { }
     private tier(): 0 | 1 | 2 | 3 { return this.flowValue >= 80 ? 3 : this.flowValue >= 50 ? 2 : this.flowValue >= 20 ? 1 : 0; }
     private announce(title: string, titleEn: string) { this.callout = title; this.calloutEn = titleEn; this.calloutUntil = this.clock + 2.4; }
     private award(award: AdventureAward) {
@@ -84,6 +84,7 @@ export class FlightAdventure {
         if (award.kind === 'operation') this.operationBonus += points;
         else if (award.kind === 'precision') this.precisionBonus += points;
         else this.flowBonus += points;
+        return points;
     }
     takeAwards() { const awards = this.pending; this.pending = []; return awards; }
     private start(frame: AdventureFrame) {
@@ -112,11 +113,7 @@ export class FlightAdventure {
             const before = Math.max(0, this.clock - dt - this.lastFlow - 3), after = Math.max(0, this.clock - this.lastFlow - 3);
             this.flowValue = Math.max(0, this.flowValue - (after - before) * 8);
         }
-        if (this.clock - this.lastFlow >= 8) {
-            if (this.vault.lose('timeout')) this.announce('플로우 만료 · 다음 체인을 준비하세요', 'FLOW EXPIRED · BUILD YOUR NEXT CHAIN');
-            this.chain = 0;
-        }
-        if (this.flowValue <= 0) this.chain = 0;
+        if (this.clock - this.lastFlow >= 8 && this.chain > 0) this.breakFlow();
         this.currentCleanDistance += dz; this.cleanDistance = Math.max(this.cleanDistance, this.currentCleanDistance);
         if (frame.controlling) this.controlDistance += dz;
         const low = frame.altitude >= 5 && frame.altitude <= 12;
@@ -132,11 +129,14 @@ export class FlightAdventure {
         if (op.kind === 'low-line' && low || op.kind === 'boost-line' && frame.boosting) this.progress(dz);
     }
     private flow(kind: AdventureEvent | 'low', value: number, base: number, perfect = false) {
-        if (this.clock - this.lastFlow > 8) this.chain = 0;
+        // Mixing skills builds the multiplier faster. A repeat still earns
+        // its normal base score, so long single-skill routes stay worthwhile.
+        this.variety = this.previousMove && kind !== this.previousMove ? Math.min(3, this.variety + 1) : 0;
+        this.previousMove = kind;
         this.chain++; this.bestChain = Math.max(this.bestChain, this.chain); this.flowActions++;
-        this.flowValue = clamp(this.flowValue + value + (perfect ? 8 : 0), 0, 100); this.lastFlow = this.clock;
+        this.flowValue = clamp(this.flowValue + value + this.variety * 2 + (perfect ? 8 : 0), 0, 100); this.lastFlow = this.clock;
         const points = Math.floor(base * ([1, 1.15, 1.3, 1.5][this.tier()] - 1) + 1e-8);
-        if (points > 0) this.vault.deposit(this.quoteFlow(points));
+        if (points > 0) this.award({ kind:'flow', points, title:'연속 통과', titleEn:'CHAIN' });
         if (kind !== 'low' && perfect) {
             this.perfectPasses++; this.award({ kind: 'precision', points: 75, title: '정밀 통과 +75', titleEn: 'PERFECT LINE +75' });
             this.announce('PERFECT · 정밀 통과', 'PERFECT · DEAD CENTRE');
@@ -160,49 +160,32 @@ export class FlightAdventure {
         this.award({ kind: 'operation', points: op.reward, title: op.title + ' 완료', titleEn: op.titleEn + ' COMPLETE' });
         this.announce(op.title + ' 완료 · +' + op.reward, op.titleEn + ' COMPLETE · +' + op.reward);
     }
-    /** Banking trades the current multiplier for score that a later hit cannot erase. */
-    bankFlow(): boolean {
-        if (this.hyper || this.vault.snapshot().pending <= 0) return false;
-        const points = this.secureFlow('manual');
-        if (!points) return false;
-        this.breakFlow();
-        this.announce(`플로우 확정 +${points}`, `FLOW BANKED +${points}`);
-        return true;
-    }
-    /** A proved alternate passage risks an explicit reserve, without inventing
-     * another precision feat or multiplying the existing chain twice. */
     routeChoice(source: string, points: number): boolean {
         const key = `choice:${source}`;
         if (this.hyper || !source || this.seen.has(key) || !Number.isSafeInteger(points) || points <= 0) return false;
-        if (!this.vault.deposit(this.quoteFlow(points))) return false;
+        if (points > 1e9) return false;
         this.seen.add(key);
         if (this.seen.size > 512) this.seen.delete(this.seen.values().next().value!);
-        this.lastFlow = this.clock;
-        this.announce('정밀 경로 · F로 보너스를 확정하세요', 'PRECISION LINE · BANK YOUR BONUS WITH F');
+        const earned = this.award({kind:'flow',points,title:'정밀 경로',titleEn:'PRECISION LINE'});
+        this.announce('정밀 경로 +' + earned, 'PRECISION LINE +' + earned);
         return true;
     }
-    finish() { const points = this.secureFlow('finish'); this.breakFlow(); return points; }
-    private secureFlow(reason: 'manual' | 'hyper' | 'finish') {
-        const points = this.vault.bank(reason);
-        if (points) this.award({ kind: 'flow', points, title: '플로우 확정', titleEn: 'FLOW BANKED' });
-        return points;
-    }
-    crash() { this.vault.lose('crash'); this.breakFlow(); }
-    private breakFlow() { this.chain = 0; this.flowValue = 0; this.lastFlow = -Infinity; this.lowFlowDistance = 0; }
-    damage() { this.vault.lose('damage'); this.breakFlow(); this.currentCleanDistance = 0; if (this.operation?.kind === 'clean-route' && this.operation.status === 'active') this.operation.progress = 0; }
-    hyperStart() { this.secureFlow('hyper'); this.hyper = true; this.breakFlow(); this.currentCleanDistance = 0; }
+    finish() { this.breakFlow(); }
+    crash() { this.breakFlow(); }
+    private breakFlow() { this.previousMove = undefined; this.variety = 0; this.chain = 0; this.flowValue = 0; this.lastFlow = -Infinity; this.lowFlowDistance = 0; }
+    damage() { this.breakFlow(); this.currentCleanDistance = 0; if (this.operation?.kind === 'clean-route' && this.operation.status === 'active') this.operation.progress = 0; }
+    hyperStart() { this.hyper = true; this.breakFlow(); this.currentCleanDistance = 0; }
     hud(): AdventureHUD | undefined {
         if (!this.operation) return undefined;
-        return { vault: this.vault.snapshot(), operation: { ...this.operation, progress: this.operation.unit === 'm' ? Math.floor(this.operation.progress) : this.operation.progress }, completed: this.completed, expired: this.expired, earnedBonus: this.operationBonus + this.precisionBonus + this.flowBonus,
+        return { operation: { ...this.operation, progress: this.operation.unit === 'm' ? Math.floor(this.operation.progress) : this.operation.progress }, completed: this.completed, expired: this.expired, earnedBonus: this.operationBonus + this.precisionBonus + this.flowBonus,
             flow: { value: this.flowValue, tier: this.tier(), chain: this.chain, multiplier: [1, 1.15, 1.3, 1.5][this.tier()], remaining: Math.max(0, 8 - (this.clock - this.lastFlow)), bestChain: this.bestChain },
             ...(this.clock < this.calloutUntil ? { callout: this.callout, calloutEn: this.calloutEn } : {}) };
     }
-    debrief(settleVault = false): RunDebrief {
-        const vault = this.vault.projection(settleVault), extra = settleVault ? this.vault.snapshot().pending : 0;
+    debrief(): RunDebrief {
         const rating = Math.round(clamp(Math.min(20, this.clock / 6) + Math.min(30, this.completed * 10) + Math.min(20, this.perfectPasses * 4) + Math.min(15, this.bestChain * 1.5) + Math.min(15, this.cleanDistance / 100), 0, 100));
         const reached = (goal: typeof MEDAL_GOALS[keyof typeof MEDAL_GOALS]) => this.clock >= goal.manualSeconds && this.completed >= goal.operations && rating >= goal.rating;
         const medal = reached(MEDAL_GOALS.ace) ? 'ace' : reached(MEDAL_GOALS.gold) ? 'gold' : reached(MEDAL_GOALS.silver) ? 'silver' : 'bronze';
-        return { version: 1, manualSeconds: this.clock, vault, medal, rating, operationsCompleted: this.completed, operationsExpired: this.expired, perfectPasses: this.perfectPasses, bestFlow: this.bestChain, flowActions: this.flowActions,
-            operationBonus: this.operationBonus, precisionBonus: this.precisionBonus, flowBonus: this.flowBonus + extra, controlDistance: Math.floor(this.controlDistance), lowDistance: Math.floor(this.lowDistance), boostDistance: Math.floor(this.boostDistance), cleanDistance: Math.floor(this.cleanDistance) };
+        return { version: 1, manualSeconds: this.clock, medal, rating, operationsCompleted: this.completed, operationsExpired: this.expired, perfectPasses: this.perfectPasses, bestFlow: this.bestChain, flowActions: this.flowActions,
+            operationBonus: this.operationBonus, precisionBonus: this.precisionBonus, flowBonus: this.flowBonus, controlDistance: Math.floor(this.controlDistance), lowDistance: Math.floor(this.lowDistance), boostDistance: Math.floor(this.boostDistance), cleanDistance: Math.floor(this.cleanDistance) };
     }
 }

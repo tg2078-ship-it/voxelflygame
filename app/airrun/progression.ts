@@ -129,6 +129,7 @@ export function applyRun(s: Save, r: RunResult): Save {
     if (r.dispatch && r.mailRoute) {
         const book=next.logbook ??= {winter:0,laps:{}};
         const {kind,splits,lap,start}=r.dispatch;
+        if(kind==='winter' && r.dispatch.conductor) book.conductor=true;
         if(kind==='winter' && start<=book.winter) book.winter=Math.max(book.winter,start+splits.length);
         if(lap) {
             const previous=book.laps[r.mailRoute];

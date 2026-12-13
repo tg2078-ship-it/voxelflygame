@@ -235,8 +235,6 @@ export interface Save {
 }
 export interface Input {
     perk?: 1 | 2 | 3;
-    bank?: boolean;
-    dodge?: boolean;
     x: number;
     y: number;
     boost: boolean;
@@ -255,6 +253,7 @@ export interface Weather {
     snow: boolean;
 }
 export interface HUD {
+    solarTime?: number;
     dispatch?: import('./dispatch-run').DispatchHud;
     skyEvent?: import('./sky-events').SkyCue;
     mail?: import('./air-post').MailHud;
@@ -265,7 +264,7 @@ export interface HUD {
     fieldEvent?: {id:import('./field-course').Feature; passes:number; distance:number; won:boolean; paceDelta?:number};
     signal?: import('./field-course').Signal & {distance:number};
     stormStrike?: { seconds: number; evading: boolean };
-    handling?: {corner?:'ready'|'exit';dodge:number;warning:boolean;rescue:boolean};
+    handling?: {corner?:'ready'|'exit';warning:boolean;rescue:boolean};
     ringPass?: { offset: number; award: number; streak: number; speedBonus?: number };
     coach?: import('./flight-school').CoachHUD;
     module?: import('./airframe-systems').ModuleHUD;

@@ -45,7 +45,7 @@ assert.deepEqual(parseSave(converted), converted);
 assert.equal(recoverPilot({...pilot, quests: 'broken'})!.save.coins, converted.coins);
 const a = createSim({seed:731}), b = createSim({seed:731});
 for (let i=0;i<420;i++) {
-    const input={...controls(),x:Math.sin(i/90),boost:i<220,dodge:i===120};
+    const input={...controls(),x:Math.sin(i/90),boost:i<220};
     a.step(1/60,{...input}); b.step(1/60,{...input});
 }
 for (const sim of [a,b]) sim.fail('완료','Finish',{x:sim.x,y:sim.y,z:sim.z});

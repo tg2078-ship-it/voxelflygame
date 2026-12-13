@@ -13,9 +13,9 @@ export function FlightRoute({ hud, ko }: { hud: HUD; ko: boolean }) {
         <header><Navigation size={12}/><span>{ko ? '기체로 경로를 선택하세요' : 'FLY YOUR CHOSEN LINE'}</span><b>{Math.ceil(choice.distance)} M</b></header>
         <div className="route-choice-options">
             <div className="route-choice-safe"><ShieldCheck size={17}/><span><b>{ko ? '기본 경로' : 'MAIN LINE'}</b><small>{laneDirection(choice.safe, ko)}</small></span></div>
-            <div className="route-choice-risk"><Diamond size={17}/><span><b>{ko ? '정밀 경로' : 'PRECISION LINE'}<em>+{choice.bonus}</em></b><small>{laneDirection(choice.risk, ko)} · {ko ? '미정산' : 'PENDING'}</small></span></div>
+            <div className="route-choice-risk"><Diamond size={17}/><span><b>{ko ? '정밀 경로' : 'PRECISION LINE'}<em>+{choice.bonus}</em></b><small>{laneDirection(choice.risk, ko)} · {ko ? '즉시 가산' : 'INSTANT'}</small></span></div>
         </div>
-        <footer>{ko ? '정밀 표식 안쪽 통과 → 미정산 보너스 · F로 확정' : 'CROSS THE SMALL TARGET → PENDING BONUS · F TO BANK'}</footer>
+        <footer>{ko ? '작은 표식을 통과하면 보너스를 받습니다' : 'CROSS THE SMALL TARGET FOR BONUS POINTS'}</footer>
     </div>;
     if (!next) return <div className="route-label"><Navigation size={15}/><span>{ko ? hud.route : hud.routeEn}</span></div>;
     const seconds = next.distance / Math.max(1, hud.speed / 3.6), aligned = Math.abs(next.dx) < 4 && Math.abs(next.dy) < 3;
