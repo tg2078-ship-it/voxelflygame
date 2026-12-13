@@ -40,10 +40,15 @@ export function terrainSurfaceColor(theme: ThemeId, variant: number, seed: numbe
     }
     if (coastal && height < 3.5) out.copy(p.sand).lerp(p.rock, Math.max(0, (slope - .35) * .5));
     if (coastal && x > shorelineAt(z, seed) + 12 && height > 2) out.lerp(p.ground, .40 * (1 - exposure));
+    if ((theme === 'river' || theme === 'waterfall' || theme === 'forest') && height >= -.2 && height < 2.4) {
+        out.lerp(p.sand,.58*(1-exposure));
+    }
     if (frozen) out.lerp(p.highlight, Math.min(.65, Math.max(0, height) / 120) * (1 - exposure));
     if ((theme === 'farm' || theme === 'korea' && variant === 2) && Math.abs(x) > 65 && Math.abs(x) < 195) {
-        const plot = ((Math.floor((x + 336) / 42) + Math.floor(z / 60)) % 3 + 3) % 3;
-        out.set(['#a7ae53', '#d2b86b', '#6a9650'][plot]);
+        const row = Math.floor((x + 336) / 42);
+        const field = Math.floor((z + (row % 3)*29) / (72 + Math.abs(row % 4)*13));
+        const plot = Math.floor(2.5 + 2.49*Math.sin(seed + row*11.3 + field*2.41));
+        out.set(['#a7ae53', '#d2b86b', '#6a9650', '#849946', '#b99851'][plot]);
         if (theme === 'korea' && (Math.abs((x + 336) % 42) < 2 || Math.abs(z % 60) < 2)) out.set('#568c89');
     }
     const patch = Math.sin(x * .031 + seed * .007) * Math.sin(z * .019 - seed * .003);

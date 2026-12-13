@@ -12,6 +12,8 @@ const result=sim.result();
 const trace=result.trace!;
 assert(validTrace(trace));
 assert.equal(trace.edition,COURSE_EDITION);
+assert(validTrace({...trace,edition:15}));
+assert(validateResult({...result,courseEdition:15,trace:{...trace,edition:15}}));
 const raw=atob(trace.inputStream);
 for(const mask of [8,32,40]){
     const high=raw.charCodeAt(2) | raw.charCodeAt(3)<<8 | mask<<3;

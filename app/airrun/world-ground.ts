@@ -69,7 +69,12 @@ export function terrainElevation(x: number, z: number, theme: ThemeId, seed: num
         return x > -35 && x < -16 ? -3.6 : 1.5;
     if (a <= 54)
         return water && !city ? -3.6 : 1.5;
-    const bank = smooth((a - 54) / 15) * 4.5;
+    // Vary both banks in world space. Remain flat under the navigable
+    // waterway and rooted structures, including at terrain chunk boundaries.
+    const inlet = theme === 'river' || theme === 'waterfall' || theme === 'forest';
+    const bend = inlet ? Math.sin(z*.008 + phase) * Math.sign(x) : 0;
+    const shore = inlet ? 55 + 12*(1+bend) + 8*Math.sin(z*.023+phase)**2 : 54;
+    const bank = smooth((a-shore)/15) * (inlet ? 7 : 4.5);
     if (city)
         return 1.5 + smooth((a - 95) / 130) * (8 + 20 * Math.sin(z * .005 + x * .012 + phase) ** 2);
     const lowland = theme === 'farm' || theme === 'korea' && variant === 2;
@@ -86,12 +91,19 @@ export function terrainElevation(x: number, z: number, theme: ThemeId, seed: num
         const mesa = smooth((a - 153) / 34) * (27 + 24 * Math.sin(z * .0022 + x * .003 + phase) ** 4);
         return 1.5 + bank + shelf + mesa + hills * .35 + ridges * .65;
     }
-    if (theme === 'waterfall') {
-        const gorge = smooth((a - 66) / 23) * (22 + 17 * Math.sin(z * .0041 + phase) ** 2);
-        return -3.6 + bank + gorge + hills * .75 + ridges;
+    if (inlet) {
+        // A bend alternates a steep outer wall and a terraced floodplain.
+        // Break the silhouette with a second ridge at a different wavelength.
+        const outer = smooth((1-bend)*.5);
+        const cap = theme === 'waterfall' ? 63 : theme === 'river' ? 44 : 32;
+        const bluff = smooth((a-shore-32)/19) * (4+outer*cap)
+            * (.68+.32*Math.sin(z*.017+phase+x*.009)**2);
+        const shoulder = smooth((a-shore-63)/31) * (7+18*Math.sin(z*.0064+phase+x*.01)**2);
+        return -3.6 + bank + bluff + shoulder + hills*.7 + ridges;
     }
     if (theme === 'ice' || theme === 'aurora') {
-        const shelf = smooth((a - 61) / 34) * (11 + 12 * Math.sin(z * .0036 + phase) ** 2);
+        const split = Math.sin(z*.013 + phase + Math.sign(x)*1.5);
+        const shelf = smooth((a - 74 - 13*split) / 24) * (12 + 28 * Math.sin(z * .006 + phase + x*.008) ** 2);
         return -3.6 + bank + shelf + hills * .75 + ridges * 1.25;
     }
     return (water ? -3.6 : 1.5) + bank + hills + ridges;

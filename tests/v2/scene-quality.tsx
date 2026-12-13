@@ -98,6 +98,10 @@ check(renderToStaticMarkup(<CourseCallout hud={hud} ko={false}/>).includes('RALL
 hud.relay = undefined;
 check(renderToStaticMarkup(<CourseCallout hud={hud} ko/>).includes('다음 경로'), 'Korean guidance');
 check(renderToStaticMarkup(<CourseCallout hud={hud} ko={false}/>).includes('NEXT PASSAGE'), 'English guidance');
+hud.navigation = { ...hud.navigation, crossing:true, role:'bridge', dy:-14 };
+check(renderToStaticMarkup(<CourseCallout hud={hud} ko/>).includes('교량 아래 · ↓ 14 m'), 'Descent cue is relative to the approaching bridge');
+hud.navigation.dy = 0;
+check(renderToStaticMarkup(<CourseCallout hud={hud} ko={false}/>).includes('Under bridge · Hold level'), 'Stop requesting descent once aligned');
 hud.eRemaining = 14; check(renderToStaticMarkup(<FlightGuidance hud={hud}/>) === '', 'marker hidden during hyper manoeuvre');
 const library = new ModelLibrary(); library.byId = catalog;
 let maxPositionError = 0, maxNormalError = 0, vertices = 0, totalSource = 0, totalPrepared = 0;

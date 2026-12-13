@@ -1,3 +1,4 @@
+import { courseGeography } from './course-geography';
 import { districtLayout, regionalSites } from './district-layout';
 import { featureAt } from './field-course';
 import { FIELD, ROUTE } from './tuning';
@@ -149,6 +150,7 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
     }
     const rawLength = lead + offsets[offsets.length - 1] + (p.generation ? 95 : 125), length = alignChunks ? Math.ceil(rawLength / 128) * 128 : rawLength;
     const opening = p.generation?.harborDeparture;
+    const terrain = courseGeography(p, seed, serial);
     const rewardStep = opening ? p.steps.length - 1 : Math.floor(hash(seed + serial * 277) * p.steps.length);
     const city = k === 'city' || k === 'korea' && variant === 0;
     const coastal = k === 'coast' || k === 'korea' && variant === 3;
@@ -218,6 +220,8 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         let action=requestedAction;
         if (feature?.id==='span') action=j%2 ? 'bridge':'arch';
         if (feature?.id==='chase') action=j%2 ? 'slalom':'wall';
+        const crossing = terrain?.spans.get(j);
+        if (crossing) action = /bridge|road/.test(crossing) ? 'bridge' : 'arch';
         const technical = p.generation?.difficulty === 'standard' || p.generation?.difficulty === 'expert';
         const x = safeX * (technical ? (k === 'coast' ? .56 : .62) : .53) + (rand() - .5) * 2;
         // Keep a wing-safe lane even when the course marker is near the centre.
@@ -227,17 +231,22 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         const pressure = p.generation?.pressure;
         if (pressure && !broadEntry) width = pressure.width;
         let floor = 5, ceiling = AIRSPACE.ceiling - 3;
+        let enclosed = false;
         if (['arch', 'tunnel', 'under', 'bridge'].includes(action)) {
-            const model = action === 'bridge' || action === 'under' ? stepFamily.bridge : stepFamily.gate;
+            const model = crossing ?? (action === 'bridge' || action === 'under' ? stepFamily.bridge : stepFamily.gate);
             const meta = catalog.byId.get(model)!, ap = aperture(meta), base = groundAt(x, z, k, seed, variant);
             const rotated = ap.axis === 'X', openingWidth = ap.size[rotated ? 2 : 0];
             const targetWidth = pressure ? pressure.width : Math.max(span * (technical ? 1.5 : 1.65), 18), targetHeight = 7;
-            const scale = Math.max(targetWidth / Math.max(.1, openingWidth), targetHeight / Math.max(.1, ap.size[1]), (12 - base) / Math.max(1, ap.center[1] - meta.bounds.min[1]), 1);
-            const realOpening = (meta.clearances.length > 0 || !!PORTAL_PROFILES[model]) && model !== 'canyon_bridge' && scale <= 2.7 && ap.size[1] > 0 && base + (ap.center[1] - meta.bounds.min[1]) * scale < AIRSPACE.ceiling - 4;
+            // A full-height crossing uses the native mesh, including its real
+            // piers and openings. Its aperture drives the flight line and pickups.
+            const crossingHeight = crossing ? (model === 'elevated_road' || model === 'narrow_bridge_arch' ? 82 : 64) + hash(seed+z)*8 : 0;
+            const scale = Math.max(crossingHeight / meta.bounds.size[1], targetWidth / Math.max(.1, openingWidth), targetHeight / Math.max(.1, ap.size[1]), (12 - base) / Math.max(1, ap.center[1] - meta.bounds.min[1]), 1);
+            const realOpening = (meta.clearances.length > 0 || !!PORTAL_PROFILES[model]) && model !== 'canyon_bridge' && (crossing || scale <= 2.7) && ap.size[1] > 0 && base + (ap.center[1] - meta.bounds.min[1]) * scale < AIRSPACE.ceiling - 4;
             if (realOpening) {
                 const placed = rooted(model, x - ap.center[rotated ? 2 : 0] * scale, z, scale, action, rotated ? Math.PI / 2 : 0, false);
                 placed.z += (rotated ? -ap.center[0] : ap.center[2]) * scale;
                 placed.passage = true;
+                enclosed = true;
                 const centerY = placed.y + ap.center[1] * scale;
                 floor = centerY - ap.size[1] * scale / 2 + 1.7;
                 ceiling = Math.min(AIRSPACE.ceiling - 3, centerY + ap.size[1] * scale / 2 - 1.7);
@@ -251,8 +260,15 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
             }
         }
         else if (action === 'wall') {
-            for (const side of [-1, 1])
-                hero(city && side < 0 ? 'tower_block' : stepFamily.wall, x + side * (width / 2 + 12), z + side * 14, 20, 64, 22, 'wall');
+            for (const side of [-1, 1]) {
+                if (terrain && broadEntry && side*x < 0) {
+                    // Mark the inside of the departure turn with a lighthouse.
+                    // Its full footprint stays outside the wide starter lane.
+                    hero('hero_clifftop_lighthouse', x + side * (width/2 + 6.5), z, 13, 52, 20, 'wall');
+                } else {
+                    hero(city && side < 0 ? 'tower_block' : stepFamily.wall, x + side * (width / 2 + 12), z + side * 14, 20, 64, 22, 'wall');
+                }
+            }
         }
         else if (action === 'over' || action === 'roof') {
             const building = hero(stepFamily.roof, x, z, 31, Math.max(12, y - 7), 24, 'roof');
@@ -298,7 +314,7 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         }
         const riskX = x + (x > 0 ? -Math.min(8, width * .25) : Math.min(8, width * .25));
         const riskY = clamp(y - (['over', 'roof'].includes(action) ? 3 : 5), Math.max(9, floor), Math.min(ceiling, y));
-        route.push({ z, x, y, width, height, dangerX: riskX, dangerY: riskY, role: action });
+        route.push({ z, x, y, width, height, dangerX: riskX, dangerY: riskY, role: action, ...(terrain && enclosed ? {crossing:true} : {}) });
         if (j === 1) {
             const light = family.small, meta = catalog.byId.get(light)!, flying = /drone|bird/.test(light);
             if (flying) {
@@ -376,10 +392,24 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
     const rejectedGroups = new Set([...rejectedFlanks].map(o => o.group).filter(Boolean));
     for (let i = placements.length - 1; i >= 0; i--)
         if (rejectedFlanks.has(placements[i]) || placements[i].group && rejectedGroups.has(placements[i].group)) placements.splice(i, 1);
+    // Plots already accepted in this encounter never move during construction.
+    const occupiedBounds = new WeakMap<Placement,ReturnType<typeof transformBox>>();
+    const boxFor = (p: Placement) => {
+        const cached = occupiedBounds.get(p);
+        if (cached) return cached;
+        const meta = catalog.byId.get(p.model)!, bounds = meta.motionBounds ?? meta.bounds;
+        const box = transformBox(bounds.min.map((v, i) => (v + bounds.max[i]) / 2), bounds.size, p, { x: p.sx, y: p.sy, z: p.sz }, p.yaw);
+        if (p.move) { box.min[p.move.axis] -= p.move.amplitude; box.max[p.move.axis] += p.move.amplitude; }
+        occupiedBounds.set(p,box);
+        return box;
+    };
+    const signature = /lighthouse|tower|beacon|windmill|lift|crane|lookout|turbine/;
     const plot = (model: string, x: number, z: number, scale: number, role = 'district', yaw = 0,
         options: { move?: Placement['move']; base?: number; collision?: boolean } = {}) => {
         const meta = catalog.byId.get(model);
         if (!meta) return undefined;
+        if (terrain && signature.test(model) && placements.some(other =>
+            other.model === model && Math.abs(other.z-z)<185)) return undefined;
         const begin = placements.length;
         const placed = options.base === undefined ? rooted(model, x, z, scale, role, yaw)
             : put(model, x, options.base - meta.bounds.min[1] * scale, z, scale, scale, scale, role, yaw, false, undefined, true)!;
@@ -387,12 +417,6 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         placed.collision = options.collision ?? true;
         if (!placed.collision) for (const item of placements.slice(begin)) item.collision = false;
         if (placements.slice(begin).some(o => !corridorClear(o))) { placements.splice(begin); return undefined; }
-        const boxFor = (p: Placement) => {
-            const meta = catalog.byId.get(p.model)!, bounds = meta.motionBounds ?? meta.bounds;
-            const box = transformBox(bounds.min.map((v, i) => (v + bounds.max[i]) / 2), bounds.size, p, { x: p.sx, y: p.sy, z: p.sz }, p.yaw);
-            if (p.move) { box.min[p.move.axis] -= p.move.amplitude; box.max[p.move.axis] += p.move.amplitude; }
-            return box;
-        };
         const older = placements.slice(0, begin).filter(o => o.role !== 'rail' && Math.abs(o.z - z) < 240).map(boxFor);
         const overlap = placements.slice(begin).some(o => {
             const b = boxFor(o);
@@ -403,6 +427,79 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         if (overlap) { placements.splice(begin); return undefined; }
         return placed;
     };
+    if (terrain) {
+        // Sample the wing envelope along each leg, including the transition
+        // between two districts. A roof far below the pilot does not count
+        // towards the density target. Reserve these lots before small props.
+        const edges = terrain.edges;
+        const gap = terrain.hard ? 82 : p.generation?.pressure?.rhythm === 'rest' ? 134 : 108;
+        const margin = span * .34 + (terrain.hard ? 3.8 : 5.2);
+        const startClear = serial === 1 ? start + FIELD.approach.introClear : start + 24;
+        const at = (z: number) => {
+            const next = knots.findIndex(k => k.z >= z);
+            if (next < 1) return next === 0 ? knots[0] : knots[knots.length-1];
+            const a = knots[next-1], b = knots[next];
+            const t = clamp((z-a.z)/Math.max(.001,b.z-a.z),0,1);
+            return { x:mix(a.x,b.x,t), y:mix(a.y,b.y,t) };
+        };
+        let last = '';
+        const raise = (z:number, sign:number, tall:boolean, salt:number) => {
+            const first = Math.floor(hash(salt+43)*edges.length);
+            for (let n=0;n<edges.length;n++) {
+                const id = edges[(first+n)%edges.length];
+                if (id === last && n+1 < edges.length) continue;
+                const m = catalog.byId.get(id);
+                if (!m) continue;
+                const box = m.motionBounds ?? m.bounds;
+                const target = (tall ? 66 : 40) + hash(salt+n*379)*18;
+                const scale = Math.min(target/m.bounds.size[1], 55/box.size[2], 81/box.size[0]);
+                if (scale*m.bounds.size[1] < 34) continue;
+                const front = z - box.max[2]*scale, back = z - box.min[2]*scale;
+                if (front < start+3 || back > end-8) continue;
+                // Use the near edge of the *whole* swept footprint, including
+                // rotating blades and the optional inside reward line.
+                let limit = Math.max(sign*at(front-8).x,sign*at(back+8).x);
+                for (const k of knots) if (k.z >= front-8 && k.z <= back+8) limit = Math.max(limit,sign*k.x);
+                for (const r of route) if (Math.abs(r.z-z) < 75)
+                    limit = Math.max(limit, sign*r.dangerX-1);
+                const edge = sign*(limit+margin);
+                if (sign*edge > AIRSPACE.halfWidth-1) continue;
+                const x = edge - scale*(sign>0 ? box.min[0] : box.max[0]);
+                if (plot(id,x,z,scale,'cutting')) { last=id; return true; }
+            }
+            return false;
+        };
+        // Stagger the mouths of bends. The second formation can be an offset
+        // shoulder, a narrower paired cut, or a single open-sided fly-by.
+        // Beyond this exit the next, as yet unknown, route can turn either way.
+        // Prevent asynchronous generation of that turn from removing a tower.
+        const end = route[route.length-1].z + 60;
+        let previous = start;
+        for (let i=0;i<=route.length;i++) {
+            const r = route[i];
+            const stop = r?.z ?? end;
+            const delta = stop-previous;
+            const count = Math.max(1,Math.round(delta/gap));
+            for (let j=0;j<count;j++) {
+                const salt = seed + serial*7151 + i*167 + j*937;
+                const z = previous + delta*(j+.32+hash(salt)*.36)/count;
+                if (z < startClear || z > end-18) continue;
+                const centre = at(z);
+                const side = Math.abs(centre.x)>5 ? -Math.sign(centre.x) : hash(salt+59)<.5 ? 1 : -1;
+                const tall = (i+j)%2===0 || hash(salt+109)<.52;
+                const near = placements.some(o=>{
+                    if (!o.collision || Math.abs(o.z-z)>gap*.32) return false;
+                    const b=boxFor(o);
+                    return b.max.y>Math.max(32,centre.y+6) && b.min.x<22 && b.max.x>-22;
+                });
+                if (!near && !raise(z,side,tall,salt))
+                    raise(z+12,-side,tall,salt+1024);
+                if (!near && hash(salt+26)<(terrain.hard ? .63 : .38))
+                    raise(z+(hash(salt+81)-.5)*52,-side,!tall,salt+240);
+            }
+            previous=stop;
+        }
+    }
     // Keep the opening physically legible at flight altitude. Low houses alone
     // never form a slalom, even if the abstract waypoints suggest one.
     const pillarModels: Record<ThemeId, string> = {
@@ -494,6 +591,7 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
                     const edge = side > 0 ? meta.bounds.min[0] : meta.bounds.max[0];
                     const x = below ? cx : flank - edge * scale;
                     if (x + meta.bounds.max[0] * scale < -AIRSPACE.softEdge || x + meta.bounds.min[0] * scale > AIRSPACE.softEdge) continue;
+                    if (terrain && serial===1 && z<120) continue;
                     if (plot(model,x,z,scale,below?'approach rooftop':'approach bend')) break;
                 }
             }
@@ -685,7 +783,8 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
             if (!q.collision || q.role==='foundation') return false;
             const meta=catalog.byId.get(q.model)!, b=meta.motionBounds??meta.bounds;
             const box=transformBox(b.min.map((v,i)=>(v+b.max[i])/2),b.size,q,{x:q.sx,y:q.sy,z:q.sz},q.yaw);
-            return box.max.y>=15 && box.min.y<AIRSPACE.ceiling && box.max.x>=-AIRSPACE.halfWidth && box.min.x<=AIRSPACE.halfWidth;
+            const edge = terrain ? 22 : AIRSPACE.halfWidth;
+            return box.max.y >= (terrain ? 29 : spec.flightFloor) && box.min.y<AIRSPACE.ceiling && box.max.x>=-edge && box.min.x<=edge;
         }).map(q=>q.z).sort((a,b)=>a-b);
         const edge = serial === 1 ? start + spec.introClear : start;
         const markers = [edge, ...occupied.filter(z => z > edge && z < start + length), start + length];
@@ -693,7 +792,7 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
             farm: 'farm_water_tower', ice: 'polar_lighthouse', aurora: 'polar_lighthouse',
             waterfall: 'lookout_tower', forest: 'pine_tree_single', river: 'lookout_tower',
         };
-        const models = [...new Set([pillarModels[k], slimLandmarks[k], family.spire, family.wall])];
+        const models = [...new Set([...(terrain?.edges ?? []), pillarModels[k], slimLandmarks[k], family.spire, family.wall])];
         const fillAt = (z: number) => {
             const next = knots.findIndex(p => p.z >= z);
             if (next < 1) return false;
@@ -705,7 +804,9 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
                     const meta = id && catalog.byId.get(id);
                     if (!meta) continue;
                     const size = meta.bounds.size;
-                    const scale = Math.min(spec.infillWidth / size[0], spec.infillDepth / size[2], spec.infillHeight / size[1]);
+                    const scale = terrain
+                        ? Math.min(45 / size[0], 38 / size[2], (44+hash(z+seed)*22) / size[1])
+                        : Math.min(spec.infillWidth / size[0], spec.infillDepth / size[2], spec.infillHeight / size[1]);
                     const inner = cx + direction * (span * .34 + margin + 2);
                     if (Math.abs(inner) > AIRSPACE.softEdge) continue;
                     const x = inner - (direction > 0 ? meta.bounds.min[0] : meta.bounds.max[0]) * scale;
@@ -719,7 +820,7 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
             const distance = markers[i] - markers[i - 1];
             // Two adjacent districts both contribute to the gap at their shared edge.
             const seam = (i === 1 && serial > 1) || i === markers.length - 1;
-            const spacing = (technical ? spec.maxEmpty : spec.beginnerEmpty) * (seam ? spec.seamFraction : 1);
+            const spacing = (terrain ? 155 : technical ? spec.maxEmpty : spec.beginnerEmpty) * (seam ? spec.seamFraction : 1);
             const intervals = Math.ceil(distance / spacing);
             for (let j = 1; j < intervals; j++) {
                 const station = markers[i - 1] + distance * j / intervals;

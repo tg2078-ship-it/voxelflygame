@@ -100,7 +100,9 @@ export const HAZARDS = {
 } as const satisfies Record<ThemeId,readonly [string,string,Counter,number]>;
 export type Signal = {kind: ThemeId; x: number; y: number; z: number; side: number};
 export function signalFor(theme: ThemeId, route: RoutePoint[], seed: number, start: number): Signal | undefined {
-    const gates = route.filter(p => p.role !== 'orientation');
+    // A gust must never ask the pilot to climb into a bridge deck or
+    // bank into a pier. Keep the manoeuvre on an open part of the route.
+    const gates = route.filter(p => p.role !== 'orientation' && !p.crossing);
     if (!gates.length) return;
     const gate = gates[Math.floor(hash(seed + Math.floor(start) + 917) * gates.length)];
     const side = gate.x > 0 ? -1 : 1;

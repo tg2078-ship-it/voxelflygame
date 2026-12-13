@@ -89,7 +89,7 @@ export function populateThemeCollection(encounter: Encounter, catalog: Map<strin
     const deck = new Set([...fresh.slice(0, 1), ...district.filter(meta => !seen.has(meta.id)), ...fresh, ...district, ...eligible]);
     const firstRoute = encounter.route[0], lastRoute = encounter.route.at(-1)!;
     const knots = [{ ...(encounter.entry ?? firstRoute), z: encounter.start }, ...encounter.route.flatMap(point => [{ x: point.x, y: point.y, z: point.z - 62 }, { x: point.x, y: point.y, z: point.z + 62 }]), { x: lastRoute.x, y: lastRoute.y, z: encounter.start + encounter.length }];
-    const reserved = encounter.placements.filter(p => (p.course || p.role === 'route shoulder') && p.collision).map(p => bounds(p, catalog));
+    const reserved = encounter.placements.filter(p => (p.course || p.role === 'route shoulder' || p.role === 'cutting') && p.collision).map(p => bounds(p, catalog));
     const added: Box[] = [], water = isWaterLandscape(encounter.theme, encounter.variant);
     let count = 0;
     for (const meta of deck) {
@@ -108,6 +108,8 @@ export function populateThemeCollection(encounter: Encounter, catalog: Map<strin
             const slot = (first + attempt) % 24, coastal = encounter.theme === 'coast' || encounter.theme === 'korea' && encounter.variant === 3;
             const side = coastal ? vessel ? -1 : 1 : (attempt < 24 ? 1 : -1) * (hash(seed + first * 97 + encounter.start) < .5 ? -1 : 1);
             const z = encounter.start + 42 + slot * (encounter.length - 90) / 24 + (hash(first + slot * 93) - .5) * 10, x = side * Math.min(16 + hash(seed + slot * 521 + first) * 8, AIRSPACE.halfWidth - 1.7 - Math.max(Math.abs(meta.bounds.min[0]), Math.abs(meta.bounds.max[0])) * scale);
+            // Keep the first second clear of catalogue traffic on departure.
+            if (encounter.start === 0 && z < 118) continue;
             const surface = groundAt(x, z, encounter.theme, seed, encounter.variant);
             const group = `collection:${meta.id}:${encounter.start}`;
             const plots: Placement[] = [];
@@ -136,7 +138,7 @@ export function populateThemeCollection(encounter: Encounter, catalog: Map<strin
             if (boxes.some(box => reserved.some(r => overlaps(box, r)) || added.some(r => overlaps(box, r)) || knots.slice(1).some((to, i) => !!sweepAABB(knots[i], to, box, { x: span * .34 + 2.4, y: 5.5, z: 12 })))) continue;
             const removed = new Set<string>();
             encounter.placements = encounter.placements.filter(old => {
-                if (old.course || old.role === 'route shoulder' || old.role === 'collection') return true;
+                if (old.course || old.role === 'route shoulder' || old.role === 'cutting' || old.role === 'collection') return true;
                 const hit = boxes.some(box => overlaps(box, bounds(old, catalog)));
                 if (hit && old.group) removed.add(old.group);
                 return !hit;

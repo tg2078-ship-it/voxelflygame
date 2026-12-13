@@ -4,7 +4,7 @@ import {
     TriangleAlert, Wind, Wrench,
 } from 'lucide-react';
 import { FEATURES, HAZARDS, LOADOUT } from './field-course';
-import { CourseCallout } from './flight-guidance';
+import { CourseCallout, imminentCrossing } from './flight-guidance';
 import { FIELD } from './tuning';
 import { input } from './state';
 import type { HUD, Input } from './types';
@@ -12,7 +12,7 @@ import type { HUD, Input } from './types';
 const counters = {rise:['상승','climb'],sink:['하강','descend'],brake:['감속','brake'],boost:['부스트','boost']} as const;
 function CourseStatus({hud,ko}:{hud:HUD;ko:boolean}) {
     const locale=ko?0:1;
-    if (hud.stormStrike) return <CourseCallout hud={hud} ko={ko}/>;
+    if (hud.stormStrike || imminentCrossing(hud)) return <CourseCallout hud={hud} ko={ko}/>;
     if (hud.signal) {
         const signal=hud.signal, spec=HAZARDS[signal.kind], left=signal.side>0;
         return <div className="field-readout hazard"><TriangleAlert aria-hidden="true"/><div>

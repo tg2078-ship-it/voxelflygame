@@ -312,7 +312,7 @@ export interface HUD {
     messageUntil: number;
     route: string;
     routeEn: string;
-    navigation?: { distance: number; dx: number; dy: number; role: string; screen?: { x: number; y: number; visible: boolean } };
+    navigation?: { crossing?: boolean; distance: number; dx: number; dy: number; role: string; screen?: { x: number; y: number; visible: boolean } };
     fps: number;
     draws: number;
     triangles: number;
@@ -362,6 +362,7 @@ export interface Pickup {
     risk: boolean;
 }
 export interface RoutePoint {
+    crossing?: boolean;
     airmail?: boolean;
     z: number;
     x: number;
