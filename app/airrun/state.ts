@@ -1,3 +1,5 @@
+import { COURSE_EDITION } from './data';
+import { circuitSeed, timed, validDispatch, validLog, inSeason, type Special } from './dispatch-run';
 import { hangarEntryPhase } from './flight-presentation';
 import { validRally } from './passage-rally';
 import { validStamps } from './field-course';
@@ -10,8 +12,9 @@ import { ensureQuests, applyRun, rerollCandidates, QUESTS, QUEST_REWARDS, makeQu
 import { parseSave as parseLegacy } from '../game/store';
 import type { RunResult as LegacyRunResult } from '../game/data';
 import type { Save, Settings, Phase, Panel, PracticeConfig, RunResult, HUD, Input, Celebration } from './types';
-import type { FlightMode } from './types';
+import type { FlightMode, ThemeId } from './types';
 import { dailyBest, dailyRoute, validDailyKey, validDailyRecords } from './daily-route';
+import { validAlbum, regionExists, validWeekly } from './air-post';
 import { validFormation } from './formation';
 import { validDebrief } from './adventure';
 import { DIFFICULTIES } from './encounter-director';
@@ -151,8 +154,12 @@ export function validateResult(value: unknown): value is RunResult {
         return false;
     if (v.formation !== undefined && (v.mode !== 'endless' || v.practice || !validFormation(v.formation, v.debrief?.manualSeconds ?? 0) ||
         v.formation.points + (v.debrief?.operationBonus ?? 0) + (v.debrief?.precisionBonus ?? 0) + (v.debrief?.flowBonus ?? 0) > v.bonus)) return false;
+    if (!validDispatch(v)) return false;
+    if (v.postAlbum !== undefined && (v.mode!=='endless' || v.practice || !validAlbum(v.postAlbum)
+        || v.distance < 420 || v.bonus < 160*v.postAlbum.letters.length + 400*v.postAlbum.gold.length)) return false;
     if(v.fieldStamps !== undefined && !validStamps(v.fieldStamps)) return false;
-    if(v.trace!==undefined && (!validTrace(v.trace) || v.trace.edition!==v.courseEdition || v.trace.score!==v.score || v.trace.seed!==v.seed || v.trace.distance!==v.distance || v.trace.plane!==v.planeId || v.trace.mode!==v.mode || v.trace.level!==v.level || v.trace.difficulty!==v.difficulty)) return false;
+    if (v.mailRoute!==undefined && (!regionExists(v.mailRoute) || v.mode!=='endless' || (v.courseEdition??0)<14 || (v.practice && v.dispatch?.kind!=='free'))) return false;
+    if(v.trace!==undefined && (v.trace?.mailRoute!==v.mailRoute || !validTrace(v.trace) || v.trace.edition!==v.courseEdition || v.trace.score!==v.score || v.trace.seed!==v.seed || v.trace.distance!==v.distance || v.trace.plane!==v.planeId || v.trace.mode!==v.mode || v.trace.level!==v.level || v.trace.difficulty!==v.difficulty)) return false;
     if (v.bestRingStreak !== undefined && (!Number.isSafeInteger(v.bestRingStreak) || v.bestRingStreak < 0 || v.bestRingStreak > (v.metrics?.rings ?? 0))) return false;
     if (v.rush !== undefined && (!isObject(v.rush) || !Number.isSafeInteger(v.rush.uses) || v.rush.uses < 0 || v.rush.uses > 100000 || !Number.isSafeInteger(v.rush.distance) || v.rush.distance < 0 || v.rush.distance > v.distance)) return false;
     if (v.relayClears !== undefined && (!Number.isSafeInteger(v.relayClears) || v.relayClears < 0 || v.relayClears*3>v.metrics.directionPass || v.relayClears*450>v.bonus)) return false;
@@ -261,6 +268,9 @@ export function parseSave(value: unknown): Save | null {
     for (const key of ['skins', 'skinSelected', 'landmarks', 'discoveries', 'totals', 'bests', 'upgraded', 'validFlights', 'planeDistance'])
         if (!isObject(value[key]))
             return null;
+    if (input.weeklyPost!==undefined && !validWeekly(input.weeklyPost)) return null;
+    if (input.logbook!==undefined && !validLog(input.logbook)) return null;
+    if (input.postAlbum !== undefined && !validAlbum(input.postAlbum)) return null;
     if (input.fieldStamps !== undefined && !validStamps(input.fieldStamps)) return null;
     if (input.modelDiscoveries !== undefined && (!Array.isArray(input.modelDiscoveries) || input.modelDiscoveries.length > 1000 || !input.modelDiscoveries.every(id => typeof id === 'string' && /^[a-z0-9_]{1,120}$/.test(id)))) return null;
     if(input.personalFlights !== undefined && (!isObject(input.personalFlights) || !Object.entries(input.personalFlights).every(([key,t])=>validTrace(t) && key===t.mode && AIRCRAFT.some(p=>p.id===t.plane)))) return null;
@@ -319,7 +329,7 @@ export function recoverPilot(raw: unknown): {save: Save; fields: string[]} | nul
         candidate[key] = value;
         return true;
     };
-    for (const key of [...Object.keys(base), 'modelDiscoveries', 'fieldStamps', 'dailyRecords', 'personalFlights', 'legacyDailyRecords', 'legacyPersonalFlights']) {
+    for (const key of [...Object.keys(base), 'modelDiscoveries', 'fieldStamps', 'postAlbum', 'logbook', 'weeklyPost', 'dailyRecords', 'personalFlights', 'legacyDailyRecords', 'legacyPersonalFlights']) {
         if (['schema','balanceEdition','owned','levels','selected','nickname','coins'].includes(key) || raw[key] === undefined) continue;
         const value = raw[key];
         if (keep(key, value)) continue;
@@ -371,6 +381,8 @@ interface GameState {
     setContractId: (id: ContractId) => void;
     retryRoute: () => void;
     flightMode: FlightMode;
+    mailRoute?: ThemeId;
+    special?: Special;
     dailyKey: string | null;
     practice: PracticeConfig | null;
     comparisonLevel: number | null;
@@ -395,7 +407,7 @@ interface GameState {
     upgrade: () => void;
     applySkin: (id: string) => void;
     settings: (v: Partial<Settings>) => void;
-    start: () => void;
+    start: (mailRoute?: ThemeId, special?: Special) => void;
     setFlightMode: (mode: FlightMode) => void;
     skipTakeoff: () => void;
     hyper: () => void;
@@ -522,12 +534,13 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
         const state = get(), r = state.result;
         if (state.phase !== 'results' || !r?.mode || r.seed === undefined || r.level === undefined
             || !state.save.owned.includes(r.planeId) || (state.save.levels[r.planeId] ?? 1) < r.level) return;
-        mutate(s => ({ ...s, selected: r.planeId, settings: { ...s.settings, difficulty: r.difficulty ?? 'standard' } }));
+        if (!timed(r.dispatch?.kind)) mutate(s => ({ ...s, selected: r.planeId, settings: { ...s.settings, difficulty: r.difficulty ?? 'standard' } }));
         set({ flightMode: r.mode, contractId: r.contract?.id ?? 'precision', celebration:null });
-        get().start();
+        get().start(r.mailRoute,r.dispatch?.kind);
+        if(get().phase!=='preflight') return;
         set({ seed: r.seed, runLevel: r.level, dailyKey:r.dailyKey ?? null });
     },
-    start: () => {
+    start: (mailRoute,special) => {
         if (!inLobby())
             return;
         const s = get().save;
@@ -536,8 +549,14 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
             return;
         }
         releaseInput();
-        const route = get().flightMode === 'daily' ? dailyRoute() : null;
-        set({ practice: null, comparisonLevel: null, runLevel: null, runId: crypto.randomUUID(), seed: route?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0], dailyKey: route?.key ?? null, phase: 'preflight', progress: 0, loadingLabel: '비행 경로 준비', panel: 'hangar', result: null, hud: { ...EMPTY_HUD }, eRequest: 0, bankRequest: 0, skinPreview: null, modelError: '' });
+        if (mailRoute!==undefined && !regionExists(mailRoute)) return;
+        if (special && !mailRoute) return;
+        if (special==='winter' && (!inSeason() || mailRoute!=='ice')) return;
+        if (special==='sleigh' && s.logbook?.winter!==4) return;
+        if (special==='race' && s.logbook?.laps[mailRoute!]?.edition!==COURSE_EDITION) return;
+        const flightMode = mailRoute ? 'endless' : get().flightMode;
+        const route = flightMode === 'daily' ? dailyRoute() : null;
+        set({ mailRoute, special, flightMode, practice: null, comparisonLevel: null, runLevel: null, runId: crypto.randomUUID(), seed: timed(special) ? circuitSeed(mailRoute!) : route?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0], dailyKey: route?.key ?? null, phase: 'preflight', progress: 0, loadingLabel: '비행 경로 준비', panel: 'hangar', result: null, hud: { ...EMPTY_HUD }, eRequest: 0, bankRequest: 0, skinPreview: null, modelError: '' });
     },
     skipTakeoff: () => {
         if (get().phase === 'takeoff')
@@ -576,7 +595,8 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
         const tagged = tagRun(finalized, state);
         const previous = tagged.mode === 'daily' && tagged.dailyKey ? dailyBest(s, tagged.dailyKey, tagged.eUsed, tagged.courseEdition)
             : s.bests[tagged.mode === 'sortie' ? sortieBestKey(tagged.difficulty, tagged.eUsed) : tagged.eUsed ? 'allE' : 'all'];
-        const newBest = !tagged.practice && (tagged.mode === 'sortie' ? tagged.score > (previous?.score ?? 0) : tagged.distance > (previous?.distance ?? 0));
+        const newBest = tagged.dispatch ? !!tagged.dispatch.lap && tagged.dispatch.splits[3]<(s.logbook?.laps[tagged.mailRoute!]?.splits[3]??Infinity)
+            : !tagged.mailRoute && !tagged.practice && (tagged.mode === 'sortie' ? tagged.score > (previous?.score ?? 0) : tagged.distance > (previous?.distance ?? 0));
         const result = { ...tagged, newBest };
         mutate(s => applyRun(s, result));
         set({ result, phase: 'results', resumeCountdown: 0 });

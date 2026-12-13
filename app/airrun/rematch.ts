@@ -1,10 +1,12 @@
+import { regionExists } from './air-post';
 import { COURSE_EDITION } from './data';
 import type { Difficulty } from './encounter-director';
 import { validReplay, type FlightReplay } from './mastery';
-import type { FlightMode, Input, Settings } from './types';
+import type { FlightMode, Input, Settings, ThemeId } from './types';
 
 export interface FlightTrace {
     edition: number;
+    mailRoute?: ThemeId;
     mode: FlightMode;
     seed: number;
     plane: string;
@@ -19,7 +21,7 @@ export interface FlightTrace {
     inputStream: string;
     replay: FlightReplay;
 }
-type FlightIdentity = Pick<FlightTrace, 'mode' | 'seed' | 'plane' | 'level' | 'difficulty'> & { edition?: number };
+type FlightIdentity = Pick<FlightTrace, 'mailRoute' | 'mode' | 'seed' | 'plane' | 'level' | 'difficulty'> & { edition?: number };
 const MAX_BYTES = 64 * 1024;
 const SPAN_BYTES = 5;
 const FLAGS = { boost: 1, brake: 2, rush: 4, dodge: 8, bank: 32 };
@@ -94,7 +96,8 @@ export function* readControls(stream: string): Generator<Input> {
 export function validTrace(value: unknown): value is FlightTrace {
     if (!value || typeof value !== 'object') return false;
     const t = value as FlightTrace;
-    if ((t.edition !== 8 && t.edition !== 9 && t.edition !== 10 && t.edition !== 11 && t.edition !== 12 && t.edition !== COURSE_EDITION) || !['endless', 'sortie', 'daily'].includes(t.mode)
+    if (t.mailRoute!==undefined && (t.edition<14 || t.mode!=='endless' || !regionExists(t.mailRoute))) return false;
+    if ((t.edition !== 8 && t.edition !== 9 && t.edition !== 10 && t.edition !== 11 && t.edition !== 12 && t.edition !== 13 && t.edition !== COURSE_EDITION) || !['endless', 'sortie', 'daily'].includes(t.mode)
         || !Number.isInteger(t.seed) || t.seed < 0 || t.seed > 0xffffffff || typeof t.plane !== 'string'
         || !Number.isInteger(t.level) || t.level < 1 || t.level > 20
         || !['relaxed', 'rookie', 'standard', 'expert'].includes(t.difficulty)
@@ -107,7 +110,7 @@ export function validTrace(value: unknown): value is FlightTrace {
         // Sum encoded spans without expanding a potentially very long imported recording.
         let frames = 0;
         for (const span of spans(t.inputStream)) {
-            if (t.edition === COURSE_EDITION && ((span.flags & 16) || span.gear !== 3 || t.control !== 'hold')) return false;
+            if (t.edition >= 13 && ((span.flags & 16) || span.gear !== 3 || t.control !== 'hold')) return false;
             if (t.edition < 12 && span.flags > 63 || span.flags > 255) return false;
             frames += span.count;
         }
@@ -118,6 +121,6 @@ export function validTrace(value: unknown): value is FlightTrace {
 }
 
 export function sameFlight(a: FlightIdentity, b: FlightIdentity) {
-    return (a.edition ?? COURSE_EDITION) === (b.edition ?? COURSE_EDITION) && a.mode === b.mode && a.seed === b.seed && a.plane === b.plane
+    return (a.edition ?? COURSE_EDITION) === (b.edition ?? COURSE_EDITION) && a.mode === b.mode && a.mailRoute === b.mailRoute && a.seed === b.seed && a.plane === b.plane
         && a.level === b.level && a.difficulty === b.difficulty;
 }

@@ -1,3 +1,6 @@
+import { Sleigh } from './sleigh';
+import { COURSE_EDITION } from './data';
+import { timed, type Special } from './dispatch-run';
 import {setAirframeFinish} from './airframe-finish';
 import {sameFlight} from './rematch';
 import { DODGE, FIELD } from './tuning';
@@ -49,7 +52,7 @@ function previewVisible(element: HTMLElement) {
 }
 import { FlightMotion } from './flight-motion';
 import { DEPARTURE, hangarEntryPhase, takeoffDistance, readFlightPose, interpolateFlightPose, presentsFlight, airportVisible, type FlightPose } from './flight-presentation';
-import type { Phase, Settings } from './types';
+import type { Phase, Settings, ThemeId } from './types';
 export class AirrunRenderer {
     insignia: ChapterInsignia | null = null;
     renderer: T.WebGLRenderer;
@@ -76,6 +79,7 @@ export class AirrunRenderer {
     planeRequest = '';
     planeLoad: Promise<void> | null = null;
     planeGeneration = 0;
+    private sleigh?:Sleigh;
     planeRoot = new T.Group();
     sim: FlightSimulation | null = null;
     beacons: CourseBeacons | null = null;
@@ -93,6 +97,7 @@ export class AirrunRenderer {
     cloudClock: 'flight' | 'lobby' | '' = '';
     gearRetraction = 0;
     private needsPresentation = false;
+    private heldBackdrop?:'post'|'report';
     lastQuality = '';
     takeoffTime = 0;
     crashTime = 0;
@@ -475,13 +480,13 @@ export class AirrunRenderer {
             }
         }
     }
-    begin(retry = false) {
+    begin(retry = false, mailRoute?:ThemeId, special?:Special) {
         if (this.disposed) return;
         void this.audio.unlock().catch(() => {});
         this.library.retry();
         this.selectionRetryAt = 0;
         if (retry) useAirrun.getState().retryRoute();
-        else useAirrun.getState().start();
+        else useAirrun.getState().start(mailRoute,special);
         const state = useAirrun.getState();
         if (this.initialized && state.phase === 'preflight' && state.runId !== this.lastRun) this.newRun();
     }
@@ -500,17 +505,21 @@ export class AirrunRenderer {
         this.studio?.cancelPending('Flight departure');
         this.takeoffCamera.copy(this.camera.position);
         this.camera.clearViewOffset();
-        const plane = s.save.selected, level = s.runLevel ?? s.save.levels[plane] ?? 1;
+        const circuit=timed(s.special);
+        const plane = circuit?'skyhawk':s.save.selected, level = circuit ? 1 : s.runLevel ?? s.save.levels[plane] ?? 1;
         const best = s.save.personalFlights?.[s.flightMode];
-        const rematch = s.runLevel !== null && best && sameFlight(best,{mode:s.flightMode,seed:s.seed,plane,level,difficulty:s.flightMode==='daily'?'standard':s.save.settings.difficulty ?? 'standard'}) ? best : undefined;
+        const rematch = s.runLevel !== null && best && sameFlight(best,{mailRoute:s.mailRoute,mode:s.flightMode,seed:s.seed,plane,level,difficulty:s.flightMode==='daily'?'standard':s.save.settings.difficulty ?? 'standard'}) ? best : undefined;
         const rival = s.flightMode === 'sortie' ? personalRival(s.save.runs, { seed: s.seed, plane, level, difficulty: s.save.settings.difficulty ?? 'standard', contractId: s.contractId }) : undefined;
         const previous = this.sim?.config;
-        const reuseWorld = s.runLevel !== null && previous?.seed === s.seed && previous.mode === s.flightMode
+        const reuseWorld = !s.special && !previous?.dispatch && s.runLevel !== null && previous?.seed === s.seed && previous.mode === s.flightMode && previous.mailRoute === s.mailRoute
             && previous.plane === plane && previous.level === level && previous.settings.quality === s.save.settings.quality;
         this.response = new FlightMotion();
         this.sim = new FlightSimulation({
-            personalDistances: { manual: s.save.bests.all?.distance ?? 0, hyper: s.save.bests.allE?.distance ?? 0 },
-            coach:s.flightMode==='endless' && (s.save.settings.flightCoach==='on' || (s.save.settings.flightCoach===undefined && s.save.runs.length===0)), id: s.runId, seed: s.seed, mode: s.flightMode, dailyKey: s.dailyKey ?? undefined, plane, level, contractId: s.contractId, rival: rematch ? {replay:rematch.replay,score:rematch.score} : rival?.replay ? { replay: rival.replay, score: rival.score } : undefined, practice: null, settings: s.save.settings, catalog: this.library.byId, proxies: this.library.proxies, onEvent: (kind, p) => {
+            mailRoute:s.mailRoute, dispatch:s.special,
+            winterStage:s.special==='winter' ? (s.save.logbook?.winter??0)%4 : 0,
+            lap:circuit && s.mailRoute && s.save.logbook?.laps[s.mailRoute]?.edition===COURSE_EDITION ? s.save.logbook.laps[s.mailRoute] : undefined,
+            personalDistances:s.mailRoute ? undefined : { manual: s.save.bests.all?.distance ?? 0, hyper: s.save.bests.allE?.distance ?? 0 },
+            coach:!s.mailRoute && s.flightMode==='endless' && (s.save.settings.flightCoach==='on' || (s.save.settings.flightCoach===undefined && s.save.runs.length===0)), id: s.runId, seed: s.seed, mode: s.flightMode, dailyKey: s.dailyKey ?? undefined, plane, level, contractId: s.contractId, rival: s.special==='race' ? {replay:s.save.logbook!.laps[s.mailRoute!]!.replay,score:0} : rematch ? {replay:rematch.replay,score:rematch.score} : rival?.replay ? { replay: rival.replay, score: rival.score } : undefined, practice: null, settings: circuit ? {...s.save.settings,difficulty:'standard'} : s.save.settings, catalog: this.library.byId, proxies: this.library.proxies, onEvent: (kind, p) => {
                 if (kind === 'e-end') {
                     this.held.clear();
                     releaseInput();
@@ -770,6 +779,13 @@ export class AirrunRenderer {
         } else {
             this.resumeDeadline = 0;
         }
+        // The dispatch card has its own 2D rig. Preserve the last composited
+        // 3D frame while reading it, and always repaint after a viewport change.
+        const backdrop=s.phase==='results' && s.result?.mailRoute ? 'report'
+            : s.phase==='hangar' && s.panel==='post' && !s.modelBusy ? 'post' : undefined;
+        if(backdrop && this.heldBackdrop===backdrop && !this.needsPresentation) return;
+        this.heldBackdrop=backdrop;
+        if(backdrop) this.needsPresentation=true;
         // Fresh departure uses an opaque screen while workers and the GPU warm up.
         if (s.phase === 'preflight' && !this.streamResume) return;
         const live = ['flying', 'takeoff', 'crashing'].includes(s.phase), sim = this.sim;
@@ -833,8 +849,18 @@ export class AirrunRenderer {
             this.renderPose = interpolateFlightPose(this.previousPose ?? readFlightPose(sim), readFlightPose(sim), Math.min(1, this.accumulator * 60));
         const pose = this.renderPose;
         this.planeRoot.visible = s.phase !== 'hangar' || this.planeId.startsWith(s.save.selected + ':');
+        const showSleigh=!!sim?.dispatch?.sleigh && (running || takingOff);
+        if(this.plane) this.plane.root.visible=!showSleigh;
+        if(showSleigh && sim) {
+            if(!this.sleigh) {
+                this.sleigh=new Sleigh();
+                this.planeRoot.add(this.sleigh.root);
+            }
+            this.sleigh.update(s.phase==='paused'?0:dt,sim.roll,sim.boost,s.save.settings.reducedMotion);
+        }
+        if(this.sleigh) this.sleigh.root.visible=showSleigh;
         if (this.airport) {
-            this.airport.root.visible = airportVisible(s.phase, this.streamResume, sim?.z ?? 0, s.pausedPhase);
+            this.airport.root.visible = !(running && sim?.config.mailRoute) && airportVisible(s.phase, this.streamResume, sim?.z ?? 0, s.pausedPhase);
             this.airport.root.position.z = running && sim ? (pose?.z ?? sim.z) : 0;
         }
         if (this.world) {
@@ -855,6 +881,10 @@ export class AirrunRenderer {
             if (s.phase === 'flying' && !this.hyperPreparing && sim.time - this.lastHUD > .10) {
                 const hud = sim.hud(input);
                 if (!sim.eRemaining) {
+                    if(hud.mail?.distance!==undefined || hud.dispatch?.distance!==undefined) {
+                        const mark=sim.post.ahead(sim.encounters,sim.z);
+                        if(mark) hud.postSight=projectGuidance(this.camera,mark,pose?.z??sim.z,this.flightOffset,sim.speed);
+                    }
                     let nearest;
                     for (const pickup of sim.pickups) {
                         if (pickup.kind !== 'ring' || pickup.collected || pickup.z < sim.z || pickup.z - sim.z > Math.min(480, Math.max(160, sim.speed * 5.5))) continue;
@@ -916,7 +946,7 @@ export class AirrunRenderer {
         this.livery();
         this.insignia?.update(s.save.career);
         this.environment(running || takingOff ? sim : null, ms / 1000);
-        this.audio.update(s.save.settings, running ? sim : null, s.phase === 'paused');
+        this.audio.update(s.save.settings, running && s.phase!=='results' ? sim : null, s.phase === 'paused');
         const hasInput = typeof navigator !== 'undefined' && !!(navigator as Navigator & { scheduling?: { isInputPending?: () => boolean } }).scheduling?.isInputPending?.();
         const quiet = ms >= (this.previewQuietUntil ?? 0) && !this.dragPoints?.size && !this.held?.size && !hasInput;
         const previewBudget = (this.lastRenderMilliseconds ?? 0) < 1000 / s.save.settings.targetFPS * .7 || ms - (this.lastPreviewWork ?? -Infinity) >= 1800;
@@ -1011,6 +1041,11 @@ export class AirrunRenderer {
         const portrait = this.camera.aspect < .86;
         const offset = new T.Vector3(0, frame.height + (portrait ? 1.5 : 0), frame.distance * (portrait ? 1.22 : 1) + sim.boost * 1.3);
         const look = new T.Vector3(pose.x + sim.vx * .14, pose.y - 1.2 + sim.vy * .12 + (portrait ? 1.6 : 0), -29 + flightOffset);
+        if(sim.dispatch?.sleigh && !sim.eRemaining) {
+            offset.y+=2.5;
+            offset.z+=1.45;
+            look.y-=1.35;
+        }
         offset.x += motion.lateral;
         offset.z += motion.pull;
         if (sim.eRemaining > 0 && !reduced) {
@@ -1078,7 +1113,7 @@ export class AirrunRenderer {
     environment(sim: FlightSimulation | null, time: number) {
         const w = sim?.weather ?? { night: .10, cloud: .2, rain: 0, fog: .04, wet: 0, lightning: 0, snow: false }, theme = THEMES.find(t => t.id === (sim?.theme ?? 'coast'))!;
         const pose = sim && this.renderPose, displayDistance = pose?.z ?? sim?.z ?? 0, displayTime = pose?.motionTime ?? sim?.motionTime ?? time;
-        const lighting = lightAt(sim?.time ?? 40);
+        const lighting = lightAt(sim?.dispatch?.kind==='winter' ? 148 : sim?.time ?? 40);
         const warm = sim ? lighting.warm : .15, dawn = sim ? lighting.dawn : 0;
         this.sky.mesh.position.copy(this.camera.position);
         const u = this.sky.uniforms;
@@ -1087,7 +1122,7 @@ export class AirrunRenderer {
         u.uWarm.value = warm;
         u.uDawn.value = dawn;
         u.uCloud.value = w.cloud;
-        u.uAurora.value = sim?.theme === 'aurora' ? 1 : 0;
+        u.uAurora.value = sim?.theme === 'aurora' || sim?.dispatch?.kind==='winter' ? 1 : 0;
         u.uFlash.value = w.lightning * (useAirrun.getState().save.settings.reducedMotion ? .2 : 1);
         u.uSky.value.lerp(new T.Color(theme.sky), .045);
         const day = ((sim?.time ?? 40) % 180) / 120, solar = Math.PI * clamp(day, 0, 1);
@@ -1248,6 +1283,7 @@ export class AirrunRenderer {
         for (const pass of this.composer.passes)
             pass.dispose();
         this.composer.dispose();
+        this.sleigh?.dispose();
         this.library.dispose();
         this.audio.dispose();
         this.renderer.dispose();

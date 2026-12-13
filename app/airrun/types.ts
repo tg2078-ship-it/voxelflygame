@@ -4,7 +4,7 @@ export type FlightMode = 'endless' | 'daily' | 'sortie';
 export interface DailyBest { distance: number; score: number; combo: number; planeId: string; runId: string }
 export interface DailyRouteRecord { edition?: number; normal?: DailyBest; hyper?: DailyBest; attempts: number; updatedAt: string }
 export type Phase = 'loading' | 'registration' | 'airport' | 'opening' | 'hangar' | 'preflight' | 'takeoff' | 'flying' | 'paused' | 'crashing' | 'results';
-export type Panel = 'hangar' | 'challenges' | 'atlas' | 'collection' | 'livery' | 'records' | 'settings' | 'controls';
+export type Panel = 'post' | 'hangar' | 'challenges' | 'atlas' | 'collection' | 'livery' | 'records' | 'settings' | 'controls';
 export type ItemKind = 'coin' | 'crystal' | 'ring' | 'shield' | 'multiplier' | 'slow' | 'turbo' | 'repair';
 export type WeatherKind = 'clear' | 'cloudy' | 'rain' | 'storm' | 'fog';
 export type Language = 'ko' | 'en';
@@ -120,6 +120,8 @@ export interface Metrics {
     time: number;
 }
 export interface RunResult {
+    dispatch?: import('./dispatch-run').DispatchReport;
+    postAlbum?: import('./air-post').PostAlbum;
     fieldStamps?: string[];
     trace?: import('./rematch').FlightTrace;
     relayClears?: number;
@@ -129,6 +131,7 @@ export interface RunResult {
     formation?: import('./formation').FormationLog;
     rush?: import('./rush').RushResult;
     courseEdition?: number;
+    mailRoute?: ThemeId;
     seed?: number;
     level?: number;
     contract?: import('./mastery').ContractResult;
@@ -216,6 +219,9 @@ export interface Save {
         visits: number;
     }>;
     discoveries: Record<string, Discovery>;
+    weeklyPost?: import('./air-post').WeeklyPost;
+    logbook?: import('./dispatch-run').PilotLog;
+    postAlbum?: import('./air-post').PostAlbum;
     fieldStamps?: string[];
     modelDiscoveries?: string[];
     totals: Record<string, number>;
@@ -249,6 +255,9 @@ export interface Weather {
     snow: boolean;
 }
 export interface HUD {
+    dispatch?: import('./dispatch-run').DispatchHud;
+    skyEvent?: import('./sky-events').SkyCue;
+    mail?: import('./air-post').MailHud;
     flightLine?: {side:number; climb:number; distance:number}[];
     recentUpgrade?: {id: import('./field-course').Perk; automatic: boolean};
     installedUpgrades?: import('./field-course').Perk[];
@@ -262,8 +271,10 @@ export interface HUD {
     module?: import('./airframe-systems').ModuleHUD;
     regionEntry?: boolean;
     regionCruiseTime?: number;
+    regionSeconds?: number;
     relay?: import('./passage-rally').RelayHUD;
     attitude?: {bank:number; pitch:number; climb:number};
+    postSight?: {x:number;y:number;visible:boolean};
     ringSight?: { x: number; y: number; angle: number; edge: boolean; distance: number; speedGate: boolean };
     recordLine?: number;
     rush?: import('./rush').RushHUD;
@@ -352,6 +363,7 @@ export interface Pickup {
     risk: boolean;
 }
 export interface RoutePoint {
+    airmail?: boolean;
     z: number;
     x: number;
     y: number;
@@ -399,6 +411,7 @@ export interface Encounter {
     passed: Set<number>;
 }
 export interface AssetMeta {
+    region?: ThemeId;
     sourceLods?: { lod0: 0 | 1; lod1: 1; lod2: 2; lod3: 3 };
     id: string;
     title: string;

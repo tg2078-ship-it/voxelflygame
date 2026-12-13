@@ -1,5 +1,7 @@
 """Export the air route's authored diorama landmarks as compact vertex-color GLBs."""
 from itertools import product
+from postcard_art import render
+from postal_landmarks import LANDMARKS
 import json
 import math
 from pathlib import Path
@@ -224,9 +226,15 @@ def main():
     target = ROOT / 'diorama'
     target.mkdir(parents=True, exist_ok=True)
     assets = []
-    for name, title, category, sculpt in MODELS:
+    region = {'diorama_'+key: theme for key, _, theme, _ in LANDMARKS}
+    groups = dict(zip('coast village city ice desert forest farm korea river landmark aurora volcano waterfall'.split(),
+                      'coastal village city snow_ice desert_canyon forest_mountain_lake farm korean_landmarks forest_mountain_lake korean_landmarks snow_ice special special'.split()))
+    regional = [('diorama_'+key, title, groups[theme], sculpt) for key, title, theme, sculpt in LANDMARKS]
+    for name, title, category, sculpt in MODELS + regional:
         model = Model()
         sculpt(model)
+        if name in region and not name.startswith('diorama_mail'):
+            render(ROOT.parent / 'dispatch' / 'post', region[name], model.parts)
         exports, bounds, costs = {}, {}, {}
         for lod, parts in ((0, model.parts), (1, [part for part in model.parts if not part[3]])):
             key = f'lod{lod}'
@@ -243,6 +251,8 @@ def main():
                        'proxy': f'/models/diorama/{proxy.name}', 'clearances': [],
                        'sourceLods': {'lod0': 0, 'lod1': 1, 'lod2': 1, 'lod3': 1}, 'bounds': bounds['lod0'],
                        'lodBounds': bounds, 'renderCosts': costs, 'sockets': {}, 'animations': [], 'moving': False})
+        if name in region:
+            assets[-1]['region'] = region[name]
     (ROOT / 'diorama-catalog.json').write_text(json.dumps({'assets': assets}, ensure_ascii=False, indent=2) + '\n')
 
 

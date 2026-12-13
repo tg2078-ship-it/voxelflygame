@@ -8,7 +8,7 @@ import { ModelLibrary } from '../../app/airrun/assets';
 import { WorldView } from '../../app/airrun/world-view';
 import { shouldRenderModelSurface } from '../../app/airrun/model-surface';
 import { ActorBatching } from '../../app/airrun/actor-batching';
-import { compatibleModelLOD, flightModelLOD, flightHorizon, GRAPHICS, requiresHeroSurface } from '../../app/airrun/graphics';
+import { landscapeBaseY, compatibleModelLOD, flightModelLOD, flightHorizon, GRAPHICS, requiresHeroSurface } from '../../app/airrun/graphics';
 import { collisionBounds, obstacleContact } from '../../app/airrun/collision';
 import { PointerOwner } from '../../app/airrun/pointer-owner';
 import { PATTERNS, buildEncounter } from '../../app/airrun/patterns';
@@ -35,6 +35,14 @@ for (const meta of catalog.values()) for (const preferred of [1, 2] as const) {
 const meta = catalog.get('pine_cluster')!, p: Placement = { model: meta.id, x: 300, y: 0, z: 20, sx: 1, sy: 1, sz: 1, yaw: 0, role: 'landscape', collision: false };
 check(flightModelLOD(meta, p, { x: 0, y: 24, z: 0, speed: 80, span: 11 }, 'high') !== 0, 'lateral distance keeps small landscape out of hero detail');
 check(flightModelLOD(meta, { ...p, x: 2000 }, { x: 0, y: 24, z: 0, speed: 80, span: 11 }, 'high') === compatibleModelLOD(meta, meta.exports.lod3 ? 3 : 2), 'far lateral landscape retains a bounded LOD');
+const coastalRock=catalog.get('weathered_coastal_arch')!;
+const shoulder={...p,model:coastalRock.id,sy:3.2,y:7.6};
+const farLod=flightModelLOD(coastalRock,shoulder,{x:0,y:24,z:0,speed:74,span:11},'balanced');
+check(farLod>=2,'distant decorative arch should not use its near-detail mesh');
+const foot=coastalRock.lodBounds![('lod'+farLod) as 'lod2'|'lod3']!.min[1];
+check(Math.abs(landscapeBaseY(shoulder,coastalRock,farLod)+foot*shoulder.sy
+    - (shoulder.y+coastalRock.bounds.min[1]*shoulder.sy))<1e-6,'scenery retains exact authored ground contact');
+check(landscapeBaseY({...shoulder,collision:true},coastalRock,farLod)===shoulder.y,'colliders never inherit a scenic offset');
 const o: Obstacle = { id: 1, model: boat.id, position: { x: 0, y: 0, z: 100 }, scale: { x: 1, y: 1, z: 1 }, yaw: 0, size: {x:1,y:1,z:1}, role:'test', small:false,hit:false,scored:false };
 const before = collisionBounds(o, boat, proxies.get(boat.id));
 o.position.x = 25; const moved = collisionBounds(o, boat, proxies.get(boat.id));

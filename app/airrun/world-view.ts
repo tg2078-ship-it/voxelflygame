@@ -10,7 +10,7 @@ import { ModelLibrary, type ModelInstance } from './assets';
 import { FlightStream, approachingObstacles } from './flight-stream';
 import { TerrainBuilder } from './terrain-builder';
 import { landscapePlacements } from './landscape';
-import { GRAPHICS, requiresHeroSurface, flightModelLOD, compatibleModelLOD, residentModelLOD, nativeAnimationDistance, flightHorizon } from './graphics';
+import { GRAPHICS, landscapeBaseY, requiresHeroSurface, flightModelLOD, compatibleModelLOD, residentModelLOD, nativeAnimationDistance, flightHorizon } from './graphics';
 import { shouldRenderModelSurface } from './model-surface';
 import type { Settings } from './types';
 import type { FlightSimulation } from './simulation';
@@ -274,7 +274,7 @@ export class WorldView {
             const p = this.placementByKey.get(key);
             if (!p)
                 continue;
-            const pose = this.placementPose(p, sim, motionTime);
+            const pose = this.placementPose(p, sim, motionTime, instance.lod);
             instance.root.position.set(pose.x, pose.y, sim.z - pose.z);
             instance.mixer.setTime(motionTime + (p.animationPhase ?? 0));
             this.actorBatches.get(key)?.sync();
@@ -322,8 +322,10 @@ export class WorldView {
         this.terrainMaterial.roughness = .94 - sim.weather.wet * .5;
         this.beacons.update(sim, this.modelPlacements, this.animated, p => this.placementKey(p));
     }
-    placementPose(p: Placement, sim: FlightSimulation, motionTime = sim.motionTime) {
-        const pose = { x: p.x, y: p.y, z: p.z };
+    placementPose(p: Placement, sim: FlightSimulation, motionTime = sim.motionTime, lod?:ModelInstance['lod']) {
+        const y=lod!==undefined && p.role==='landscape'
+            ? landscapeBaseY(p,this.catalog.byId.get(p.model)!,lod) : p.y;
+        const pose = { x: p.x, y, z: p.z };
         if (p.move)
             pose[p.move.axis] += Math.sin(motionTime * p.move.frequency + p.move.phase) * p.move.amplitude;
         if (p.role === 'advert')
@@ -408,7 +410,7 @@ export class WorldView {
                         }
                         instance.root.scale.set(p.sx, p.sy, p.sz);
                         instance.root.rotation.y = p.yaw;
-                        const pose = this.placementPose(p, sim);
+                        const pose = this.placementPose(p, sim, sim.motionTime, instance.lod);
                         instance.root.position.set(pose.x, pose.y, sim.z - pose.z);
                         instance.mixer.setTime(sim.motionTime + (p.animationPhase ?? 0));
                         this.actorBatches.get(key)?.dispose();
@@ -520,9 +522,10 @@ export class WorldView {
             }
             batch.root.visible = true;
             batch.placements = ps;
+            const drawLod=Number(drawKey.slice(-1)) as ModelInstance['lod'];
             for (let i = 0; i < ps.length; i++) {
                 const p = ps[i];
-                const pose = this.placementPose(p, sim);
+                const pose = this.placementPose(p, sim, sim.motionTime, drawLod);
                 object.position.set(pose.x, pose.y, -(pose.z - this.origin));
                 object.rotation.set(0, p.yaw, 0);
                 object.scale.set(p.sx, p.sy, p.sz);

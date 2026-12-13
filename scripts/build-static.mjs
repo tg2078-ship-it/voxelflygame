@@ -16,7 +16,7 @@ if (!existsSync(path.join(client, 'models/catalog.json'))) throw Error('Run npm 
 const delivery = JSON.parse(readFileSync(path.join(client, 'models/catalog.json'), 'utf8'));
 if (delivery.assets.length !== 403 || !delivery.delivery?.allCollisionModelsPreserved) throw Error('Missing validated model delivery.');
 const dioramas = JSON.parse(readFileSync(path.join(client, 'models/diorama-catalog.json'), 'utf8')).assets;
-if (dioramas.length !== 8 || dioramas.some(model => [...Object.values(model.exports), model.proxy].some(url => !existsSync(path.join(client, url))))) {
+if (dioramas.length !== 24 || dioramas.some(model => [...Object.values(model.exports), model.proxy].some(url => !existsSync(path.join(client, url))))) {
     throw Error('Missing diorama model delivery.');
 }
 await build({

@@ -1,3 +1,4 @@
+import { PostFlightFX } from './post-flight-fx';
 import { FieldEffects } from './field-effects';
 import * as T from 'three';
 import { GRAPHICS } from './graphics';
@@ -29,6 +30,7 @@ export class FlightFX {
     rainGeometry = new T.BufferGeometry();
     rainMaterial: T.ShaderMaterial;
     trails: T.Mesh[] = [];
+    private postFx = new PostFlightFX();
     wake = new FlightWake();
     private readonly ringGold = new T.Color('#ffd667');
     private readonly speedGateColor = new T.Color('#51ffe2');
@@ -75,7 +77,7 @@ export class FlightFX {
     private readonly field = new FieldEffects();
     constructor(scene: T.Scene, catalog?: Map<string, AssetMeta>) {
         scene.add(this.root);
-        this.root.add(this.recordLine, this.field.root);
+        this.root.add(this.recordLine, this.field.root, this.postFx.root);
         this.environment = new EnvironmentFX(this.root, catalog);
         const specs: [
             ItemKind,
@@ -202,7 +204,7 @@ export class FlightFX {
         if (!sim)
             return;
         const p = position ?? { x: sim.x, y: sim.y, z: sim.z };
-        const spray = ['speed-pass','apex-exit','corner-exit','perfect-roll'].includes(kind);
+        const spray = ['festival-clear','gift','starlight-unlock','lap-split','lap-finish','mail-express','mail-secret','mail-collect','speed-pass','apex-exit','corner-exit','perfect-roll'].includes(kind);
         const success = spray || kind === 'relay' || kind === 'operation-complete' || kind === 'precision' || kind === 'flow-bank' || kind === 'choice' || kind === 'sortie-complete';
         if (['crash', 'damage', 'repair', 'shield', 'risk', 'e-start', 'ring', 'crystal'].includes(kind) || success) {
             const reduced = sim.config.settings.reducedMotion;
@@ -214,7 +216,7 @@ export class FlightFX {
                     const wing = i % 2 === 0 ? 1 : -1;
                     const start = new T.Vector3(p.x + wing * sim.plane.span * .44, p.y + wing * Math.sin(sim.roll) * sim.plane.span * .44, p.z);
                     this.particles.push({ p:start, v:new T.Vector3(wing*(4+10*r), 1+8*hash(i*5),sim.speed*(.52+.25*r)),
-                        life:.34+.32*r, color:new T.Color(kind === 'apex-exit' ? '#ffd587' : '#88eaff'), scale:.09+.12*r, absoluteZ:p.z });
+                        life:.34+.32*r, color:new T.Color(kind === 'apex-exit' || kind==='gift' || kind==='starlight-unlock' || kind === 'mail-express' ? '#ffd587' : kind === 'mail-secret' ? '#ff9cb7' : '#88eaff'), scale:.09+.12*r, absoluteZ:p.z });
                     continue;
                 }
                 this.particles.push({ p: new T.Vector3(p.x, p.y, p.z), v: new T.Vector3((r - .5) * 25, (hash(i * 113) - .3) * 24, (hash(i * 371) - .5) * 25), life: kind === 'crash' ? 2.5 : 1.1, color: color.clone().multiplyScalar(.7 + hash(i * 39) * .5), scale: kind === 'crash' ? .3 + hash(i * 66) * .7 : .14 + hash(i * 33) * .18, absoluteZ: p.z });
@@ -233,6 +235,7 @@ export class FlightFX {
         const localZ = sim.z - emitter.z;
         this.time += dt;
         this.field.update(sim,motionTime);
+        this.postFx.update(sim,motionTime,quality !== 'balanced');
         const line = sim.recordLine;
         this.recordLine.visible = line !== undefined && line > emitter.z - 35 && line < emitter.z + Math.max(320, sim.speed * 10);
         if (this.recordLine.visible) this.recordLine.position.z = sim.z - line!;
@@ -281,7 +284,8 @@ export class FlightFX {
         this.shield.quaternion.copy(plane.quaternion);
         this.shieldWire.quaternion.copy(plane.quaternion);
         (this.shieldWire.material as T.MeshBasicMaterial).opacity = .2 + Math.sin(sim.time * 4) * .06;
-        this.exhaust.visible = sim.boost > .08 || sim.eRemaining > 0 || !!sim.plane.jet && sim.speed > 65;
+        const sled=!!sim.dispatch?.sleigh;
+        this.exhaust.visible = !sled && (sim.boost > .08 || sim.eRemaining > 0 || !!sim.plane.jet && sim.speed > 65);
         const tail = this.tail.set(0, .15, sim.plane.length * .50 + 1.5).applyQuaternion(plane.quaternion);
         this.exhaust.position.set(emitter.x + tail.x, emitter.y + tail.y, localZ + tail.z);
         this.exhaust.quaternion.copy(plane.quaternion).multiply(this.exhaustRotation);
@@ -313,10 +317,11 @@ export class FlightFX {
         }
         vapourPosition.needsUpdate = vapourLife.needsUpdate = true;
         this.vapour.geometry.setDrawRange(0, vapourCount);
-        this.vapour.visible = vapourCount > 0;
+        this.vapour.visible = !sled && vapourCount > 0;
         const q = plane.quaternion;
         const origin = this.emitterOrigin.set(emitter.x, emitter.y, 0);
-        const left = this.wingLeft.set(-sim.plane.span * .46, .8, 1.4).applyQuaternion(q).add(origin), right = this.wingRight.set(sim.plane.span * .46, .8, 1.4).applyQuaternion(q).add(origin);
+        const wingX=sled?1.63:sim.plane.span*.46,wingY=sled?-1.2:.8,wingZ=sled?3.42:1.4;
+        const left = this.wingLeft.set(-wingX, wingY, wingZ).applyQuaternion(q).add(origin), right = this.wingRight.set(wingX, wingY, wingZ).applyQuaternion(q).add(origin);
         this.trailHistory = this.wake.update(left, right, emitter.z, this.time, sim.boost > .12 || sim.eRemaining > 0 || sim.corner.active(sim.time));
         for (let side = 0; side < 2; side++) {
             const mesh = this.trails[side], pos = mesh.geometry.getAttribute('position'), uv = mesh.geometry.getAttribute('uv'), count = this.trailHistory.length;
@@ -331,7 +336,7 @@ export class FlightFX {
             uv.needsUpdate = true;
             mesh.geometry.setDrawRange(0, Math.max(0, count - 1) * 6);
             mesh.visible = count > 1;
-            (mesh.material as T.ShaderMaterial).uniforms.uDisplay.value = sim.eRemaining > 0 ? 1 : 0;
+            (mesh.material as T.ShaderMaterial).uniforms.uDisplay.value = sim.eRemaining > 0 ? 1 : sled || sim.post.express ? .82 : 0;
             (mesh.material as T.ShaderMaterial).uniforms.uStrength.value = sim.eRemaining > 0 ? 1.1 : .25 + sim.boost * .4;
         }
         let n = 0;

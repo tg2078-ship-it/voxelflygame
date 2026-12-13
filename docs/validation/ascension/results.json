@@ -1,0 +1,279 @@
+{
+  "version": "17.0.0",
+  "baseline": "f82e945",
+  "passedSuites": [
+    "dispatch",
+    "core",
+    "diorama",
+    "assets",
+    "storage",
+    "progression",
+    "audit-route",
+    "audit-course",
+    "audit-autopilot",
+    "streaming",
+    "continuous-flight",
+    "theme-coverage",
+    "render-data",
+    "audit-trick",
+    "audit-trick-stress",
+    "surface-audit",
+    "preview-cache",
+    "revision",
+    "world-revision",
+    "interface",
+    "visual-quality",
+    "scene-quality",
+    "upgrade-400",
+    "trick-worker",
+    "expedition",
+    "performance-revision",
+    "terrain-worker",
+    "model-worker",
+    "edition12",
+    "collision-cache",
+    "model-residency",
+    "render-controls",
+    "asset-reliability",
+    "flight-effects",
+    "adventure",
+    "daily-route",
+    "world-art",
+    "atmosphere-art",
+    "procedural-director",
+    "difficulty",
+    "trick-recovery",
+    "flow-vault",
+    "flow-banking",
+    "scoring-integrity",
+    "render-responsiveness",
+    "visual-readability",
+    "commercial-ui",
+    "sortie",
+    "sortie-ui",
+    "sortie-flight",
+    "route-choice",
+    "collision-integrity",
+    "mastery",
+    "refinement",
+    "ace",
+    "endless-rhythm",
+    "formation",
+    "airshow",
+    "flight-school",
+    "flight-fleet",
+    "pilot-recovery",
+    "risk-flight",
+    "air-rally",
+    "flight-balance",
+    "storm-strike",
+    "field-course",
+    "flight-response"
+  ],
+  "uiRerun": [
+    "render-responsiveness",
+    "flight-response",
+    "render-controls",
+    "commercial-ui",
+    "pilot-recovery",
+    "progression",
+    "storage",
+    "dispatch",
+    "flight-effects",
+    "adventure",
+    "daily-route"
+  ],
+  "lodRerun": [
+    "model-residency",
+    "asset-reliability",
+    "render-controls",
+    "performance-revision",
+    "world-revision",
+    "visual-quality",
+    "scene-quality",
+    "streaming",
+    "dispatch",
+    "render-data"
+  ],
+  "renderData": {
+    "renderDataChecks": 2890,
+    "simulatedMinutes": 30,
+    "maxChunks": 12,
+    "maxCached": 148,
+    "maxCompiled": 14,
+    "maxBatches": 14,
+    "maxAnimated": 28,
+    "gpuVerified": false,
+    "status": "passed"
+  },
+  "fieldDensity": {
+    "seeds": [
+      10,
+      42,
+      73,
+      311
+    ],
+    "seconds": 90,
+    "regions": [
+      {
+        "theme": "coast",
+        "modelsPerKm": 12.6,
+        "longestGap": 320.3,
+        "guided": 4,
+        "idleCrashes": 4
+      },
+      {
+        "theme": "village",
+        "modelsPerKm": 11.3,
+        "longestGap": 315.4,
+        "guided": 4,
+        "idleCrashes": 4
+      },
+      {
+        "theme": "city",
+        "modelsPerKm": 21.5,
+        "longestGap": 277,
+        "guided": 4,
+        "idleCrashes": 4
+      },
+      {
+        "theme": "ice",
+        "modelsPerKm": 11.3,
+        "longestGap": 245.4,
+        "guided": 4,
+        "idleCrashes": 4
+      },
+      {
+        "theme": "desert",
+        "modelsPerKm": 12.6,
+        "longestGap": 274,
+        "guided": 4,
+        "idleCrashes": 4
+      },
+      {
+        "theme": "forest",
+        "modelsPerKm": 14.1,
+        "longestGap": 210,
+        "guided": 4,
+        "idleCrashes": 4
+      },
+      {
+        "theme": "farm",
+        "modelsPerKm": 14.4,
+        "longestGap": 236,
+        "guided": 4,
+        "idleCrashes": 4
+      },
+      {
+        "theme": "korea",
+        "modelsPerKm": 20.9,
+        "longestGap": 208,
+        "guided": 4,
+        "idleCrashes": 4
+      },
+      {
+        "theme": "river",
+        "modelsPerKm": 14.7,
+        "longestGap": 284.8,
+        "guided": 4,
+        "idleCrashes": 4
+      },
+      {
+        "theme": "landmark",
+        "modelsPerKm": 12.2,
+        "longestGap": 322.2,
+        "guided": 4,
+        "idleCrashes": 4
+      },
+      {
+        "theme": "aurora",
+        "modelsPerKm": 10.6,
+        "longestGap": 360,
+        "guided": 4,
+        "idleCrashes": 4
+      },
+      {
+        "theme": "volcano",
+        "modelsPerKm": 18,
+        "longestGap": 260.8,
+        "guided": 4,
+        "idleCrashes": 4
+      },
+      {
+        "theme": "waterfall",
+        "modelsPerKm": 13.5,
+        "longestGap": 289,
+        "guided": 4,
+        "idleCrashes": 4
+      }
+    ]
+  },
+  "benchmark": {
+    "browser": "Chromium 154.0.8037.57 Linux SwiftShader",
+    "viewport": [
+      960,
+      540
+    ],
+    "quality": "balanced",
+    "adaptiveResolution": true,
+    "frameIntervals": 45,
+    "frameTimeUnit": "ms",
+    "heapUnit": "bytes",
+    "firstPair": {
+      "baseline": {
+        "launchReadyMs": 5841.5999999996275,
+        "flightReadyMs": 11123.199999999255,
+        "seed": 42,
+        "z": 258.166788271413,
+        "draws": 185,
+        "triangles": 2600943,
+        "fps": 1.502569393663164,
+        "mean": 665.5266666666666,
+        "median": 683.2999999999993,
+        "p95": 1516.5,
+        "heap": 191802171
+      },
+      "preOptimization": {
+        "launchReadyMs": 4994.5999999996275,
+        "flightReadyMs": 7190.799999998882,
+        "seed": 42,
+        "z": 274.2659466842638,
+        "draws": 185,
+        "triangles": 2697279,
+        "fps": 1.2640946554077968,
+        "mean": 791.0800000000002,
+        "median": 750,
+        "p95": 1383.2000000000007,
+        "heap": 201218899
+      }
+    },
+    "finalPair": {
+      "optimized": {
+        "launchReadyMs": 6534.900000000023,
+        "flightReadyMs": 8085.799999999988,
+        "seed": 42,
+        "z": 265.7820750637799,
+        "draws": 196,
+        "triangles": 1330011,
+        "fps": 1.6216859046664913,
+        "mean": 616.6422222222222,
+        "median": 583.2999999999993,
+        "p95": 1516.5,
+        "heap": 191430402
+      },
+      "baseline": {
+        "launchReadyMs": 6604.099999999977,
+        "flightReadyMs": 9316.399999999965,
+        "seed": 42,
+        "z": 266.629401819239,
+        "draws": 185,
+        "triangles": 2703195,
+        "fps": 1.132121041350092,
+        "mean": 883.2977777777779,
+        "median": 816.6999999999971,
+        "p95": 1683.300000000003,
+        "heap": 195293034
+      }
+    }
+  }
+}

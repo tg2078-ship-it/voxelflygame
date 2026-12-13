@@ -61,3 +61,35 @@ export function districtLayout(theme: ThemeId, variant: number, seed: number, st
         return { ...entry, x, z, yaw: (entry.yaw ?? 0) * side + (side < 0 ? Math.PI : 0) };
     });
 }
+
+const signatures: Record<ThemeId, [string, number]> = {
+    coast:['beacon',42], village:['clock',34], city:['terraces',57], ice:['relay',34],
+    desert:['obelisk',37], forest:['lookout',38], farm:['grain',31], korea:['pagoda',31],
+    river:['lock',32], landmark:['bell',30], aurora:['prism',42], volcano:['basalt',47], waterfall:['falls',44],
+};
+const outposts: Partial<Record<ThemeId,string>> = {coast:'mailport', forest:'mailpine', ice:'mailice'};
+
+/** Alternate the bank, depth and approach angle. Leave quiet stretches between
+ * major silhouettes instead of duplicating one building down a street. */
+export function regionalSites(theme: ThemeId, seed:number, start:number, length:number, serial:number) {
+    const salt = seed + start * 67;
+    const [id, height] = signatures[theme];
+    const post = outposts[theme];
+    const makeLot = (id:string, height:number, fraction:number, sign:number) => {
+        const lots = Array.from({length:20},(_,i) => {
+            const side = i%3===2 ? -sign : sign;
+            const x = side * (54 + i%4*15 + hash(salt+i*41)*13);
+            const z = start + length * fraction + (hash(salt+i*59)-.5) * Math.min(length*.3,210);
+            return { x, z, yaw: (hash(salt+i*7)-.5)*.42 - side*.35 };
+        });
+        return { model:'diorama_'+id, height, lots };
+    };
+    const near = hash(salt+77)<.5;
+    const side = theme === 'coast' || hash(salt+39)>.5 ? 1 : -1;
+    const sites = [];
+    if (serial===1 || hash(salt+49)>.25)
+        sites.push(makeLot(id,height * (.88+.24*hash(salt+98)),near ? .22 : .78,side));
+    if (post && (serial===1 || !sites.length || hash(salt+257)>.48))
+        sites.push(makeLot(post,18,near ? .78 : .22,-side));
+    return sites;
+}

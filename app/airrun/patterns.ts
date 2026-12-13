@@ -1,4 +1,4 @@
-import { districtLayout } from './district-layout';
+import { districtLayout, regionalSites } from './district-layout';
 import { featureAt } from './field-course';
 import { FIELD, ROUTE } from './tuning';
 import type { ThemeId, Placement, RoutePoint, Encounter, Pickup, ItemKind, AssetMeta } from './types';
@@ -523,6 +523,25 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         plot(item.model, item.x, item.z, item.scale, item.role, item.yaw, { base, collision: close && item.role !== 'furnishing' });
     }
     const village = k === 'village' || k === 'korea' && variant === 1;
+    // Landmark lots use real LOD0 footprints. Reserve ground before the skyline,
+    // keeping every corner outside the piloted lane and the horizon visible.
+    for (const site of regionalSites(k, seed, start, length, serial)) {
+        const meta = catalog.byId.get(site.model);
+        if (!meta || meta.region !== k) continue;
+        const {size, min, max} = meta.bounds;
+        const scale = Math.min(site.height/size[1], 36/size[0], 30/size[2]);
+        const radius = Math.hypot(Math.max(-min[0],max[0]),Math.max(-min[2],max[2]))*scale;
+        for (const lot of site.lots) {
+            const {x,z} = lot;
+            if (Math.abs(x)-radius < AIRSPACE.halfWidth+4 || z-radius<start || z+radius>start+length) continue;
+            const base = groundAt(x,z,k,seed,variant);
+            if (base <= WATER_LEVEL+.01 && isWaterLandscape(k,variant)) continue;
+            const slope = [-1,1].some(dx => [-1,1].some(dz => Math.abs(groundAt(
+                x+dx*size[0]*scale*.38, z+dz*size[2]*scale*.38, k, seed, variant)-base)>2.5));
+            if (slope) continue;
+            if (plot(site.model,x,z,scale,'regional landmark',lot.yaw,{collision:false,base})) break;
+        }
+    }
     // Architecture is grouped into recognisable places with deliberate breathing
     // room. Opposing, evenly spaced exhibition rows flatten the entire world.
     const placeBuilding = (model: string, x: number, z: number, width: number, depth: number, high: number, role = 'district', yaw = 0) => {

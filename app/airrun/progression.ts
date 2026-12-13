@@ -1,3 +1,4 @@
+import { mergeAlbum, weeklyDelivery, postalWeek } from './air-post';
 import {sameFlight} from './rematch';
 import { AIRCRAFT, WORLD_IMAGE_REVISION, hash } from './data';
 import type { QuestSpec, Quest, Save, Metrics, RunResult } from './types';
@@ -79,7 +80,7 @@ export function metricValue(key: string, r: RunResult, s: Save, detail: Record<s
             detail[r.planeId] = (detail[r.planeId] ?? 0) + m.distance;
             return Object.values(detail).filter(v => v >= 1000).length;
         case 'upgrade': return 0;
-        case 'planeRecord': return +(!r.eUsed && r.distance > (s.bests[r.mode === 'sortie' ? sortieBestKey(r.difficulty, false, r.planeId) : r.planeId + ':normal']?.distance ?? 0));
+        case 'planeRecord': return +(!r.mailRoute && !r.eUsed && r.distance > (s.bests[r.mode === 'sortie' ? sortieBestKey(r.difficulty, false, r.planeId) : r.planeId + ':normal']?.distance ?? 0));
         case 'afterUpgrade': return s.upgraded[r.planeId] && m.damage === 0 ? m.distance : 0;
         case 'lightLow': return ['skyhawk', 'beaver'].includes(r.planeId) ? m.low : 0;
         case 'aeroCombo': return ['stearman', 'pitts', 'extra'].includes(r.planeId) ? m.maxCombo : 0;
@@ -88,7 +89,7 @@ export function metricValue(key: string, r: RunResult, s: Save, detail: Record<s
         case 'normalComboRings': return +(!r.eUsed && m.maxCombo >= 8 && m.rings >= 3);
         case 'recover': return +(m.minorHits > 0 && m.repair > 0 && m.recoveryDistance >= 500);
         case 'bothPaths': return +(m.safePaths >= 2 && m.riskPaths >= 2);
-        case 'eRecord': return +(r.eUsed && r.distance > (s.bests[r.mode === 'sortie' ? sortieBestKey(r.difficulty, true) : 'allE']?.distance ?? 0));
+        case 'eRecord': return +(!r.mailRoute && r.eUsed && r.distance > (s.bests[r.mode === 'sortie' ? sortieBestKey(r.difficulty, true) : 'allE']?.distance ?? 0));
         case 'normalThemesCombo': return +(!r.eUsed && new Set(m.themes.map(t => t.split(':')[0])).size >= 2 && m.maxCombo >= 10);
         case 'allRisk': return +((m.highRisk ?? 0) > 0 && m.low > 0 && m.narrow > 0);
         default: return Number((m as unknown as Record<string, unknown>)[key] ?? 0);
@@ -125,6 +126,18 @@ export function applyRun(s: Save, r: RunResult): Save {
     if (r.practice || s.settled.includes(r.id))
         return s.checkpoint?.id === r.id ? { ...s, checkpoint: null } : s;
     const next = structuredClone(s);
+    if (r.dispatch && r.mailRoute) {
+        const book=next.logbook ??= {winter:0,laps:{}};
+        const {kind,splits,lap,start}=r.dispatch;
+        if(kind==='winter' && start<=book.winter) book.winter=Math.max(book.winter,start+splits.length);
+        if(lap) {
+            const previous=book.laps[r.mailRoute];
+            if(!previous || previous.edition!==lap.edition || lap.splits[3]<previous.splits[3])
+                book.laps[r.mailRoute]=lap;
+            // Keep only the champion replay. The history only needs the splits.
+            r={...r,dispatch:{...r.dispatch,lap:undefined}};
+        }
+    }
     if(r.trace) {
         const trace=r.trace, old=next.personalFlights?.[trace.mode];
         if (!old || !sameFlight(old, trace) || trace.score > old.score) {
@@ -155,6 +168,12 @@ export function applyRun(s: Save, r: RunResult): Save {
         q.detail = v.detail;
     }
     const m = r.metrics;
+    if (r.postAlbum) {
+        next.postAlbum = mergeAlbum(next.postAlbum,r.postAlbum);
+        const weekly=weeklyDelivery(next.weeklyPost,r.postAlbum.gold,postalWeek(Date.parse(r.date)));
+        next.weeklyPost=weekly.data;
+        next.coins+=weekly.reward;
+    }
     if (r.fieldStamps?.length) next.fieldStamps = [...new Set([...(s.fieldStamps ?? []), ...r.fieldStamps])];
     next.modelDiscoveries = [...new Set([...(next.modelDiscoveries ?? []), ...(r.discoveredModels ?? [])])];
     if (m.distance >= 500 || m.time >= 30) {
@@ -210,6 +229,7 @@ export function applyRun(s: Save, r: RunResult): Save {
         }
         next.careerProgress = Math.min(mission.target, mode === 'sum' ? s.careerProgress + v : Math.max(s.careerProgress, v));
     }
+    if (r.mailRoute) return next;
     const recordKeys = r.mode === 'sortie'
         ? [sortieBestKey(r.difficulty, r.eUsed), sortieBestKey(r.difficulty, r.eUsed, r.planeId)]
         : [r.eUsed ? 'allE' : 'all', r.planeId + (r.eUsed ? ':e' : ':normal')];

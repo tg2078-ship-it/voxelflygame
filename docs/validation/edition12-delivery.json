@@ -1,8 +1,8 @@
 {
   "profile": "edition12-sites-256MiB",
   "models": 403,
-  "highestNativeDetailModels": 64,
-  "nativeLod1NearModels": 339,
+  "highestNativeDetailModels": 59,
+  "nativeLod1NearModels": 344,
   "highestNativeDetailAircraft": 22,
   "movingModels": 271,
   "clips": 891,
@@ -21,7 +21,7 @@
     },
     "village": {
       "models": 40,
-      "sourceLod0": 1
+      "sourceLod0": 2
     },
     "city": {
       "models": 39,
@@ -45,15 +45,15 @@
     },
     "korean_landmarks": {
       "models": 39,
-      "sourceLod0": 21
+      "sourceLod0": 20
     },
     "ads_signage": {
       "models": 39,
-      "sourceLod0": 7
+      "sourceLod0": 4
     },
     "modules": {
       "models": 29,
-      "sourceLod0": 2
+      "sourceLod0": 0
     }
   },
   "nativeLod0Ids": [
@@ -80,16 +80,13 @@
     "extra_330lx",
     "f16_fighting_falcon",
     "firefighting_flying_boat",
-    "folding_approach_gantry",
     "fortress_lifting_portcullis",
     "fortress_wall_gate",
     "forward_swept_test_jet",
     "hanok_courtyard_rotating_grain_mill",
     "hanok_lattice_shutter_house",
     "heavy_transport",
-    "kinetic_brand_pylon",
     "korean_astronomical_waterclock",
-    "korean_fortress_arch_gate",
     "korean_mountain_pagoda_garden",
     "korean_palace_double_door",
     "korean_palace_throne_hall",
@@ -99,21 +96,19 @@
     "l39_albatros",
     "large_dam",
     "lighthouse",
-    "modular_service_hydraulic_jack",
-    "modular_telescopic_loading_arm",
     "p51d_mustang",
     "palace_drum_gateway",
     "palace_wall_segment",
     "pitts_s2c",
     "red_barn",
     "rescue_helicopter",
-    "runway_retractable_bollards",
     "sailplane",
     "seoul_tower",
     "stearman_model_75",
     "stormworn_sea_cave",
     "temple_drum_carriage",
     "tiltrotor_rescue_vtol",
+    "timber_fence",
     "traditional_rice_huller",
     "turtle_ship_rudder_rig",
     "twin_boom_cargo_scout",
@@ -211,6 +206,7 @@
     "field_fence",
     "fishing_boat",
     "fishmarket_jetty",
+    "folding_approach_gantry",
     "folding_market_gate",
     "forest_log_loader",
     "forest_river_log_flume",
@@ -270,8 +266,10 @@
     "irrigation_lock_pump_house",
     "irrigation_pump",
     "jagged_ice_spire",
+    "kinetic_brand_pylon",
     "kinetic_waypoint_arch",
     "korean_cliff_observation_tower",
+    "korean_fortress_arch_gate",
     "korean_hanok_courtyard_estate",
     "korean_market_stall",
     "korean_river_seowon_academy",
@@ -304,6 +302,8 @@
     "modular_pier_pile_cap",
     "modular_roller_bridge_deck",
     "modular_seawall",
+    "modular_service_hydraulic_jack",
+    "modular_telescopic_loading_arm",
     "modular_two_leaf_pressure_door",
     "mountain_airrace_checkpoint_arch",
     "mountain_cable_car",
@@ -373,6 +373,7 @@
     "royal_ancestral_hall",
     "runway_approach_array",
     "runway_light_tower",
+    "runway_retractable_bollards",
     "runway_segmented_lighting_gate",
     "sandstone_lifting_drawbridge",
     "sandstone_spire",
@@ -418,7 +419,6 @@
     "terraced_rice_farm",
     "terraced_vineyard_gateway",
     "tile_roof_granary",
-    "timber_fence",
     "timber_saw_waterwheel",
     "timber_sawmill_complex",
     "tool_shed",
@@ -464,5 +464,5 @@
     "working_hay_baler"
   ],
   "gpuVerified": false,
-  "actualModelBytes": 246416754
+  "actualModelBytes": 246405022
 }

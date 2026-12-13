@@ -8,6 +8,7 @@ import type { AssetMeta, Encounter, Placement, ThemeId, Box } from './types';
 
 /** Every supplied non-aircraft asset has an explicit environmental home. */
 export function modelHome(meta: AssetMeta): ThemeId {
+    if (meta.region) return meta.region;
     const category = THEMES.find(theme => theme.category === meta.category)?.id;
     if (category) return category;
     const id = meta.id;
@@ -30,7 +31,7 @@ export function themeCollection(theme: ThemeId, catalog: Map<string, AssetMeta>)
     const existing = cache.get(theme); if (existing) return existing;
     const primary: ThemeId = theme === 'aurora' ? 'ice' : theme === 'river' || theme === 'waterfall' ? 'forest' : theme === 'landmark' ? 'korea' : theme === 'volcano' ? 'desert' : theme;
     const result = [...catalog.values()].filter(meta => meta.category !== 'aircraft' && meta.category !== 'traffic' &&
-        (theme === 'volcano' ? VOLCANIC_LANDSCAPE.has(meta.id) : modelHome(meta) === primary));
+        (meta.region ? meta.region === theme : theme === 'volcano' ? VOLCANIC_LANDSCAPE.has(meta.id) : modelHome(meta) === primary));
     cache.set(theme, result); return result;
 }
 function bounds(p: Placement, catalog: Map<string, AssetMeta>): Box {

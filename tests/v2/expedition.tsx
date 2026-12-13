@@ -36,8 +36,8 @@ check(suppliedAssets.length === 403 && AIRCRAFT.length === 22, 'actual supplied 
 check(AIRCRAFT.every(plane => suppliedAssets.some(meta => meta.id === plane.model)), 'every selectable aircraft uses the supplied pack');
 check(new Set(suppliedAssets.filter(meta => meta.category !== 'aircraft').map(meta => modelHome(meta))).size === 8, 'every environmental asset has a thematic home');
 const homes = ['coast', 'village', 'city', 'ice', 'desert', 'forest', 'farm', 'korea'] as ThemeId[];
-const worldIds = new Set(homes.flatMap(theme => themeCollection(theme, catalog).map(meta => meta.id)));
-check(worldIds.size === 389, 'all 381 supplied environmental models and 8 landmarks have theme assignments');
+const worldIds = new Set([...homes, ...(['river','landmark','aurora','volcano','waterfall'] as ThemeId[])].flatMap(theme => themeCollection(theme, catalog).map(meta => meta.id)));
+check(worldIds.size === 405, 'all 381 supplied environmental models and 24 landmarks have theme assignments');
 const coverage: { theme: string; seed: number; span: number; total: number; encounters: number }[] = [];
 for (const theme of homes) for (const seed of [13, 42]) for (const span of [11, AIRCRAFT.find(plane => plane.id === 'transport')!.span]) {
     const deck = [...new Map([...themeCollection(theme, catalog), ...Array.from({ length: 12 }, (_, i) => curatedDistrictModels(theme, 0, i, catalog)).flat()].map(meta => [meta.id, meta])).values()], observed = new Set<string>(), cycle = new Set<string>();
@@ -71,7 +71,7 @@ check(save.modelDiscoveries?.includes('hero_airfield_hangar') && parseSave(JSON.
 check(!validateResult({ ...result, discoveredModels: ['<script>'] }), 'malformed discovery identifiers are rejected');
 check(applyRun(save, result).coins === save.coins, 'repeated settlement cannot pay twice');
 const archive = renderToStaticMarkup(<ModelArchive catalog={catalog} save={save} ko onAircraft={() => {}}/>);
-check(archive.includes('411') && archive.includes('271') && archive.includes('Edition12'), 'archive combines the Edition12 inventory with eight diorama models');
+check(archive.includes('427') && archive.includes('271') && archive.includes('Edition12'), 'archive combines the Edition12 inventory with 24 diorama models');
 check(archive.includes('Edition12 실제 게임 모델 렌더') && archive.includes('움직이는 모델만'), 'preview provenance and animation filter are visible');
 const hud = renderToStaticMarkup(<FlightDeck hud={sim.hud({ x: 0, y: 0, boost: false, brake: false })} ko hyper={<button>E</button>} onPause={() => {}}/>);
 check(hud.includes('AIRSPEED') && hud.includes('기체 상태') && hud.includes('f6-sector') && hud.includes('비행 작전') && hud.includes('course-callout'), 'flight instruments are driven by the real HUD');

@@ -37,7 +37,7 @@ assert(opening.route.filter(point => point.role === 'orientation').length >= 2);
 assert(opening.route.find(point => point.role === 'wall')!.width >= AIRCRAFT[0].span * 1.9);
 
 const newModels = [...catalog.keys()].filter(id => id.startsWith('diorama_'));
-assert.equal(newModels.length, 8);
+assert.equal(newModels.length, 24);
 for (const id of newModels) {
     const meta = catalog.get(id)!;
     const bytes = readFileSync(`public${meta.exports.lod0}`);

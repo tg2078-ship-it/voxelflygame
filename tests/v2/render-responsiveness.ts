@@ -162,7 +162,7 @@ try {
     library.loader.parseAsync = async () => ({ scene: new T.Group(), animations: [] }) as unknown as GLTF;
     library.loadProxy = async id => { library.proxies.set(id, { id, static: [], dynamic: [] } as never); };
     await library.init(() => {});
-    check(library.byId.size === 415, 'Startup optimization preserves all 403 supplied, 4 traffic, and 8 diorama catalogue entries');
+    check(library.byId.size === 431, 'Startup optimization preserves all 403 supplied, 4 traffic, and 24 diorama catalogue entries');
     check(loaded.length === 3 && loaded.includes('cessna_skyhawk') && !loaded.includes('lighthouse'), 'Only aircraft and actual native airport props block initial entry');
     originalStartupBytes = oldStartup.reduce((sum, id) => sum + nativeBytes(id), 0); startupBytes = loaded.reduce((sum, id) => sum + nativeBytes(id), 0);
     check(startupBytes < originalStartupBytes, 'Unrelated coast geometry and collision bytes move out of the entry path');

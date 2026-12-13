@@ -47,7 +47,8 @@ export class FlightMotion {
             this.intensity = kind === 'rescue' ? 1 : kind === 'damage' ? .74 : .38;
             this.stop = .065 * this.intensity;
         }
-        if (kind === 'corner-exit' || kind === 'apex-exit' || kind === 'perfect-roll' || kind === 'rush') this.surgeAt = time;
+        if (kind === 'gift' || kind==='lap-split' || kind==='mail-express' || kind==='festival-clear'
+            || kind === 'corner-exit' || kind === 'apex-exit' || kind === 'perfect-roll' || kind === 'rush') this.surgeAt = time;
     }
     get holding() { return this.stop > 0; }
     // Consume wall time only, never skip a recorded input or a simulation step.

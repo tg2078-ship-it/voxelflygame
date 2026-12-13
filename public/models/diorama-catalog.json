@@ -1015,6 +1015,2054 @@
       "sockets": {},
       "animations": [],
       "moving": false
+    },
+    {
+      "id": "diorama_beacon",
+      "title": "진홍 등대",
+      "category": "coastal",
+      "exports": {
+        "lod0": "/models/diorama/diorama_beacon_lod0.glb",
+        "lod1": "/models/diorama/diorama_beacon_lod1.glb",
+        "lod2": "/models/diorama/diorama_beacon_lod1.glb",
+        "lod3": "/models/diorama/diorama_beacon_lod1.glb"
+      },
+      "proxy": "/models/diorama/diorama_beacon.json",
+      "clearances": [],
+      "sourceLods": {
+        "lod0": 0,
+        "lod1": 1,
+        "lod2": 1,
+        "lod3": 1
+      },
+      "bounds": {
+        "min": [
+          -4.5,
+          0.0,
+          -4.5
+        ],
+        "max": [
+          4.5,
+          27.5,
+          4.5
+        ],
+        "size": [
+          9.0,
+          27.5,
+          9.0
+        ]
+      },
+      "lodBounds": {
+        "lod0": {
+          "min": [
+            -4.5,
+            0.0,
+            -4.5
+          ],
+          "max": [
+            4.5,
+            27.5,
+            4.5
+          ],
+          "size": [
+            9.0,
+            27.5,
+            9.0
+          ]
+        },
+        "lod1": {
+          "min": [
+            -4.5,
+            0.0,
+            -4.5
+          ],
+          "max": [
+            4.5,
+            27.5,
+            4.5
+          ],
+          "size": [
+            9.0,
+            27.5,
+            9.0
+          ]
+        },
+        "lod2": {
+          "min": [
+            -4.5,
+            0.0,
+            -4.5
+          ],
+          "max": [
+            4.5,
+            27.5,
+            4.5
+          ],
+          "size": [
+            9.0,
+            27.5,
+            9.0
+          ]
+        },
+        "lod3": {
+          "min": [
+            -4.5,
+            0.0,
+            -4.5
+          ],
+          "max": [
+            4.5,
+            27.5,
+            4.5
+          ],
+          "size": [
+            9.0,
+            27.5,
+            9.0
+          ]
+        }
+      },
+      "renderCosts": {
+        "lod0": {
+          "draws": 1,
+          "triangles": 408
+        },
+        "lod1": {
+          "draws": 1,
+          "triangles": 204
+        },
+        "lod2": {
+          "draws": 1,
+          "triangles": 204
+        },
+        "lod3": {
+          "draws": 1,
+          "triangles": 204
+        }
+      },
+      "sockets": {},
+      "animations": [],
+      "moving": false,
+      "region": "coast"
+    },
+    {
+      "id": "diorama_clock",
+      "title": "열세 시 시계탑",
+      "category": "village",
+      "exports": {
+        "lod0": "/models/diorama/diorama_clock_lod0.glb",
+        "lod1": "/models/diorama/diorama_clock_lod1.glb",
+        "lod2": "/models/diorama/diorama_clock_lod1.glb",
+        "lod3": "/models/diorama/diorama_clock_lod1.glb"
+      },
+      "proxy": "/models/diorama/diorama_clock.json",
+      "clearances": [],
+      "sourceLods": {
+        "lod0": 0,
+        "lod1": 1,
+        "lod2": 1,
+        "lod3": 1
+      },
+      "bounds": {
+        "min": [
+          -4.5,
+          0.0,
+          -4.0
+        ],
+        "max": [
+          4.5,
+          23.7,
+          4.0
+        ],
+        "size": [
+          9.0,
+          23.7,
+          8.0
+        ]
+      },
+      "lodBounds": {
+        "lod0": {
+          "min": [
+            -4.5,
+            0.0,
+            -4.0
+          ],
+          "max": [
+            4.5,
+            23.7,
+            4.0
+          ],
+          "size": [
+            9.0,
+            23.7,
+            8.0
+          ]
+        },
+        "lod1": {
+          "min": [
+            -4.5,
+            0.0,
+            -4.0
+          ],
+          "max": [
+            4.5,
+            23.7,
+            4.0
+          ],
+          "size": [
+            9.0,
+            23.7,
+            8.0
+          ]
+        },
+        "lod2": {
+          "min": [
+            -4.5,
+            0.0,
+            -4.0
+          ],
+          "max": [
+            4.5,
+            23.7,
+            4.0
+          ],
+          "size": [
+            9.0,
+            23.7,
+            8.0
+          ]
+        },
+        "lod3": {
+          "min": [
+            -4.5,
+            0.0,
+            -4.0
+          ],
+          "max": [
+            4.5,
+            23.7,
+            4.0
+          ],
+          "size": [
+            9.0,
+            23.7,
+            8.0
+          ]
+        }
+      },
+      "renderCosts": {
+        "lod0": {
+          "draws": 1,
+          "triangles": 264
+        },
+        "lod1": {
+          "draws": 1,
+          "triangles": 216
+        },
+        "lod2": {
+          "draws": 1,
+          "triangles": 216
+        },
+        "lod3": {
+          "draws": 1,
+          "triangles": 216
+        }
+      },
+      "sockets": {},
+      "animations": [],
+      "moving": false,
+      "region": "village"
+    },
+    {
+      "id": "diorama_terraces",
+      "title": "공중 정원 빌딩",
+      "category": "city",
+      "exports": {
+        "lod0": "/models/diorama/diorama_terraces_lod0.glb",
+        "lod1": "/models/diorama/diorama_terraces_lod1.glb",
+        "lod2": "/models/diorama/diorama_terraces_lod1.glb",
+        "lod3": "/models/diorama/diorama_terraces_lod1.glb"
+      },
+      "proxy": "/models/diorama/diorama_terraces.json",
+      "clearances": [],
+      "sourceLods": {
+        "lod0": 0,
+        "lod1": 1,
+        "lod2": 1,
+        "lod3": 1
+      },
+      "bounds": {
+        "min": [
+          -7.05,
+          0.0,
+          -4.8
+        ],
+        "max": [
+          7.05,
+          34.0,
+          4.8
+        ],
+        "size": [
+          14.1,
+          34.0,
+          9.6
+        ]
+      },
+      "lodBounds": {
+        "lod0": {
+          "min": [
+            -7.05,
+            0.0,
+            -4.8
+          ],
+          "max": [
+            7.05,
+            34.0,
+            4.8
+          ],
+          "size": [
+            14.1,
+            34.0,
+            9.6
+          ]
+        },
+        "lod1": {
+          "min": [
+            -7.05,
+            0.0,
+            -4.8
+          ],
+          "max": [
+            7.05,
+            34.0,
+            4.8
+          ],
+          "size": [
+            14.1,
+            34.0,
+            9.6
+          ]
+        },
+        "lod2": {
+          "min": [
+            -7.05,
+            0.0,
+            -4.8
+          ],
+          "max": [
+            7.05,
+            34.0,
+            4.8
+          ],
+          "size": [
+            14.1,
+            34.0,
+            9.6
+          ]
+        },
+        "lod3": {
+          "min": [
+            -7.05,
+            0.0,
+            -4.8
+          ],
+          "max": [
+            7.05,
+            34.0,
+            4.8
+          ],
+          "size": [
+            14.1,
+            34.0,
+            9.6
+          ]
+        }
+      },
+      "renderCosts": {
+        "lod0": {
+          "draws": 1,
+          "triangles": 972
+        },
+        "lod1": {
+          "draws": 1,
+          "triangles": 204
+        },
+        "lod2": {
+          "draws": 1,
+          "triangles": 204
+        },
+        "lod3": {
+          "draws": 1,
+          "triangles": 204
+        }
+      },
+      "sockets": {},
+      "animations": [],
+      "moving": false,
+      "region": "city"
+    },
+    {
+      "id": "diorama_relay",
+      "title": "극지 관측 레이돔",
+      "category": "snow_ice",
+      "exports": {
+        "lod0": "/models/diorama/diorama_relay_lod0.glb",
+        "lod1": "/models/diorama/diorama_relay_lod1.glb",
+        "lod2": "/models/diorama/diorama_relay_lod1.glb",
+        "lod3": "/models/diorama/diorama_relay_lod1.glb"
+      },
+      "proxy": "/models/diorama/diorama_relay.json",
+      "clearances": [],
+      "sourceLods": {
+        "lod0": 0,
+        "lod1": 1,
+        "lod2": 1,
+        "lod3": 1
+      },
+      "bounds": {
+        "min": [
+          -7.0,
+          0.0,
+          -4.0
+        ],
+        "max": [
+          7.0,
+          22.5,
+          4.0
+        ],
+        "size": [
+          14.0,
+          22.5,
+          8.0
+        ]
+      },
+      "lodBounds": {
+        "lod0": {
+          "min": [
+            -7.0,
+            0.0,
+            -4.0
+          ],
+          "max": [
+            7.0,
+            22.5,
+            4.0
+          ],
+          "size": [
+            14.0,
+            22.5,
+            8.0
+          ]
+        },
+        "lod1": {
+          "min": [
+            -7.0,
+            0.0,
+            -4.0
+          ],
+          "max": [
+            7.0,
+            22.5,
+            4.0
+          ],
+          "size": [
+            14.0,
+            22.5,
+            8.0
+          ]
+        },
+        "lod2": {
+          "min": [
+            -7.0,
+            0.0,
+            -4.0
+          ],
+          "max": [
+            7.0,
+            22.5,
+            4.0
+          ],
+          "size": [
+            14.0,
+            22.5,
+            8.0
+          ]
+        },
+        "lod3": {
+          "min": [
+            -7.0,
+            0.0,
+            -4.0
+          ],
+          "max": [
+            7.0,
+            22.5,
+            4.0
+          ],
+          "size": [
+            14.0,
+            22.5,
+            8.0
+          ]
+        }
+      },
+      "renderCosts": {
+        "lod0": {
+          "draws": 1,
+          "triangles": 204
+        },
+        "lod1": {
+          "draws": 1,
+          "triangles": 192
+        },
+        "lod2": {
+          "draws": 1,
+          "triangles": 192
+        },
+        "lod3": {
+          "draws": 1,
+          "triangles": 192
+        }
+      },
+      "sockets": {},
+      "animations": [],
+      "moving": false,
+      "region": "ice"
+    },
+    {
+      "id": "diorama_obelisk",
+      "title": "태양 계단",
+      "category": "desert_canyon",
+      "exports": {
+        "lod0": "/models/diorama/diorama_obelisk_lod0.glb",
+        "lod1": "/models/diorama/diorama_obelisk_lod1.glb",
+        "lod2": "/models/diorama/diorama_obelisk_lod1.glb",
+        "lod3": "/models/diorama/diorama_obelisk_lod1.glb"
+      },
+      "proxy": "/models/diorama/diorama_obelisk.json",
+      "clearances": [],
+      "sourceLods": {
+        "lod0": 0,
+        "lod1": 1,
+        "lod2": 1,
+        "lod3": 1
+      },
+      "bounds": {
+        "min": [
+          -9.5,
+          0.0,
+          -8.0
+        ],
+        "max": [
+          9.5,
+          22.5,
+          8.55
+        ],
+        "size": [
+          19.0,
+          22.5,
+          16.55
+        ]
+      },
+      "lodBounds": {
+        "lod0": {
+          "min": [
+            -9.5,
+            0.0,
+            -8.0
+          ],
+          "max": [
+            9.5,
+            22.5,
+            8.55
+          ],
+          "size": [
+            19.0,
+            22.5,
+            16.55
+          ]
+        },
+        "lod1": {
+          "min": [
+            -9.5,
+            0.0,
+            -8.0
+          ],
+          "max": [
+            9.5,
+            22.5,
+            8.0
+          ],
+          "size": [
+            19.0,
+            22.5,
+            16.0
+          ]
+        },
+        "lod2": {
+          "min": [
+            -9.5,
+            0.0,
+            -8.0
+          ],
+          "max": [
+            9.5,
+            22.5,
+            8.0
+          ],
+          "size": [
+            19.0,
+            22.5,
+            16.0
+          ]
+        },
+        "lod3": {
+          "min": [
+            -9.5,
+            0.0,
+            -8.0
+          ],
+          "max": [
+            9.5,
+            22.5,
+            8.0
+          ],
+          "size": [
+            19.0,
+            22.5,
+            16.0
+          ]
+        }
+      },
+      "renderCosts": {
+        "lod0": {
+          "draws": 1,
+          "triangles": 384
+        },
+        "lod1": {
+          "draws": 1,
+          "triangles": 216
+        },
+        "lod2": {
+          "draws": 1,
+          "triangles": 216
+        },
+        "lod3": {
+          "draws": 1,
+          "triangles": 216
+        }
+      },
+      "sockets": {},
+      "animations": [],
+      "moving": false,
+      "region": "desert"
+    },
+    {
+      "id": "diorama_lookout",
+      "title": "숲지기 망루",
+      "category": "forest_mountain_lake",
+      "exports": {
+        "lod0": "/models/diorama/diorama_lookout_lod0.glb",
+        "lod1": "/models/diorama/diorama_lookout_lod1.glb",
+        "lod2": "/models/diorama/diorama_lookout_lod1.glb",
+        "lod3": "/models/diorama/diorama_lookout_lod1.glb"
+      },
+      "proxy": "/models/diorama/diorama_lookout.json",
+      "clearances": [],
+      "sourceLods": {
+        "lod0": 0,
+        "lod1": 1,
+        "lod2": 1,
+        "lod3": 1
+      },
+      "bounds": {
+        "min": [
+          -5.0,
+          -0.02,
+          -5.0
+        ],
+        "max": [
+          5.775,
+          23.3,
+          5.0
+        ],
+        "size": [
+          10.775,
+          23.32,
+          10.0
+        ]
+      },
+      "lodBounds": {
+        "lod0": {
+          "min": [
+            -5.0,
+            -0.02,
+            -5.0
+          ],
+          "max": [
+            5.775,
+            23.3,
+            5.0
+          ],
+          "size": [
+            10.775,
+            23.32,
+            10.0
+          ]
+        },
+        "lod1": {
+          "min": [
+            -5.0,
+            -0.02,
+            -5.0
+          ],
+          "max": [
+            5.1,
+            23.3,
+            5.0
+          ],
+          "size": [
+            10.1,
+            23.32,
+            10.0
+          ]
+        },
+        "lod2": {
+          "min": [
+            -5.0,
+            -0.02,
+            -5.0
+          ],
+          "max": [
+            5.1,
+            23.3,
+            5.0
+          ],
+          "size": [
+            10.1,
+            23.32,
+            10.0
+          ]
+        },
+        "lod3": {
+          "min": [
+            -5.0,
+            -0.02,
+            -5.0
+          ],
+          "max": [
+            5.1,
+            23.3,
+            5.0
+          ],
+          "size": [
+            10.1,
+            23.32,
+            10.0
+          ]
+        }
+      },
+      "renderCosts": {
+        "lod0": {
+          "draws": 1,
+          "triangles": 660
+        },
+        "lod1": {
+          "draws": 1,
+          "triangles": 168
+        },
+        "lod2": {
+          "draws": 1,
+          "triangles": 168
+        },
+        "lod3": {
+          "draws": 1,
+          "triangles": 168
+        }
+      },
+      "sockets": {},
+      "animations": [],
+      "moving": false,
+      "region": "forest"
+    },
+    {
+      "id": "diorama_grain",
+      "title": "황금 곡물 승강기",
+      "category": "farm",
+      "exports": {
+        "lod0": "/models/diorama/diorama_grain_lod0.glb",
+        "lod1": "/models/diorama/diorama_grain_lod1.glb",
+        "lod2": "/models/diorama/diorama_grain_lod1.glb",
+        "lod3": "/models/diorama/diorama_grain_lod1.glb"
+      },
+      "proxy": "/models/diorama/diorama_grain.json",
+      "clearances": [],
+      "sourceLods": {
+        "lod0": 0,
+        "lod1": 1,
+        "lod2": 1,
+        "lod3": 1
+      },
+      "bounds": {
+        "min": [
+          -7.5,
+          0.0,
+          -3.175
+        ],
+        "max": [
+          7.5,
+          20.3,
+          5.5
+        ],
+        "size": [
+          15.0,
+          20.3,
+          8.675
+        ]
+      },
+      "lodBounds": {
+        "lod0": {
+          "min": [
+            -7.5,
+            0.0,
+            -3.175
+          ],
+          "max": [
+            7.5,
+            20.3,
+            5.5
+          ],
+          "size": [
+            15.0,
+            20.3,
+            8.675
+          ]
+        },
+        "lod1": {
+          "min": [
+            -7.5,
+            0.0,
+            -3.15
+          ],
+          "max": [
+            7.5,
+            20.3,
+            5.5
+          ],
+          "size": [
+            15.0,
+            20.3,
+            8.65
+          ]
+        },
+        "lod2": {
+          "min": [
+            -7.5,
+            0.0,
+            -3.15
+          ],
+          "max": [
+            7.5,
+            20.3,
+            5.5
+          ],
+          "size": [
+            15.0,
+            20.3,
+            8.65
+          ]
+        },
+        "lod3": {
+          "min": [
+            -7.5,
+            0.0,
+            -3.15
+          ],
+          "max": [
+            7.5,
+            20.3,
+            5.5
+          ],
+          "size": [
+            15.0,
+            20.3,
+            8.65
+          ]
+        }
+      },
+      "renderCosts": {
+        "lod0": {
+          "draws": 1,
+          "triangles": 432
+        },
+        "lod1": {
+          "draws": 1,
+          "triangles": 144
+        },
+        "lod2": {
+          "draws": 1,
+          "triangles": 144
+        },
+        "lod3": {
+          "draws": 1,
+          "triangles": 144
+        }
+      },
+      "sockets": {},
+      "animations": [],
+      "moving": false,
+      "region": "farm"
+    },
+    {
+      "id": "diorama_pagoda",
+      "title": "단청 삼층 누각",
+      "category": "korean_landmarks",
+      "exports": {
+        "lod0": "/models/diorama/diorama_pagoda_lod0.glb",
+        "lod1": "/models/diorama/diorama_pagoda_lod1.glb",
+        "lod2": "/models/diorama/diorama_pagoda_lod1.glb",
+        "lod3": "/models/diorama/diorama_pagoda_lod1.glb"
+      },
+      "proxy": "/models/diorama/diorama_pagoda.json",
+      "clearances": [],
+      "sourceLods": {
+        "lod0": 0,
+        "lod1": 1,
+        "lod2": 1,
+        "lod3": 1
+      },
+      "bounds": {
+        "min": [
+          -6.94,
+          0.0,
+          -6.94
+        ],
+        "max": [
+          6.94,
+          19.9,
+          6.94
+        ],
+        "size": [
+          13.88,
+          19.9,
+          13.88
+        ]
+      },
+      "lodBounds": {
+        "lod0": {
+          "min": [
+            -6.94,
+            0.0,
+            -6.94
+          ],
+          "max": [
+            6.94,
+            19.9,
+            6.94
+          ],
+          "size": [
+            13.88,
+            19.9,
+            13.88
+          ]
+        },
+        "lod1": {
+          "min": [
+            -6.5,
+            0.0,
+            -6.5
+          ],
+          "max": [
+            6.5,
+            19.9,
+            6.5
+          ],
+          "size": [
+            13.0,
+            19.9,
+            13.0
+          ]
+        },
+        "lod2": {
+          "min": [
+            -6.5,
+            0.0,
+            -6.5
+          ],
+          "max": [
+            6.5,
+            19.9,
+            6.5
+          ],
+          "size": [
+            13.0,
+            19.9,
+            13.0
+          ]
+        },
+        "lod3": {
+          "min": [
+            -6.5,
+            0.0,
+            -6.5
+          ],
+          "max": [
+            6.5,
+            19.9,
+            6.5
+          ],
+          "size": [
+            13.0,
+            19.9,
+            13.0
+          ]
+        }
+      },
+      "renderCosts": {
+        "lod0": {
+          "draws": 1,
+          "triangles": 492
+        },
+        "lod1": {
+          "draws": 1,
+          "triangles": 348
+        },
+        "lod2": {
+          "draws": 1,
+          "triangles": 348
+        },
+        "lod3": {
+          "draws": 1,
+          "triangles": 348
+        }
+      },
+      "sockets": {},
+      "animations": [],
+      "moving": false,
+      "region": "korea"
+    },
+    {
+      "id": "diorama_lock",
+      "title": "쌍탑 수문",
+      "category": "forest_mountain_lake",
+      "exports": {
+        "lod0": "/models/diorama/diorama_lock_lod0.glb",
+        "lod1": "/models/diorama/diorama_lock_lod1.glb",
+        "lod2": "/models/diorama/diorama_lock_lod1.glb",
+        "lod3": "/models/diorama/diorama_lock_lod1.glb"
+      },
+      "proxy": "/models/diorama/diorama_lock.json",
+      "clearances": [],
+      "sourceLods": {
+        "lod0": 0,
+        "lod1": 1,
+        "lod2": 1,
+        "lod3": 1
+      },
+      "bounds": {
+        "min": [
+          -7.15,
+          0.0,
+          -3.65
+        ],
+        "max": [
+          7.15,
+          22.45,
+          3.65
+        ],
+        "size": [
+          14.3,
+          22.45,
+          7.3
+        ]
+      },
+      "lodBounds": {
+        "lod0": {
+          "min": [
+            -7.15,
+            0.0,
+            -3.65
+          ],
+          "max": [
+            7.15,
+            22.45,
+            3.65
+          ],
+          "size": [
+            14.3,
+            22.45,
+            7.3
+          ]
+        },
+        "lod1": {
+          "min": [
+            -7.15,
+            0.0,
+            -3.65
+          ],
+          "max": [
+            7.15,
+            22.45,
+            3.65
+          ],
+          "size": [
+            14.3,
+            22.45,
+            7.3
+          ]
+        },
+        "lod2": {
+          "min": [
+            -7.15,
+            0.0,
+            -3.65
+          ],
+          "max": [
+            7.15,
+            22.45,
+            3.65
+          ],
+          "size": [
+            14.3,
+            22.45,
+            7.3
+          ]
+        },
+        "lod3": {
+          "min": [
+            -7.15,
+            0.0,
+            -3.65
+          ],
+          "max": [
+            7.15,
+            22.45,
+            3.65
+          ],
+          "size": [
+            14.3,
+            22.45,
+            7.3
+          ]
+        }
+      },
+      "renderCosts": {
+        "lod0": {
+          "draws": 1,
+          "triangles": 240
+        },
+        "lod1": {
+          "draws": 1,
+          "triangles": 204
+        },
+        "lod2": {
+          "draws": 1,
+          "triangles": 204
+        },
+        "lod3": {
+          "draws": 1,
+          "triangles": 204
+        }
+      },
+      "sockets": {},
+      "animations": [],
+      "moving": false,
+      "region": "river"
+    },
+    {
+      "id": "diorama_bell",
+      "title": "바람 종각",
+      "category": "korean_landmarks",
+      "exports": {
+        "lod0": "/models/diorama/diorama_bell_lod0.glb",
+        "lod1": "/models/diorama/diorama_bell_lod1.glb",
+        "lod2": "/models/diorama/diorama_bell_lod1.glb",
+        "lod3": "/models/diorama/diorama_bell_lod1.glb"
+      },
+      "proxy": "/models/diorama/diorama_bell.json",
+      "clearances": [],
+      "sourceLods": {
+        "lod0": 0,
+        "lod1": 1,
+        "lod2": 1,
+        "lod3": 1
+      },
+      "bounds": {
+        "min": [
+          -7.5,
+          0.0,
+          -6.0
+        ],
+        "max": [
+          7.5,
+          18.7,
+          6.0
+        ],
+        "size": [
+          15.0,
+          18.7,
+          12.0
+        ]
+      },
+      "lodBounds": {
+        "lod0": {
+          "min": [
+            -7.5,
+            0.0,
+            -6.0
+          ],
+          "max": [
+            7.5,
+            18.7,
+            6.0
+          ],
+          "size": [
+            15.0,
+            18.7,
+            12.0
+          ]
+        },
+        "lod1": {
+          "min": [
+            -7.5,
+            0.0,
+            -6.0
+          ],
+          "max": [
+            7.5,
+            18.7,
+            6.0
+          ],
+          "size": [
+            15.0,
+            18.7,
+            12.0
+          ]
+        },
+        "lod2": {
+          "min": [
+            -7.5,
+            0.0,
+            -6.0
+          ],
+          "max": [
+            7.5,
+            18.7,
+            6.0
+          ],
+          "size": [
+            15.0,
+            18.7,
+            12.0
+          ]
+        },
+        "lod3": {
+          "min": [
+            -7.5,
+            0.0,
+            -6.0
+          ],
+          "max": [
+            7.5,
+            18.7,
+            6.0
+          ],
+          "size": [
+            15.0,
+            18.7,
+            12.0
+          ]
+        }
+      },
+      "renderCosts": {
+        "lod0": {
+          "draws": 1,
+          "triangles": 288
+        },
+        "lod1": {
+          "draws": 1,
+          "triangles": 216
+        },
+        "lod2": {
+          "draws": 1,
+          "triangles": 216
+        },
+        "lod3": {
+          "draws": 1,
+          "triangles": 216
+        }
+      },
+      "sockets": {},
+      "animations": [],
+      "moving": false,
+      "region": "landmark"
+    },
+    {
+      "id": "diorama_prism",
+      "title": "오로라 수정 군락",
+      "category": "snow_ice",
+      "exports": {
+        "lod0": "/models/diorama/diorama_prism_lod0.glb",
+        "lod1": "/models/diorama/diorama_prism_lod1.glb",
+        "lod2": "/models/diorama/diorama_prism_lod1.glb",
+        "lod3": "/models/diorama/diorama_prism_lod1.glb"
+      },
+      "proxy": "/models/diorama/diorama_prism.json",
+      "clearances": [],
+      "sourceLods": {
+        "lod0": 0,
+        "lod1": 1,
+        "lod2": 1,
+        "lod3": 1
+      },
+      "bounds": {
+        "min": [
+          -6.3,
+          0.0,
+          -2.5
+        ],
+        "max": [
+          6.3,
+          25.1,
+          2.62
+        ],
+        "size": [
+          12.6,
+          25.1,
+          5.12
+        ]
+      },
+      "lodBounds": {
+        "lod0": {
+          "min": [
+            -6.3,
+            0.0,
+            -2.5
+          ],
+          "max": [
+            6.3,
+            25.1,
+            2.62
+          ],
+          "size": [
+            12.6,
+            25.1,
+            5.12
+          ]
+        },
+        "lod1": {
+          "min": [
+            -6.3,
+            0.0,
+            -2.5
+          ],
+          "max": [
+            6.3,
+            24.6,
+            2.5
+          ],
+          "size": [
+            12.6,
+            24.6,
+            5.0
+          ]
+        },
+        "lod2": {
+          "min": [
+            -6.3,
+            0.0,
+            -2.5
+          ],
+          "max": [
+            6.3,
+            24.6,
+            2.5
+          ],
+          "size": [
+            12.6,
+            24.6,
+            5.0
+          ]
+        },
+        "lod3": {
+          "min": [
+            -6.3,
+            0.0,
+            -2.5
+          ],
+          "max": [
+            6.3,
+            24.6,
+            2.5
+          ],
+          "size": [
+            12.6,
+            24.6,
+            5.0
+          ]
+        }
+      },
+      "renderCosts": {
+        "lod0": {
+          "draws": 1,
+          "triangles": 360
+        },
+        "lod1": {
+          "draws": 1,
+          "triangles": 240
+        },
+        "lod2": {
+          "draws": 1,
+          "triangles": 240
+        },
+        "lod3": {
+          "draws": 1,
+          "triangles": 240
+        }
+      },
+      "sockets": {},
+      "animations": [],
+      "moving": false,
+      "region": "aurora"
+    },
+    {
+      "id": "diorama_basalt",
+      "title": "용암 주상절리",
+      "category": "special",
+      "exports": {
+        "lod0": "/models/diorama/diorama_basalt_lod0.glb",
+        "lod1": "/models/diorama/diorama_basalt_lod1.glb",
+        "lod2": "/models/diorama/diorama_basalt_lod1.glb",
+        "lod3": "/models/diorama/diorama_basalt_lod1.glb"
+      },
+      "proxy": "/models/diorama/diorama_basalt.json",
+      "clearances": [],
+      "sourceLods": {
+        "lod0": 0,
+        "lod1": 1,
+        "lod2": 1,
+        "lod3": 1
+      },
+      "bounds": {
+        "min": [
+          -7.7,
+          0.0,
+          -3.225
+        ],
+        "max": [
+          7.7,
+          23.8,
+          3.225
+        ],
+        "size": [
+          15.4,
+          23.8,
+          6.45
+        ]
+      },
+      "lodBounds": {
+        "lod0": {
+          "min": [
+            -7.7,
+            0.0,
+            -3.225
+          ],
+          "max": [
+            7.7,
+            23.8,
+            3.225
+          ],
+          "size": [
+            15.4,
+            23.8,
+            6.45
+          ]
+        },
+        "lod1": {
+          "min": [
+            -7.7,
+            0.0,
+            -3.14
+          ],
+          "max": [
+            7.7,
+            23.8,
+            3.14
+          ],
+          "size": [
+            15.4,
+            23.8,
+            6.28
+          ]
+        },
+        "lod2": {
+          "min": [
+            -7.7,
+            0.0,
+            -3.14
+          ],
+          "max": [
+            7.7,
+            23.8,
+            3.14
+          ],
+          "size": [
+            15.4,
+            23.8,
+            6.28
+          ]
+        },
+        "lod3": {
+          "min": [
+            -7.7,
+            0.0,
+            -3.14
+          ],
+          "max": [
+            7.7,
+            23.8,
+            3.14
+          ],
+          "size": [
+            15.4,
+            23.8,
+            6.28
+          ]
+        }
+      },
+      "renderCosts": {
+        "lod0": {
+          "draws": 1,
+          "triangles": 420
+        },
+        "lod1": {
+          "draws": 1,
+          "triangles": 300
+        },
+        "lod2": {
+          "draws": 1,
+          "triangles": 300
+        },
+        "lod3": {
+          "draws": 1,
+          "triangles": 300
+        }
+      },
+      "sockets": {},
+      "animations": [],
+      "moving": false,
+      "region": "volcano"
+    },
+    {
+      "id": "diorama_falls",
+      "title": "푸른 물보라 절벽",
+      "category": "special",
+      "exports": {
+        "lod0": "/models/diorama/diorama_falls_lod0.glb",
+        "lod1": "/models/diorama/diorama_falls_lod1.glb",
+        "lod2": "/models/diorama/diorama_falls_lod1.glb",
+        "lod3": "/models/diorama/diorama_falls_lod1.glb"
+      },
+      "proxy": "/models/diorama/diorama_falls.json",
+      "clearances": [],
+      "sourceLods": {
+        "lod0": 0,
+        "lod1": 1,
+        "lod2": 1,
+        "lod3": 1
+      },
+      "bounds": {
+        "min": [
+          -7.625,
+          0.0,
+          -3.05
+        ],
+        "max": [
+          7.625,
+          26.0,
+          6.55
+        ],
+        "size": [
+          15.25,
+          26.0,
+          9.6
+        ]
+      },
+      "lodBounds": {
+        "lod0": {
+          "min": [
+            -7.625,
+            0.0,
+            -3.05
+          ],
+          "max": [
+            7.625,
+            26.0,
+            6.55
+          ],
+          "size": [
+            15.25,
+            26.0,
+            9.6
+          ]
+        },
+        "lod1": {
+          "min": [
+            -7.625,
+            0.0,
+            -3.05
+          ],
+          "max": [
+            7.625,
+            26.0,
+            6.55
+          ],
+          "size": [
+            15.25,
+            26.0,
+            9.6
+          ]
+        },
+        "lod2": {
+          "min": [
+            -7.625,
+            0.0,
+            -3.05
+          ],
+          "max": [
+            7.625,
+            26.0,
+            6.55
+          ],
+          "size": [
+            15.25,
+            26.0,
+            9.6
+          ]
+        },
+        "lod3": {
+          "min": [
+            -7.625,
+            0.0,
+            -3.05
+          ],
+          "max": [
+            7.625,
+            26.0,
+            6.55
+          ],
+          "size": [
+            15.25,
+            26.0,
+            9.6
+          ]
+        }
+      },
+      "renderCosts": {
+        "lod0": {
+          "draws": 1,
+          "triangles": 228
+        },
+        "lod1": {
+          "draws": 1,
+          "triangles": 192
+        },
+        "lod2": {
+          "draws": 1,
+          "triangles": 192
+        },
+        "lod3": {
+          "draws": 1,
+          "triangles": 192
+        }
+      },
+      "sockets": {},
+      "animations": [],
+      "moving": false,
+      "region": "waterfall"
+    },
+    {
+      "id": "diorama_mailport",
+      "title": "해안 우편국",
+      "category": "coastal",
+      "exports": {
+        "lod0": "/models/diorama/diorama_mailport_lod0.glb",
+        "lod1": "/models/diorama/diorama_mailport_lod1.glb",
+        "lod2": "/models/diorama/diorama_mailport_lod1.glb",
+        "lod3": "/models/diorama/diorama_mailport_lod1.glb"
+      },
+      "proxy": "/models/diorama/diorama_mailport.json",
+      "clearances": [],
+      "sourceLods": {
+        "lod0": 0,
+        "lod1": 1,
+        "lod2": 1,
+        "lod3": 1
+      },
+      "bounds": {
+        "min": [
+          -6.0,
+          0.0,
+          -4.5
+        ],
+        "max": [
+          6.0,
+          14.1,
+          4.5
+        ],
+        "size": [
+          12.0,
+          14.1,
+          9.0
+        ]
+      },
+      "lodBounds": {
+        "lod0": {
+          "min": [
+            -6.0,
+            0.0,
+            -4.5
+          ],
+          "max": [
+            6.0,
+            14.1,
+            4.5
+          ],
+          "size": [
+            12.0,
+            14.1,
+            9.0
+          ]
+        },
+        "lod1": {
+          "min": [
+            -6.0,
+            0.0,
+            -4.5
+          ],
+          "max": [
+            6.0,
+            14.1,
+            4.5
+          ],
+          "size": [
+            12.0,
+            14.1,
+            9.0
+          ]
+        },
+        "lod2": {
+          "min": [
+            -6.0,
+            0.0,
+            -4.5
+          ],
+          "max": [
+            6.0,
+            14.1,
+            4.5
+          ],
+          "size": [
+            12.0,
+            14.1,
+            9.0
+          ]
+        },
+        "lod3": {
+          "min": [
+            -6.0,
+            0.0,
+            -4.5
+          ],
+          "max": [
+            6.0,
+            14.1,
+            4.5
+          ],
+          "size": [
+            12.0,
+            14.1,
+            9.0
+          ]
+        }
+      },
+      "renderCosts": {
+        "lod0": {
+          "draws": 1,
+          "triangles": 432
+        },
+        "lod1": {
+          "draws": 1,
+          "triangles": 180
+        },
+        "lod2": {
+          "draws": 1,
+          "triangles": 180
+        },
+        "lod3": {
+          "draws": 1,
+          "triangles": 180
+        }
+      },
+      "sockets": {},
+      "animations": [],
+      "moving": false,
+      "region": "coast"
+    },
+    {
+      "id": "diorama_mailpine",
+      "title": "산골 우편국",
+      "category": "forest_mountain_lake",
+      "exports": {
+        "lod0": "/models/diorama/diorama_mailpine_lod0.glb",
+        "lod1": "/models/diorama/diorama_mailpine_lod1.glb",
+        "lod2": "/models/diorama/diorama_mailpine_lod1.glb",
+        "lod3": "/models/diorama/diorama_mailpine_lod1.glb"
+      },
+      "proxy": "/models/diorama/diorama_mailpine.json",
+      "clearances": [],
+      "sourceLods": {
+        "lod0": 0,
+        "lod1": 1,
+        "lod2": 1,
+        "lod3": 1
+      },
+      "bounds": {
+        "min": [
+          -6.0,
+          0.0,
+          -4.5
+        ],
+        "max": [
+          6.0,
+          14.1,
+          4.5
+        ],
+        "size": [
+          12.0,
+          14.1,
+          9.0
+        ]
+      },
+      "lodBounds": {
+        "lod0": {
+          "min": [
+            -6.0,
+            0.0,
+            -4.5
+          ],
+          "max": [
+            6.0,
+            14.1,
+            4.5
+          ],
+          "size": [
+            12.0,
+            14.1,
+            9.0
+          ]
+        },
+        "lod1": {
+          "min": [
+            -6.0,
+            0.0,
+            -4.5
+          ],
+          "max": [
+            6.0,
+            14.1,
+            4.5
+          ],
+          "size": [
+            12.0,
+            14.1,
+            9.0
+          ]
+        },
+        "lod2": {
+          "min": [
+            -6.0,
+            0.0,
+            -4.5
+          ],
+          "max": [
+            6.0,
+            14.1,
+            4.5
+          ],
+          "size": [
+            12.0,
+            14.1,
+            9.0
+          ]
+        },
+        "lod3": {
+          "min": [
+            -6.0,
+            0.0,
+            -4.5
+          ],
+          "max": [
+            6.0,
+            14.1,
+            4.5
+          ],
+          "size": [
+            12.0,
+            14.1,
+            9.0
+          ]
+        }
+      },
+      "renderCosts": {
+        "lod0": {
+          "draws": 1,
+          "triangles": 432
+        },
+        "lod1": {
+          "draws": 1,
+          "triangles": 180
+        },
+        "lod2": {
+          "draws": 1,
+          "triangles": 180
+        },
+        "lod3": {
+          "draws": 1,
+          "triangles": 180
+        }
+      },
+      "sockets": {},
+      "animations": [],
+      "moving": false,
+      "region": "forest"
+    },
+    {
+      "id": "diorama_mailice",
+      "title": "설원 우편국",
+      "category": "snow_ice",
+      "exports": {
+        "lod0": "/models/diorama/diorama_mailice_lod0.glb",
+        "lod1": "/models/diorama/diorama_mailice_lod1.glb",
+        "lod2": "/models/diorama/diorama_mailice_lod1.glb",
+        "lod3": "/models/diorama/diorama_mailice_lod1.glb"
+      },
+      "proxy": "/models/diorama/diorama_mailice.json",
+      "clearances": [],
+      "sourceLods": {
+        "lod0": 0,
+        "lod1": 1,
+        "lod2": 1,
+        "lod3": 1
+      },
+      "bounds": {
+        "min": [
+          -6.0,
+          0.0,
+          -4.5
+        ],
+        "max": [
+          6.0,
+          14.1,
+          4.5
+        ],
+        "size": [
+          12.0,
+          14.1,
+          9.0
+        ]
+      },
+      "lodBounds": {
+        "lod0": {
+          "min": [
+            -6.0,
+            0.0,
+            -4.5
+          ],
+          "max": [
+            6.0,
+            14.1,
+            4.5
+          ],
+          "size": [
+            12.0,
+            14.1,
+            9.0
+          ]
+        },
+        "lod1": {
+          "min": [
+            -6.0,
+            0.0,
+            -4.5
+          ],
+          "max": [
+            6.0,
+            14.1,
+            4.5
+          ],
+          "size": [
+            12.0,
+            14.1,
+            9.0
+          ]
+        },
+        "lod2": {
+          "min": [
+            -6.0,
+            0.0,
+            -4.5
+          ],
+          "max": [
+            6.0,
+            14.1,
+            4.5
+          ],
+          "size": [
+            12.0,
+            14.1,
+            9.0
+          ]
+        },
+        "lod3": {
+          "min": [
+            -6.0,
+            0.0,
+            -4.5
+          ],
+          "max": [
+            6.0,
+            14.1,
+            4.5
+          ],
+          "size": [
+            12.0,
+            14.1,
+            9.0
+          ]
+        }
+      },
+      "renderCosts": {
+        "lod0": {
+          "draws": 1,
+          "triangles": 432
+        },
+        "lod1": {
+          "draws": 1,
+          "triangles": 180
+        },
+        "lod2": {
+          "draws": 1,
+          "triangles": 180
+        },
+        "lod3": {
+          "draws": 1,
+          "triangles": 180
+        }
+      },
+      "sockets": {},
+      "animations": [],
+      "moving": false,
+      "region": "ice"
     }
   ]
 }

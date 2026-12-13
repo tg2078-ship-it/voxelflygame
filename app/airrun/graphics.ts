@@ -82,12 +82,39 @@ export function requiresHeroSurface(meta: AssetMeta, p: Placement, focus: Flight
     const side = Math.max(0, Math.abs(p.x - focus.x) - reachX - focus.span * .34 - (p.move?.axis === 'x' ? p.move.amplitude : 0));
     return !!(p.collision && meta.exports.lod0 && z > -60 - reachZ && z - reachZ - focus.speed * .5 < profile.heroDistance && side < 12);
 }
+// Landscape sits outside the flight envelope. Keep collision surfaces on the
+// stricter path above, but compare scenery after restoring its base height.
+// Some coastal meshes otherwise fall back to 53k triangles at every distance.
+function landscapeDetail(meta:AssetMeta, preferred:1|2|3) {
+    const base=meta.bounds;
+    for(let lod=preferred;lod>0;lod--) {
+        const key=('lod'+lod) as 'lod1'|'lod2'|'lod3';
+        const bounds=meta.lodBounds?.[key];
+        if (!meta.exports[key] || !bounds) continue;
+        if(Math.abs(bounds.size[1]-base.size[1])>Math.max(.15,base.size[1]*.08)) continue;
+        if([0,2].every(axis=>Math.abs(bounds.size[axis]-base.size[axis])<=base.size[axis]*.16
+            && Math.abs(bounds.min[axis]+bounds.max[axis]-base.min[axis]-base.max[axis])<=base.size[axis]*.16))
+            return resolveModelLOD(meta,lod as 1|2|3);
+    }
+    return compatibleModelLOD(meta,preferred);
+}
+
+export function landscapeBaseY(p:Placement,meta:AssetMeta,lod:0|1|2|3) {
+    if(p.collision || p.role!=='landscape') return p.y;
+    const bounds=meta.lodBounds?.[('lod'+lod) as 'lod0'|'lod1'|'lod2'|'lod3'];
+    return bounds ? p.y+(meta.bounds.min[1]-bounds.min[1])*p.sy : p.y;
+}
+
 export function flightModelLOD(meta: AssetMeta, p: Placement, focus: FlightFocus, quality: Settings['quality']): 0 | 1 | 2 | 3 {
     if (requiresHeroSurface(meta, p, focus, quality)) return resolveModelLOD(meta, 0);
     const profile = GRAPHICS[quality], bounds = meta.motionBounds ?? meta.bounds, z = p.z - focus.z;
     const distance = Math.hypot(p.x - focus.x, p.y + bounds.size[1] * p.sy * .4 - focus.y, z);
     const size = Math.max(bounds.size[0] * p.sx, bounds.size[1] * p.sy, bounds.size[2] * p.sz * .5);
     const projected = size / Math.max(1, distance);
+    if(!p.collision && p.role==='landscape' && quality==='balanced') {
+        const preferred=distance>300 && projected<.085 ? 3 : distance>120 || projected<.16 ? 2 : 1;
+        return landscapeDetail(meta,preferred);
+    }
     if (meta.exports.lod0 && projected > .3 && distance < profile.heroDistance * 1.5 && z > -80) return resolveModelLOD(meta, 0);
     if (meta.exports.lod3 && distance > profile.detailDistance * 2 && projected < .018) return compatibleModelLOD(meta, 3);
     const detail = p.role === 'landscape' ? profile.detailDistance * .65 : profile.detailDistance;
