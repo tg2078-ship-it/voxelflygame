@@ -4,13 +4,13 @@ import { ATMOSPHERE } from './atmosphere';
 const glslColor = (values: readonly number[]) => `vec3(${values.map(value => value.toFixed(4)).join(',')})`;
 
 export function createSky() {
-    const uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, uCloud: { value: 0 }, uWarm: { value: 0 }, uDawn: { value: 0 }, uAurora: { value: 0 }, uFlash: { value: 0 }, uSky: { value: new T.Color('#389fc8') }, uSun: { value: new T.Vector3(-.5, .65, -.3).normalize() } };
+    const uniforms = { uKingdom: {value:0}, uOrbit: {value:0}, uTime: { value: 0 }, uNight: { value: 0 }, uCloud: { value: 0 }, uWarm: { value: 0 }, uDawn: { value: 0 }, uAurora: { value: 0 }, uFlash: { value: 0 }, uSky: { value: new T.Color('#389fc8') }, uSun: { value: new T.Vector3(-.5, .65, -.3).normalize() } };
     const material = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms,
         vertexShader: `varying vec3 vDirection;
             void main(){vDirection=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}`,
         fragmentShader: `
             varying vec3 vDirection;
-            uniform float uTime,uNight,uCloud,uAurora,uFlash,uWarm,uDawn;
+            uniform float uKingdom,uOrbit,uTime,uNight,uCloud,uAurora,uFlash,uWarm,uDawn;
             uniform vec3 uSky,uSun;
             float hash(vec3 p){return fract(sin(dot(p,vec3(13.9898,78.233,45.164)))*43758.5453);}
             void main(){
@@ -40,6 +40,38 @@ export function createSky() {
                 float curtainOffset=(h-curtain)*15.;
                 float aurora=exp(-curtainOffset*curtainOffset)*max(0.,sin(d.x*21.+sin(d.z*8.)+uTime*.12));
                 col+=mix(vec3(.055,.61,.34),vec3(.36,.11,.67),sin(d.x*4.)*.5+.5)*aurora*uAurora*(.2+.8*uNight);
+                if(uKingdom>0.){
+                    float band=clamp(.39+d.y*.88,0.,1.);
+                    vec3 horizonGlow=mix(vec3(.042,.23,.45),vec3(.69,.75,.78),smoothstep(.04,.43,band));
+                    vec3 highSky=mix(vec3(.91,.64,.55),vec3(.048,.21,.52),smoothstep(.36,.85,band));
+                    col=mix(horizonGlow,highSky,smoothstep(.23,.51,band));
+                    float sunset=dot(d,normalize(vec3(-.47,.23,-1.)));
+                    col+=vec3(1.,.54,.2)*(smoothstep(.994,.9947,sunset)+.47*pow(max(0.,sunset),32.));
+                }
+                if(uOrbit>0.){
+                    vec2 p=d.xy;
+                    float arc=abs(p.y-.28*p.x-.05-.14*sin(p.x*4.));
+                    vec3 nebula=vec3(.012,.013,.069)+vec3(.065,.025,.20)*exp(-arc*6.);
+                    nebula+=vec3(.012,.10,.145)*exp(-abs(p.y+.45*p.x+.1)*9.);
+                    nebula+=vec3(.85,.8,1.)*step(.9975,hash(floor(d*420.)));
+                    // A stepped gas giant and its tilted ring on the far sky.
+                    vec2 q=floor((p-vec2(.34,.165))*390.)/390.;
+                    float r=length(q);
+                    vec2 ring=mat2(.97,.24,-.24,.97)*q;
+                    float band=length(ring*vec2(1.,5.));
+                    if(d.z<0.){
+                        nebula+=vec3(.19,.06,.26)*exp(-abs(r-.165)*32.);
+                        if(r<.165){
+                            float light=clamp(.15+q.x*2.8+sqrt(max(0.,.027225-r*r))*4.,.12,1.);
+                            float lat=q.y+.17*q.x;
+                            vec3 gas=mix(vec3(.39,.09,.33),vec3(1.,.51,.26),.6+.24*sin(lat*79.)+.13*cos(lat*320.));
+                            nebula=gas*light+vec3(.44,.21,.4)*smoothstep(.155,.165,r);
+                        }
+                        if(band>.212 && band<.29 && (ring.y<0. || r>.165) && abs(band-.257)>.005)
+                            nebula=mix(nebula,vec3(.96,.67,.49),.57+.24*cos(band*360.));
+                    }
+                    col=mix(col,nebula,uOrbit);
+                }
                 col+=uFlash*.55;gl_FragColor=vec4(max(col,vec3(0.)),1.);
             }` });
     const mesh = new T.Mesh(new T.SphereGeometry(1600, 32, 16), material);

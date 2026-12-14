@@ -27,22 +27,15 @@ assert.equal(free.solarTime,free.time);
 assert.equal(free.weather.kind,'clear');
 assert.equal(free.result(true).reward,0);
 const contact=createSim({dispatch:'free',mailRoute:'coast',seed:42});
-contact.setScenicContact(true);
-assert(contact.hud(controls()).dispatch?.contact);
+assert.equal(contact.hud(controls()).dispatch?.kind,'free');
 const dive={...controls(),y:-1};
 for(let i=0;i<600 && !contact.failed;i++) contact.step(1/60,dive);
 assert(contact.rescueUsed || contact.failed);
 assert.equal(contact.result().reward,0);
 assert.equal(contact.coins,0);
 assert(validateResult(contact.result()));
-const quiet=createSim({dispatch:'free',mailRoute:'coast',seed:42});
-quiet.setScenicContact(true);
-quiet.setScenicContact(false);
-for(let i=0;i<600;i++) quiet.step(1/60,dive);
-assert.equal(quiet.hp,quiet.maxHp);
-assert(!quiet.rescueUsed && !quiet.failed);
 const ordinary=createSim();
-ordinary.setScenicContact(true);
+
 assert(!ordinary.scenic);
 ordinary.setScenery('night','rain');
 assert.equal(ordinary.solarTime,0);
@@ -100,6 +93,6 @@ for (const seed of [42,73,311]) {
 }
 const trial=createSim({dispatch:'trial',mailRoute:'coast',settings,seed:circuitSeed('coast')});
 const r=trial.result(true);
-assert(validDispatch({...r,courseEdition:14,seed:circuitSeed('coast',14)}));
-assert(!validDispatch({...r,courseEdition:15,seed:circuitSeed('coast',14)}));
+assert(validDispatch({...r,difficulty:'standard',courseEdition:14,seed:circuitSeed('coast',14)}));
+assert(!validDispatch({...r,difficulty:'standard',courseEdition:15,seed:circuitSeed('coast',14)}));
 console.log('Photo settings, season timing, save integrity and prior circuit seeds OK');

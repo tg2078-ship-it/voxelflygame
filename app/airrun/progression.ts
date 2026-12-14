@@ -129,9 +129,13 @@ export function applyRun(s: Save, r: RunResult): Save {
     if (r.dispatch && r.mailRoute) {
         const book=next.logbook ??= {winter:0,laps:{}};
         const {kind,splits,lap,start}=r.dispatch;
+        if(kind==='ascent' && r.dispatch.sky?.temple) book.temple=true;
+        if(kind==='ascent' && r.dispatch.sky && splits.length===4 && !r.interrupted)
+            book.skyCores=Math.max(book.skyCores??0,r.dispatch.sky.cores);
         if(kind==='winter' && r.dispatch.conductor) book.conductor=true;
         if(kind==='winter' && start<=book.winter) book.winter=Math.max(book.winter,start+splits.length);
         if(lap) {
+            if(kind==='trial') book.lastCircuit=r.mailRoute;
             const previous=book.laps[r.mailRoute];
             if(!previous || previous.edition!==lap.edition || lap.splits[3]<previous.splits[3])
                 book.laps[r.mailRoute]=lap;

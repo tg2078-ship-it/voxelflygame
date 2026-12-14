@@ -2,7 +2,7 @@ import { AirPost, postalTour, validAlbum, postalWeek, weeklyStops, weeklyDeliver
 import { Skyline } from '../../app/airrun/skyline';
 import { Sleigh } from '../../app/airrun/sleigh';
 import { WinterVillage } from '../../app/airrun/winter-village';
-import { SkyDirector } from '../../app/airrun/sky-events';
+import { REGIONAL_FLIGHTS,REGIONAL_PRIZE,SkyDirector } from '../../app/airrun/sky-events';
 import assert from 'node:assert/strict';
 import { clamp, DEFAULT_SETTINGS, THEMES, freshSave } from '../../app/airrun/data';
 import { routePosition } from '../../app/airrun/trick-path';
@@ -11,7 +11,7 @@ import { circuitSeed, validDispatch, validLog, inSeason } from '../../app/airrun
 import { applyRun, ensureQuests } from '../../app/airrun/progression';
 import { parseSave, validateResult } from '../../app/airrun/state';
 
-function fly(sim: ReturnType<typeof createSim>, boost=true) {
+function fly(sim: ReturnType<typeof createSim>, boost=true,local=false) {
     const input = controls();
     let last = {x:0, y:24};
     const stick = (n: number) => Math.sign(n) * (.12 + .88 * Math.min(1, Math.abs(n)) ** (1/1.22));
@@ -24,7 +24,13 @@ function fly(sim: ReturnType<typeof createSim>, boost=true) {
         input.y = stick(clamp(dy * 3 / (12 * sim.performance.handling), -1, 1));
         input.brake = Math.abs(dx) > 5 || Math.abs(dy) > 4;
         input.boost = boost && !input.brake;
+        const event=sim.skyDirector.current;
+        if(local && event){
+            input.boost=event.id==='meteor';
+            input.brake=event.id==='lantern';
+        }
         sim.step(1/60, input);
+        if(local && sim.fieldChallenge.stamps.has(sim.theme+':local'))return true;
         last = sim.encounters[0].route.at(-1)!;
     }
     return !sim.failed;
@@ -96,10 +102,10 @@ for(const batch of [sleigh.rig,sleigh.hull,sleigh.dust]){
     assert(batch.mesh.instanceMatrix.array.every(Number.isFinite));
 }
 sleigh.dispose();
-const tour=postalTour('city',17);
+const tour=postalTour('city');
 assert.equal(tour[0].id,'city');
 assert.equal(new Set(tour).size,13);
-assert.deepEqual(tour,postalTour('city',17));
+assert.deepEqual(tour,postalTour('city'));
 const free=createSim({mailRoute:'city',dispatch:'free',settings});
 const skyline=new Skyline();
 skyline.update(free);
@@ -109,7 +115,7 @@ skyline.update(free);
 assert.equal(skyline.blocks.mesh.instanceMatrix.version,basis);
 skyline.blocks.dispose();
 for(let i=0;i<60*50;i++) free.step(1/60,{...controls(),y:-1,boost:true});
-assert(!free.failed && free.hp===free.maxHp);
+assert(free.failed && free.rescueUsed);
 assert.equal(free.result().reward,0);
 assert.equal(applyRun(base,free.result(true)),base);
 const adventure=createSim({mailRoute:'forest',dispatch:'sleigh',settings});
@@ -137,7 +143,7 @@ assert(validAlbum(post.album()));
 const dir=new SkyDirector();
 const scene=createSim({seed:50,settings});
 scene.generate(2400);
-scene.z=690;scene.speed=60;scene.time=16;
+scene.z=660;scene.speed=60;scene.time=16;
 dir.step(scene);
 assert.equal(dir.current?.stage,'scheduled');
 scene.time=17; dir.step(scene);
@@ -152,6 +158,44 @@ scene.time=25;dir.step(scene);
 assert(!dir.hud());
 console.log('13 timed courses',Math.min(...times),Math.max(...times),'ghost, tour, letters, seasons, events, saves OK');
 
+// All regional pairs must change technique. A repeated or incorrectly
+// flown gate consumes the opportunity but cannot duplicate an award.
+for(const theme of THEMES){
+    const stage=new SkyDirector();
+    const sim=createSim({seed:50,settings});
+    sim.generate(2400);
+    sim.theme=theme.id;
+    for(const e of sim.encounters)e.theme=theme.id;
+    sim.z=660;
+    sim.speed=60;
+    for(const t of [16,17,20]){sim.time=t;stage.step(sim);}
+    const [,,first,second]=REGIONAL_FLIGHTS[theme.id];
+    assert.notEqual(first,second);
+    assert.equal(stage.hud()?.region,theme.id);
+    assert.equal(stage.hud()?.id,first);
+    const gate=(z:number,action:string)=>stage.cross(z,21,action==='flock',action==='meteor',action==='lantern');
+    assert.equal(gate(900,second),0);
+    assert.equal(gate(900,first),0);
+    assert.equal(stage.hud()?.hits,0);
+    assert.equal(gate(990,first),0);
+    assert.equal(stage.hud()?.id,second);
+    assert.equal(gate(1220,second),REGIONAL_PRIZE);
+    assert.equal(gate(1280,second),0);
+}
+// Replay the first festival against actual procedural districts. This must
+// use stick inputs and the normal tick so the postal markers and gust warnings
+// have their usual priority. Verify the stamp survives settlement and reload.
+for(const theme of THEMES){
+    const sim=createSim({id:'festival-'+theme.id,seed:42,mailRoute:theme.id});
+    assert(fly(sim,false,true));
+    const result=sim.result();
+    assert(validateResult(result));
+    const stamp=theme.id+':local';
+    assert(result.fieldStamps?.includes(stamp));
+    const saved=applyRun(base,result);
+    assert(parseSave(saved)?.fieldStamps?.includes(stamp));
+    assert.equal(applyRun(saved,result),saved);
+}
 const sunday=postalWeek(Date.parse('2026-12-13T23:59:59Z'));
 assert.equal(postalWeek(Date.parse('2026-12-14T00:00:00Z')),sunday+1);
 const stops=weeklyStops(sunday);

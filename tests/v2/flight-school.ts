@@ -12,14 +12,14 @@ old.coins = 1240;
 old.owned.push('beaver');
 old.levels.beaver = 3;
 const migrated = parseSave(old)!;
-assert.equal(migrated.settings.difficulty, 'rookie');
+assert.equal(migrated.settings.difficulty, 'expert');
 assert.equal(migrated.coins, 1240);
 assert.equal(migrated.levels.beaver, 3);
 assert.deepEqual(parseSave(migrated)?.settings, migrated.settings);
-const rookie = createSim({ settings: { ...DEFAULT_SETTINGS, difficulty: 'rookie' } });
+const rookie = createSim({ profile:'rookie',settings: { ...DEFAULT_SETTINGS, difficulty: 'rookie' } });
 const normal = createSim();
 assert.equal(Math.round(rookie.speed * 3.6), 144);
-assert.equal(Math.round(normal.speed * 3.6), 166);
+assert.equal(Math.round(normal.speed * 3.6), 190);
 assert.equal(rookie.hud(controls()).relay, undefined);
 for (const plane of AIRCRAFT) {
     assert.equal(!!systemSpec(plane), ['A', 'S'].includes(plane.grade));

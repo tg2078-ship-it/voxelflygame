@@ -81,9 +81,9 @@ export class FieldChallenge {
     }
 }
 export function validStamps(value: unknown): value is string[] {
-    return Array.isArray(value) && value.length <= THEMES.length * featureIds.length
+    return Array.isArray(value) && value.length <= THEMES.length * (featureIds.length+1)
         && new Set(value).size === value.length
-        && value.every(stamp => THEMES.some(t => featureIds.some(id => stamp === t.id + ':' + id)));
+        && value.every(stamp => THEMES.some(t => stamp===t.id+':local' || featureIds.some(id => stamp === t.id + ':' + id)));
 }
 
 type Counter = 'rise'|'sink'|'brake'|'boost';

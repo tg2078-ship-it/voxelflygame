@@ -1,8 +1,10 @@
+import { standardKeys } from './pilot-controls';
 import { ECONOMY, FLIGHT } from './tuning';
 import type { Aircraft, Theme, Settings, PracticeConfig, Metrics, Save, ThemeId, WeatherKind } from './types';
-export const VERSION = '19.0.0';
+export const VERSION = '20.0.0';
 export const AIRFRAME_REVISION = 'atelier-2';
-export const COURSE_EDITION = 16;
+export const COURSE_EDITION = 17;
+export const FLIGHT_PROFILE = 'expert' as const;
 export const WORLD_IMAGE_REVISION = 'v13-flightworks';
 export const AIRCRAFT: Aircraft[] = [
     {
@@ -401,7 +403,7 @@ export const THEMES: Theme[] = [
 ];
 export const KOREA_VARIANTS = ['현대 도심·한강', '한옥·궁궐·성곽', '논밭·산촌', '항구·해안 도시'];
 export const KOREA_VARIANTS_EN = ['River skyline', 'Palace & hanok', 'Mountain village', 'Coastal harbour'];
-export const DEFAULT_SETTINGS: Settings = { difficulty: 'standard', control: 'hold', quality: 'high', resolutionScale: 1.25, volume: .75, music: .45, sfx: .8, sensitivity: 1, reducedMotion: false, skipTakeoff: false, leftHanded: false, language: 'ko', targetFPS: 60, adaptiveResolution: false };
+export const DEFAULT_SETTINGS: Settings = { difficulty: FLIGHT_PROFILE, control: 'hold', quality: 'high', resolutionScale: 1.25, volume: .75, music: .45, sfx: .8, engine:.8, ambient:.8, fov:60, cameraResponse:1, invertPitch:false, keys:standardKeys, sensitivity: 1, reducedMotion: false, skipTakeoff: false, leftHanded: false, language: 'ko', targetFPS: 60, adaptiveResolution: false };
 export const DEFAULT_PRACTICE: PracticeConfig = { theme: 'coast', variant: 0, night: false, weather: 'clear', plane: 'skyhawk', level: 1 };
 export const SKINS = [{ id: 'default', name: '오리지널', en: 'ORIGINAL', price: 0, color: '#e8e7df', accent: '#c63d32' }, { id: 'ocean', name: '오션 블루', en: 'OCEAN BLUE', price: 600, color: '#e7eef0', accent: '#138ac7' }, { id: 'sunrise', name: '선라이즈 오렌지', en: 'SUNRISE ORANGE', price: 600, color: '#f2d0a2', accent: '#ed672f' }, { id: 'midnight', name: '미드나이트 블랙', en: 'MIDNIGHT BLACK', price: 800, color: '#283343', accent: '#d3b873' },
     { id: 'courier', name: '오로라 윙', en: 'AURORA WING', price: 0, color: '#24545c', accent: '#84ffe1' }];
@@ -437,47 +439,17 @@ export function upgradeCost(p: Aircraft, level: number) {
 }
 export function hash(n: number) { n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
 export function rng(seed: number) { let n = seed >>> 0; return () => { n += 0x6d2b79f5; let t = n; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const themeCache = new Map<string, {
-    theme: Theme;
-    variant: number;
-}>();
-export function themeAt(seed: number, slot: number): {
-    theme: Theme;
-    variant: number;
-} {
-    const cacheKey = seed + ':' + slot, cached = themeCache.get(cacheKey);
-    if (cached)
-        return cached;
-    const seq: ThemeId[] = ['coast', 'village', 'city'];
-    const r = rng(seed ^ 0x16a971);
-    let bag: ThemeId[] = [];
-    for (let i = 3; i <= slot; i++) {
-        const prev = THEMES.find(t => t.id === seq[i - 1])!;
-        if (!prev.special && r() < .15) {
-            const s = THEMES.filter(t => t.special && t.id !== seq[i - 2]);
-            seq.push(s[Math.floor(r() * s.length)].id);
-            continue;
-        }
-        if (!bag.length) {
-            bag = THEMES.filter(t => !t.special).map(t => t.id);
-            for (let j = bag.length - 1; j > 0; j--) {
-                const k = Math.floor(r() * (j + 1));
-                [bag[j], bag[k]] = [bag[k], bag[j]];
-            }
-        }
-        let idx = bag.findIndex(t => t !== seq[i - 1] && t !== seq[i - 2]);
-        if (idx < 0) {
-            bag = THEMES.filter(t => !t.special && t.id !== seq[i - 1] && t.id !== seq[i - 2]).map(t => t.id);
-            idx = Math.floor(r() * bag.length);
-        }
-        seq.push(bag.splice(idx, 1)[0]);
-    }
-    const theme = THEMES.find(t => t.id === seq[Math.max(0, slot)])!;
-    const result = { theme, variant: theme.id === 'korea' ? (Math.floor(hash(seed ^ 0x772) * 4) + seq.filter(t => t === 'korea').length - 1) % 4 : 0 };
-    themeCache.set(cacheKey, result);
-    if (themeCache.size > 512)
-        themeCache.delete(themeCache.keys().next().value!);
-    return result;
+// Fixed itinerary. Separate the three landmark biomes with inhabited regions.
+// Seeds change the manoeuvres, never the order or the Korean district cycle.
+export const ITINERARY = ([
+    'coast', 'village', 'city', 'ice', 'desert', 'forest', 'aurora',
+    'farm', 'korea', 'volcano', 'river', 'landmark', 'waterfall',
+] as const).map(id => THEMES.find(t => t.id === id)!);
+
+export function themeAt(_seed: number, slot: number) {
+    const index = Math.max(0, Math.floor(slot));
+    const theme = ITINERARY[index % ITINERARY.length];
+    return { theme, variant: theme.id === 'korea' ? Math.floor(index / ITINERARY.length) % 4 : 0 };
 }
 export function emptyMetrics(): Metrics { return { minorHits: 0, recoveryDistance: 0, highRisk: 0, cleanDistance: 0, distance: 0, bonus: 0, coins: 0, rings: 0, crystals: 0, near: 0, narrow: 0, low: 0, boost: 0, maxCombo: 0, damage: 0, repair: 0, shieldBlocks: 0, brakePass: 0, directionPass: 0, riskPaths: 0, safePaths: 0, nightRings: 0, multRings: 0, slowPass: 0, turboNear: 0, bridgePass: 0, roofPass: 0, cityPass: 0, canyonPass: 0, forestNear: 0, coastLow: 0, postShield: 0, postRepair: 0, postE: 0, rainDistance: 0, snowSafe: 0, fogPass: 0, stormNear: 0, dayDistance: 0, nightDistance: 0, weatherCoins: {}, effects: [], weathers: [], themes: [], landmarks: [], themeTime: {}, time: 0 }; }
 export function freshSave(): Save { return { schema: 3, balanceEdition: ECONOMY.edition, nickname: '', coins: 0, owned: ['skyhawk'], levels: { skyhawk: 1 }, selected: 'skyhawk', skins: {}, skinSelected: {}, settings: { ...DEFAULT_SETTINGS }, quests: [], questSerial: 1, tickets: 0, career: 0, careerProgress: 0, careerDetail: {}, achievements: [], legacyPaid: [], landmarks: {}, discoveries: {}, totals: {}, bests: {}, runs: [], settled: [], checkpoint: null, upgraded: {}, validFlights: {}, planeDistance: {} }; }

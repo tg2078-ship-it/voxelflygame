@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import {GameAudio} from '../../app/airrun/audio';
+import {PadControls,flightKey,standardKeys,rebind} from '../../app/airrun/pilot-controls';
+import {freshSave} from '../../app/airrun/data';
+import {ensureQuests} from '../../app/airrun/progression';
+import {parseSave} from '../../app/airrun/state';
+import {controls} from './fixtures';
+
+const pilot=ensureQuests(freshSave());
+const settings={...pilot.settings,engine:0,ambient:.5,fov:73,cameraResponse:.9,invertPitch:true,keys:rebind(standardKeys,'KeyQ','KeyW')};
+assert.deepEqual(parseSave({...pilot,settings})?.settings,settings);
+assert.equal(flightKey(settings.keys,'KeyQ'),'KeyW');
+assert.equal(flightKey(settings.keys,'KeyW'),'KeyQ');
+assert.equal(flightKey(rebind(settings.keys,'KeyQ','KeyU'),'KeyW'),'');
+assert.equal(flightKey(settings.keys,'ArrowUp'),'ArrowUp');
+for(const patch of [{keys:{...settings.keys,Space:'KeyD'}},{ambient:2},{engine:-1},{cameraResponse:Infinity},{invertPitch:1},{fov:49}])
+    assert.equal(parseSave({...pilot,settings:{...settings,...patch}}),null);
+const old:Partial<typeof settings>={...settings,sfx:0};
+delete old.keys;delete old.ambient;delete old.engine;delete old.fov;delete old.cameraResponse;delete old.invertPitch;
+const migrated=parseSave({...pilot,settings:old})!.settings;
+assert.equal(migrated.ambient,0);
+assert.equal(migrated.engine,0);
+assert.equal(migrated.fov,60);
+assert.deepEqual(migrated.keys,standardKeys);
+
+const pad=new PadControls();
+const gamepad={axes:[.1,-.83],buttons:Array.from({length:16},(_,i)=>({value:i===7?.9:0,pressed:i===5}))} as unknown as Gamepad;
+assert.equal(pad.read(gamepad),32);
+assert.equal(pad.read(gamepad),0);
+const raw=controls();
+const joy=pad.mix(raw,true);
+assert.equal(joy.y,-.83);
+assert.equal(joy.x,0);
+assert(joy.boost && !raw.boost && !raw.y);
+pad.read(null);
+assert(!pad.mix(raw,false).boost);
+assert.equal(pad.mix(raw,false).y,0);
+const audio=new GameAudio();
+const gain=()=>({gain:{value:0,setTargetAtTime(n:number){this.value=n;}}});
+const engine=gain(),ambient=gain(),sfx=gain();
+Object.assign(audio,{engine,ambient,sfx,master:gain(),context:{currentTime:0}});
+audio.update(settings,null,false);
+assert.equal(engine.gain.value,0);
+assert.equal(ambient.gain.value,.5);
+assert.equal(sfx.gain.value,settings.sfx);
+audio.update(settings,null,true);
+assert(ambient.gain.value<.1);

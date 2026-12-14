@@ -15,10 +15,6 @@
 .airrun .ops-mode-selector b { font-size: 13px; }
 .airrun .ops-mode-selector small { font-size: 10px; line-height: 1.65; }
 .airrun .ops-mode-selector em { font-size: 8px; }
-.airrun .ops-difficulty > div > span { font-size: 12px; }
-.airrun .ops-difficulty > div > small { font-size: 10px; }
-.airrun .ops-difficulty-selector > button { min-height: 56px; font-size: 12px; }
-.airrun .ops-difficulty-selector small { font-size: 9px; line-height: 1.5; }
 .airrun .ops-route-briefing { grid-template-columns: minmax(0, 1fr) 82px; }
 .airrun .ops-route-briefing > div:nth-child(2) > b { font-size: 11px; line-height: 1.6; }
 .airrun .ops-route-briefing p { font-size: 11px; line-height: 1.75; }
@@ -153,7 +149,6 @@
     .airrun .ops-showcase-heading p { font-size: 11px; }
     .airrun .ops-kicker { font-size: 9px; }
     .airrun .ops-model-actions > button { min-width: 36px; }
-    .airrun .ops-difficulty-selector small { font-size: 9px; }
     .airrun .ops-fleet-filters > button { min-width: 36px; min-height: 36px; font-size: 11px; }
 }
 @media (max-width: 600px) and (orientation: portrait) {
@@ -204,8 +199,6 @@
     .airrun .ops-mode-selector b { font-size: 12px; }
     .airrun .ops-mode-selector small { font-size: 9px; }
     .airrun .ops-mode-selector > button { min-height: 63px; }
-    .airrun .ops-difficulty-selector > button { min-height: 48px; font-size: 11px; }
-    .airrun .ops-difficulty > div > small { font-size: 9px; }
     .airrun .ops-right-stack { scroll-padding-top: 48px; }
     .airrun .ops-fleet-filters > button { min-width: 32px; min-height: 32px; font-size: 10px; }
     .airrun .ops-fleet-dock .aircraft-selector { grid-auto-columns: 148px; }

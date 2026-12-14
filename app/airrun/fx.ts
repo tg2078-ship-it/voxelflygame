@@ -218,7 +218,7 @@ export class FlightFX {
         if (!sim)
             return;
         const p = position ?? { x: sim.x, y: sim.y, z: sim.z };
-        const spray = ['festival-clear','express-pass','gift','starlight-unlock','lap-split','lap-finish','mail-express','mail-secret','mail-collect','speed-pass','apex-exit','corner-exit'].includes(kind);
+        const spray = ['sky-core','sky-relay','sky-relic','festival-clear','express-pass','gift','starlight-unlock','lap-split','lap-finish','mail-express','mail-secret','mail-collect','speed-pass','apex-exit','corner-exit'].includes(kind);
         const success = spray || kind === 'relay' || kind === 'operation-complete' || kind === 'precision' || kind === 'choice' || kind === 'sortie-complete';
         if (['crash', 'damage', 'repair', 'shield', 'risk', 'e-start', 'ring', 'crystal'].includes(kind) || success) {
             const reduced = sim.config.settings.reducedMotion;
@@ -230,7 +230,7 @@ export class FlightFX {
                     const wing = i % 2 === 0 ? 1 : -1;
                     const start = new T.Vector3(p.x + wing * sim.plane.span * .44, p.y + wing * Math.sin(sim.roll) * sim.plane.span * .44, p.z);
                     this.particles.push({ p:start, v:new T.Vector3(wing*(4+10*r), 1+8*hash(i*5),sim.speed*(.52+.25*r)),
-                        life:.34+.32*r, color:new T.Color(kind === 'apex-exit' || kind==='gift' || kind==='starlight-unlock' || kind === 'mail-express' ? '#ffd587' : kind === 'mail-secret' ? '#ff9cb7' : '#88eaff'), scale:.09+.12*r, absoluteZ:p.z });
+                        life:.34+.32*r, color:new T.Color(kind==='sky-relic'?'#e6a4ff':kind==='sky-core'||kind === 'apex-exit' || kind==='gift' || kind==='starlight-unlock' || kind === 'mail-express' ? '#ffd587' : kind === 'mail-secret' ? '#ff9cb7' : '#88eaff'), scale:.09+.12*r, absoluteZ:p.z });
                     continue;
                 }
                 this.particles.push({ p: new T.Vector3(p.x, p.y, p.z), v: new T.Vector3((r - .5) * 25, (hash(i * 113) - .3) * 24, (hash(i * 371) - .5) * 25), life: kind === 'crash' ? 2.5 : 1.1, color: color.clone().multiplyScalar(.7 + hash(i * 39) * .5), scale: kind === 'crash' ? .3 + hash(i * 66) * .7 : .14 + hash(i * 33) * .18, absoluteZ: p.z });
@@ -249,12 +249,14 @@ export class FlightFX {
         const localZ = sim.z - emitter.z;
         this.time += dt;
         this.field.update(sim,motionTime);
-        this.postFx.update(sim,motionTime,quality !== 'balanced');
+        this.postFx.root.visible=!sim.skyway;
+        if(!sim.skyway) this.postFx.update(sim,motionTime,quality !== 'balanced');
         const line = sim.recordLine;
         this.recordLine.visible = line !== undefined && line > emitter.z - 35 && line < emitter.z + Math.max(320, sim.speed * 10);
         if (this.recordLine.visible) this.recordLine.position.z = sim.z - line!;
         this.rainGeometry.setDrawRange(0, GRAPHICS[quality].rainDrops);
-        this.environment.update(sim, placements, motionTime, emitter.z);
+        this.environment.root.visible=!sim.skyway;
+        if(!sim.skyway) this.environment.update(sim, placements, motionTime, emitter.z);
         const object = this.object;
         for (const [kind, mesh] of this.items) {
             let n = 0;
@@ -356,7 +358,7 @@ export class FlightFX {
             uv.needsUpdate = true;
             mesh.geometry.setDrawRange(0, Math.max(0, count - 1) * 6);
             mesh.visible = count > 1;
-            (mesh.material as T.ShaderMaterial).uniforms.uDisplay.value = sim.eRemaining > 0 ? 1 : sled || sim.post.express ? .82 : 0;
+            (mesh.material as T.ShaderMaterial).uniforms.uDisplay.value = sim.eRemaining > 0 ? 1 : sim.config.cometWake ? .95 : sled || sim.post.express ? .82 : 0;
             (mesh.material as T.ShaderMaterial).uniforms.uStrength.value = sim.eRemaining > 0 ? 1.1 : .25 + sim.boost * .4;
         }
         let n = 0;

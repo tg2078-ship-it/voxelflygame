@@ -12,7 +12,7 @@ const check = (value: unknown, label: string) => { assert.ok(value, label); chec
 const flights: unknown[] = [];
 for (const difficulty of ['relaxed', 'standard', 'expert'] as Difficulty[])
     for (const plane of ['skyhawk', 'beaver', 'falcon', 'amphibian']) {
-        const sim = createSim({ mode: 'sortie', plane, seed: 731, settings: { ...DEFAULT_SETTINGS, difficulty } });
+        const sim = createSim({ mode: 'sortie', plane, seed: 731, profile:difficulty, settings: { ...DEFAULT_SETTINGS, difficulty } });
         const input = controls();
         let last = { x: 0, y: 24, z: 0 };
         const stages = new Set<string>();

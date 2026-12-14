@@ -1,13 +1,14 @@
-import { COURSE_EDITION } from './data';
-import { circuitSeed, timed, validDispatch, validLog, inSeason, type Special } from './dispatch-run';
+import { validControls } from './pilot-controls';
+import { departure, circuitSeed, timed, validDispatch, validLog, inSeason, type Special } from './dispatch-run';
 import { hangarEntryPhase } from './flight-presentation';
 import { validRally } from './passage-rally';
+import { REGIONAL_PRIZE } from './sky-events';
 import { validStamps } from './field-course';
 import {validTrace} from './rematch';
 import { ECONOMY, flightReward } from './tuning';
 import { create } from 'zustand';
 import { CONTRACTS, contractTargets, validContract, validReplay, type ContractId } from './mastery';
-import { AIRCRAFT, DEFAULT_SETTINGS, freshSave, emptyMetrics, stats, baseSpeed, upgradeCost, SKINS, THEMES } from './data';
+import { FLIGHT_PROFILE, COURSE_EDITION, AIRCRAFT, DEFAULT_SETTINGS, freshSave, emptyMetrics, stats, baseSpeed, upgradeCost, SKINS, THEMES } from './data';
 import { ensureQuests, applyRun, rerollCandidates, QUESTS, QUEST_REWARDS, makeQuest, CAREER, ACHIEVEMENTS, achievementValue, upgradeEvents } from './progression';
 import { parseSave as parseLegacy } from '../game/store';
 import type { RunResult as LegacyRunResult } from '../game/data';
@@ -157,7 +158,12 @@ export function validateResult(value: unknown): value is RunResult {
     if (!validDispatch(v)) return false;
     if (v.postAlbum !== undefined && (v.mode!=='endless' || v.practice || !validAlbum(v.postAlbum)
         || v.distance < 420 || v.bonus < 160*v.postAlbum.letters.length + 400*v.postAlbum.gold.length)) return false;
-    if(v.fieldStamps !== undefined && !validStamps(v.fieldStamps)) return false;
+    if(v.fieldStamps!==undefined){
+        if(!validStamps(v.fieldStamps))return false;
+        const medals=v.fieldStamps.filter(stamp=>stamp.endsWith(':local')).length;
+        if(medals && (v.mode!=='endless'||v.practice||(v.courseEdition??0)<17||
+            v.metrics.directionPass<2*medals || v.bonus<medals*REGIONAL_PRIZE)) return false;
+    }
     if (v.mailRoute!==undefined && (!regionExists(v.mailRoute) || v.mode!=='endless' || (v.courseEdition??0)<14 || (v.practice && v.dispatch?.kind!=='free'))) return false;
     if(v.trace!==undefined && (v.trace?.mailRoute!==v.mailRoute || !validTrace(v.trace) || v.trace.edition!==v.courseEdition || v.trace.score!==v.score || v.trace.seed!==v.seed || v.trace.distance!==v.distance || v.trace.plane!==v.planeId || v.trace.mode!==v.mode || v.trace.level!==v.level || v.trace.difficulty!==v.difficulty)) return false;
     if (v.bestRingStreak !== undefined && (!Number.isSafeInteger(v.bestRingStreak) || v.bestRingStreak < 0 || v.bestRingStreak > (v.metrics?.rings ?? 0))) return false;
@@ -191,7 +197,7 @@ export function validateResult(value: unknown): value is RunResult {
     }
     if (v.replay !== undefined && (v.mode !== 'sortie' || !v.sortie?.completed || v.eUsed || v.interrupted || v.seed === undefined || v.level === undefined || !validReplay(v.replay, v.metrics.time, v.distance))) return false;
     if (v.mode !== undefined && v.mode !== 'endless' && v.mode !== 'daily' && v.mode !== 'sortie') return false;
-    if (v.mode === 'daily' && v.difficulty !== undefined && v.difficulty !== 'standard') return false;
+    if (v.mode === 'daily' && v.difficulty !== undefined && v.difficulty !== ((v.courseEdition??0)>=17 ? FLIGHT_PROFILE : 'standard')) return false;
     if (v.mode === 'daily' ? v.practice || !validDailyKey(v.dailyKey) : v.dailyKey !== undefined) return false;
     if (v.debrief !== undefined && (!validDebrief(v.debrief)
         || v.debrief.operationBonus + v.debrief.precisionBonus + v.debrief.flowBonus > v.bonus
@@ -254,11 +260,15 @@ export function parseSave(value: unknown): Save | null {
     if (input.schema !== 3 || typeof input.nickname !== 'string' || input.nickname.length > 16 || !Number.isSafeInteger(input.coins) || input.coins < 0 || !Array.isArray(input.owned) || !input.owned.includes('skyhawk') || new Set(input.owned).size !== input.owned.length || !input.owned.every((id) => AIRCRAFT.some(p => p.id === id)) || !isObject(input.levels) || !input.owned.every((id: string) => Number.isInteger(input.levels[id]) && input.levels[id] >= 1 && input.levels[id] <= 20) || !AIRCRAFT.some(p => p.id === input.selected) || !isObject(input.settings))
         return null;
     const legacyDisplay = input.settings.resolutionScale === undefined;
-    const oldStandard = input.balanceEdition === undefined && (input.settings.difficulty ?? 'standard') === 'standard';
-    const se = { ...input.settings, difficulty: oldStandard ? 'rookie' as const : input.settings.difficulty ?? 'standard' as const, resolutionScale: legacyDisplay ? 1.25 as const : input.settings.resolutionScale };
-    if (!['relaxed', 'rookie', 'standard', 'expert'].includes(se.difficulty)) return null;
-    if (![1, 1.25, 1.5].includes(se.resolutionScale) || !['hold', 'gear'].includes(se.control) || !['balanced', 'high', 'ultra'].includes(se.quality) || !['ko', 'en'].includes(se.language) || ![30, 60].includes(se.targetFPS) || !(['volume', 'music', 'sfx'] as const).every(k => typeof se[k] === 'number' && se[k] >= 0 && se[k] <= 1) || !(['reducedMotion', 'skipTakeoff', 'leftHanded', 'adaptiveResolution'] as const).every(k => typeof se[k] === 'boolean') || !nonnegative(se.sensitivity) || se.sensitivity < .5 || se.sensitivity > 1.5)
+    const legacyOptions={ engine:input.settings.sfx, ambient:input.settings.sfx, fov:60, cameraResponse:1, invertPitch:false, keys:DEFAULT_SETTINGS.keys };
+    const controls=Object.assign({}, input.settings);
+    for(const [key,fallback] of Object.entries(legacyOptions))
+        if(!Object.hasOwn(controls,key)) Object.assign(controls,{[key]:fallback});
+    const se = { ...controls, difficulty: FLIGHT_PROFILE, resolutionScale: legacyDisplay ? 1.25 as const : input.settings.resolutionScale };
+    if (input.settings.difficulty!==undefined && !['relaxed', 'rookie', 'standard', 'expert'].includes(input.settings.difficulty)) return null;
+    if (![1, 1.25, 1.5].includes(se.resolutionScale) || !['hold', 'gear'].includes(se.control) || !['balanced', 'high', 'ultra'].includes(se.quality) || !['ko', 'en'].includes(se.language) || ![30, 60].includes(se.targetFPS) || !(['volume', 'music', 'sfx','engine','ambient'] as const).every(k => typeof se[k] === 'number' && se[k] >= 0 && se[k] <= 1) || !(['reducedMotion', 'skipTakeoff', 'leftHanded', 'adaptiveResolution'] as const).every(k => typeof se[k] === 'boolean') || !nonnegative(se.sensitivity) || se.sensitivity < .5 || se.sensitivity > 1.5)
         return null;
+    if(!validControls(se)) return null;
     se.control = 'hold';
     if (se.flightCoach !== undefined && !['on','done','off'].includes(se.flightCoach)) return null;
     if (!Array.isArray(input.quests) || input.quests.length !== 6 || !input.quests.every((q) => isObject(q) && typeof q.uid === 'string' && QUESTS.some(x => x.id === q.id) && nonnegative(q.progress) && isObject(q.detail) && Object.values(q.detail).every(nonnegative) && q.progress <= QUESTS.find(x => x.id === q.id)!.target && typeof q.acceptedAt === 'number' && Number.isSafeInteger(q.acceptedAt)) || new Set(input.quests.map((q) => q.uid)).size !== 6 || !Number.isInteger(input.questSerial) || input.questSerial < 1 || !Number.isInteger(input.tickets) || input.tickets < 0 || input.tickets > 3 || !Number.isInteger(input.career) || input.career < 0 || input.career > 20 || !nonnegative(input.careerProgress) || !isObject(input.careerDetail))
@@ -518,9 +528,10 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
         set({ skinPreview: null });
     },
     settings: patch => {
-        const next = { ...get().save.settings, ...patch, control: 'hold' as const };
-        if (next.difficulty !== undefined && !['relaxed', 'rookie', 'standard', 'expert'].includes(next.difficulty)) return;
-        if (![1, 1.25, 1.5].includes(next.resolutionScale) || !['balanced', 'high', 'ultra'].includes(next.quality) || !['ko', 'en'].includes(next.language) || ![30, 60].includes(next.targetFPS) || !['volume', 'music', 'sfx'].every(k => Number.isFinite(next[k as 'volume']) && next[k as 'volume'] >= 0 && next[k as 'volume'] <= 1) || !Number.isFinite(next.sensitivity) || next.sensitivity < .5 || next.sensitivity > 1.5 || !['reducedMotion', 'skipTakeoff', 'leftHanded', 'adaptiveResolution'].every(k => typeof next[k as 'reducedMotion'] === 'boolean'))
+        const next = { ...get().save.settings, ...patch, difficulty: FLIGHT_PROFILE, control: 'hold' as const };
+        if(!validControls(next)) return;
+        if (patch.difficulty !== undefined && patch.difficulty !== FLIGHT_PROFILE) return;
+        if (![1, 1.25, 1.5].includes(next.resolutionScale) || !['balanced', 'high', 'ultra'].includes(next.quality) || !['ko', 'en'].includes(next.language) || ![30, 60].includes(next.targetFPS) || !['volume', 'music', 'sfx','engine','ambient'].every(k => Number.isFinite(next[k as 'volume']) && next[k as 'volume'] >= 0 && next[k as 'volume'] <= 1) || !Number.isFinite(next.sensitivity) || next.sensitivity < .5 || next.sensitivity > 1.5 || !['reducedMotion', 'skipTakeoff', 'leftHanded', 'adaptiveResolution'].every(k => typeof next[k as 'reducedMotion'] === 'boolean'))
             return;
         mutate(s => ({ ...s, settings: next }));
     },
@@ -532,7 +543,7 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
         const state = get(), r = state.result;
         if (state.phase !== 'results' || !r?.mode || r.seed === undefined || r.level === undefined
             || !state.save.owned.includes(r.planeId) || (state.save.levels[r.planeId] ?? 1) < r.level) return;
-        if (!timed(r.dispatch?.kind)) mutate(s => ({ ...s, selected: r.planeId, settings: { ...s.settings, difficulty: r.difficulty ?? 'standard' } }));
+        if (!timed(r.dispatch?.kind)) mutate(s => ({ ...s, selected: r.planeId }));
         set({ flightMode: r.mode, contractId: r.contract?.id ?? 'precision', celebration:null });
         get().start(r.mailRoute,r.dispatch?.kind);
         if(get().phase!=='preflight') return;
@@ -549,6 +560,10 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
         releaseInput();
         if (mailRoute!==undefined && !regionExists(mailRoute)) return;
         if (special && !mailRoute) return;
+        // The result screen can retry the exact leg just flown, including a
+        // completed trial whose next start has already advanced.
+        const retry = get().phase==='results' && get().result?.mailRoute===mailRoute && get().result?.dispatch?.kind===special;
+        if (mailRoute && !retry && mailRoute!==departure(s,special)) return;
         if (special==='winter' && (!inSeason() || mailRoute!=='ice')) return;
         if (special==='sleigh' && s.logbook?.winter!==4) return;
         if (special==='race' && s.logbook?.laps[mailRoute!]?.edition!==COURSE_EDITION) return;
@@ -584,7 +599,9 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
         const tagged = tagRun(r, state);
         const previous = tagged.mode === 'daily' && tagged.dailyKey ? dailyBest(s, tagged.dailyKey, tagged.eUsed, tagged.courseEdition)
             : s.bests[tagged.mode === 'sortie' ? sortieBestKey(tagged.difficulty, tagged.eUsed) : tagged.eUsed ? 'allE' : 'all'];
-        const newBest = tagged.dispatch ? !!tagged.dispatch.lap && (s.logbook?.laps[tagged.mailRoute!]?.edition !== tagged.dispatch.lap.edition || tagged.dispatch.splits[3]<s.logbook.laps[tagged.mailRoute!]!.splits[3])
+        const newBest = tagged.dispatch?.sky
+            ? !tagged.interrupted && tagged.dispatch.splits.length===4 && tagged.dispatch.sky.cores>(s.logbook?.skyCores??-1)
+            : tagged.dispatch ? !!tagged.dispatch.lap && (s.logbook?.laps[tagged.mailRoute!]?.edition !== tagged.dispatch.lap.edition || tagged.dispatch.splits[3]<s.logbook.laps[tagged.mailRoute!]!.splits[3])
             : !tagged.mailRoute && !tagged.practice && (tagged.mode === 'sortie' ? tagged.score > (previous?.score ?? 0) : tagged.distance > (previous?.distance ?? 0));
         const result = { ...tagged, newBest };
         mutate(s => applyRun(s, result));

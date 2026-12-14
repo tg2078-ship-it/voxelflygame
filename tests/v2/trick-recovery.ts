@@ -34,7 +34,7 @@ for (const difficulty of ['relaxed', 'expert'] as const)
         for (let variant = 0; variant < (theme.id === 'korea' ? 4 : 1); variant++)
             for (const plane of ['sailplane', 'amphibian', 'falcon']) {
                 assert(AIRCRAFT.some(aircraft => aircraft.id === plane));
-                const flight = createSim({ plane, settings: { ...DEFAULT_SETTINGS, difficulty }, practice: { theme: theme.id, variant, plane, level: 1, night: false, weather: 'clear' } });
+                const flight = createSim({ plane, profile:difficulty, settings: { ...DEFAULT_SETTINGS, difficulty }, practice: { theme: theme.id, variant, plane, level: 1, night: false, weather: 'clear' } });
                 assert.equal(flight.difficulty, difficulty, 'Requested difficulty reaches the actual frozen simulation profile');
                 flight.z = 140; flight.generate(); flight.x = flight.encounters[0].route[0].x * .45;
                 const began = performance.now();

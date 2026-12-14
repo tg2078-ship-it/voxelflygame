@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { Award, Plane, Check, ArrowUpRight, LoaderCircle, ShieldCheck, Coins, Wrench, X, Compass, Gauge, Zap, Keyboard, ArrowRight } from 'lucide-react';
+import {keyLabel, standardKeys, type Bindings} from './pilot-controls';
 import type { Celebration, Settings } from './types';
 import { DisplayQualityControls } from './display-quality-controls';
 import { systemSpec } from './airframe-systems';
@@ -8,14 +9,16 @@ import { VERSION, baseSpeed, AIRCRAFT, fmt, stats, upgradeCost } from './data';
 export function AircraftBlueprint() {
     return <svg className="aircraft-blueprint" viewBox="0 0 780 470" aria-hidden="true"><defs><linearGradient id="blueprintLine"><stop stopColor="#506c77"/><stop offset=".5" stopColor="#e6d4a9"/><stop offset="1" stopColor="#506c77"/></linearGradient></defs><g className="blueprint-guides"><path d="M40 235H740M390 30V440M90 80H690M90 390H690M80 60V415M700 60V415"/><circle cx="390" cy="235" r="177"/><circle cx="390" cy="235" r="183"/></g><g className="blueprint-airframe"><path d="m390 68-13 42-7 95-268 48-8 22 282-7 5 108-70 23v13l79-8 79 8v-13l-70-23 5-108 282 7-8-22-268-48-7-95Z"/><path d="m377 127 13-10 13 10 5 64h-36Z M373 211h34M372 237h36M381 323h18M390 119v277M112 263l260-27M668 263l-260-27 M303 250v20M477 250v20"/><path d="M142 251v23M208 239v32M275 225v45M638 251v23M572 239v32M505 225v45"/></g><g className="blueprint-measures"><path d="M103 326h574M103 315v22M677 315v22M452 68v340M441 68h22M441 408h22"/><text x="348" y="345">11.00 M / WINGSPAN</text><text x="474" y="225" transform="rotate(90 474 225)">8.52 M / AIRFRAME</text><text x="74" y="50">SKYHAWK • FLIGHT SYSTEMS</text><text x="577" y="425">AR / ENGINEERING 01</text></g></svg>;
 }
-export function LoadingScreen({ progress, label, ko, preflight = false, onCancel }: {
+export function LoadingScreen({ bindings=standardKeys,progress, label, ko, preflight = false, onCancel }: {
     progress: number;
     label: string;
     ko: boolean;
+    bindings?:Bindings;
     preflight?: boolean;
     onCancel?: () => void;
 }) {
     const t = (a: string, b: string) => ko ? a : b;
+    const rush=keyLabel(bindings.KeyQ),brake=keyLabel(bindings.Space);
     const value = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
     const points = [[97,255],[210,180],[335,176],[446,113],[578,112],[705,64]];
     const lengths = points.slice(1).map(([x,y], i) => Math.hypot(x-points[i][0], y-points[i][1]));
@@ -31,7 +34,7 @@ export function LoadingScreen({ progress, label, ko, preflight = false, onCancel
         <div className="loading-copy"><span className="eyebrow">{preflight ? 'DEPARTURE CLEARANCE' : 'VOXEL AIRRUN / FLIGHT DISPATCH'}</span><h1>{t(preflight ? '하늘로 향할 준비.' : '더 대담하게. 더 멀리.', preflight ? 'Ready for your next horizon.' : 'Bolder lines. Bigger horizons.')}</h1>
             <div className="loader-status"><span className="live-dot"/><p role="status">{ko ? label : preflight ? 'Preparing your aircraft and flight sector' : 'Preparing aircraft, airfield and flight systems'}</p><b aria-hidden="true">{Math.round(value * 100).toString().padStart(2, '0')}<small>%</small></b></div>
             <div className="loading-bar" role="progressbar" aria-label={t('준비 진행률', 'Preparation progress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)}><i style={{ width: value * 100 + '%' }}/></div>
-            <div className="loader-flight-tip"><Keyboard size={17}/><span>{t('정밀 통과로 러시 충전 · Q 발동 · Space 감속', 'PRECISION CHARGES RUSH · Q TO ACTIVATE · SPACE TO BRAKE')}<small>{t('선회하며 감속해 구조물 통로 중앙을 지나세요. 감속을 풀면 출구에서 재가속합니다.', 'Brake and turn through the centre of a passage. Release the brake to accelerate out.')}</small></span></div><div className="loader-stages">{steps.map((step, i) => <div key={step} className={value > (i + 1) / 3 - .015 ? 'complete' : value >= i / 3 ? 'current' : ''}><span>{value > (i + 1) / 3 - .015 ? <Check size={12}/> : String(i + 1).padStart(2, '0')}</span>{step}</div>)}</div>
+            <div className="loader-flight-tip"><Keyboard size={17}/><span>{t('정밀 통과로 러시 충전 · '+rush+' 발동 · '+brake+' 감속', 'PRECISION CHARGES RUSH · '+rush+' TO ACTIVATE · '+brake+' TO BRAKE')}<small>{t('선회하며 감속해 구조물 통로 중앙을 지나세요. 감속을 풀면 출구에서 재가속합니다.', 'Brake and turn through the centre of a passage. Release the brake to accelerate out.')}</small></span></div><div className="loader-stages">{steps.map((step, i) => <div key={step} className={value > (i + 1) / 3 - .015 ? 'complete' : value >= i / 3 ? 'current' : ''}><span>{value > (i + 1) / 3 - .015 ? <Check size={12}/> : String(i + 1).padStart(2, '0')}</span>{step}</div>)}</div>
             {onCancel && <button className="text-button" onClick={onCancel}>{t('격납고로 돌아가기', 'RETURN TO HANGAR')}</button>}
         </div></div>
         <footer className="loading-foot"><span>{AIRCRAFT.length} AIRCRAFT / 13 WORLDS</span><span>{t('비행의 모든 순간이, 새로운 발견.', 'EVERY FLIGHT IS A NEW DISCOVERY.')}</span><span>VOXEL AVIATION</span></footer>
@@ -136,13 +139,16 @@ export function RewardCeremony({ reward, ko, reduced, onClose }: {
     </section>;
 }
 /** Optional, actionable briefing: it never intercepts a returning pilot's launch. */
-export function PilotBriefing({ ko, launchDisabled = false, onClose, onControls, onLaunch }: {
+export function PilotBriefing({ bindings=standardKeys,ko, launchDisabled = false, onClose, onControls, onLaunch }: {
     ko: boolean;
+    bindings?:Bindings;
     launchDisabled?: boolean;
     onClose: () => void;
     onControls: () => void;
     onLaunch: () => void;
 }) {
+    const steer=[bindings.KeyW,bindings.KeyA,bindings.KeyS,bindings.KeyD].map(keyLabel).join(' ');
+    const brake=keyLabel(bindings.Space),boost=keyLabel(bindings.ShiftLeft),hyper=keyLabel(bindings.KeyE);
     const titleId = useId(), dialog = useRef<HTMLElement>(null), close = useRef(onClose);
     useEffect(() => { close.current = onClose; }, [onClose]);
     useEffect(() => {
@@ -162,10 +168,10 @@ export function PilotBriefing({ ko, launchDisabled = false, onClose, onControls,
     const t = (a: string, b: string) => ko ? a : b;
     return <section className="pilot-briefing-backdrop" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={dialog}>
         <div className="pilot-briefing"><header><div><span className="eyebrow">AIRRUN / YOUR FIRST SORTIE</span><h1 id={titleId}>{t('첫 항로에 필요한 세 가지.', 'Three things. One great first flight.')}</h1><p>{t('정답은 한 가지가 아닙니다. 안전하게 읽고, 더 대담하게 선택하세요.', 'Read the safe line, then decide how bold to be.')}</p></div><button className="briefing-close" type="button" onClick={onClose} aria-label={t('비행 안내 닫기', 'Close flight briefing')}><X size={22}/></button></header>
-            <ol className="briefing-lessons"><li><span className="briefing-lesson-icon"><Compass size={24}/><small>01</small></span><div><h2>{t('앞으로는 자동, 경로는 당신이.', 'Forward is automatic. The line is yours.')}</h2><p>{t('WASD·방향키 또는 모바일 조이스틱으로 안내 표식을 따라가세요. 첫 작전은 두 경로를 통과하면 완료됩니다.', 'Steer with WASD, arrow keys or the mobile stick. Cross two marked passages to complete your opening operation.')}</p><div className="briefing-keys"><kbd>W A S D</kbd><span>↕ ↔</span><kbd>{t('모바일 조이스틱', 'MOBILE STICK')}</kbd></div></div></li>
-            <li><span className="briefing-lesson-icon"><Gauge size={24}/><small>02</small></span><div><h2>{t('빠른 직선, 여유 있는 선회.', 'Fast straights. Time to turn.')}</h2><p>{t('Shift로 가속하고 Space로 감속합니다. 통로 중앙을 감속 선회한 뒤 바로 Space를 놓으면 탈출 가속과 180점을 얻습니다. 가속을 유지해 정중앙을 통과하면 120점입니다.', 'Hold Shift to boost, Space to brake. Turn under braking and release just past centre for an exit boost and 180 points. Stay on boost through dead centre for 120.')}</p><div className="briefing-keys"><kbd>Shift</kbd><span>{t('가속', 'BOOST')}</span><kbd>Space</kbd><span>{t('감속', 'BRAKE')}</span></div></div></li>
-            <li><span className="briefing-lesson-icon"><Zap size={24}/><small>03</small></span><div><h2>{t('코너를 빠르게 빠져나가려면', 'Accelerate out of turns')}</h2><p>{t('감속하면서 통로 중심으로 방향을 틀고, 통과 직후 감속을 놓으세요. 기체가 앞으로 튀어나가며 정밀 탈출 점수를 얻습니다.', 'Brake into a turn, line up with the centre and release just after crossing for an exit boost and a precision bonus.')}</p><div className="briefing-keys"><kbd>Space</kbd><span>{t('감속 후 놓기', 'BRAKE AND RELEASE')}</span></div></div></li></ol>
-            <div className="briefing-safety"><ShieldCheck size={18}/><p>{t('큰 충돌에는 방패를 소모합니다. 방패가 없으면 한 번만 내구도 1로 복구됩니다. E는 한 판에 한 번 15초 하이퍼 기동, Esc는 일시정지입니다. 모바일 비행은 가로 화면을 사용합니다.', 'A shield absorbs one structure impact. Your emergency system can save one lethal hit at 1 HP. E gives one fifteen-second Hyper Trick; Escape pauses. Use landscape on mobile.')}</p></div>
+            <ol className="briefing-lessons"><li><span className="briefing-lesson-icon"><Compass size={24}/><small>01</small></span><div><h2>{t('앞으로는 자동, 경로는 당신이.', 'Forward is automatic. The line is yours.')}</h2><p>{t(steer+'·방향키 또는 모바일 조이스틱으로 안내 표식을 따라가세요. 첫 작전은 두 경로를 통과하면 완료됩니다.', 'Steer with '+steer+', arrow keys or the mobile stick. Cross two marked passages to complete your opening operation.')}</p><div className="briefing-keys"><kbd>{steer}</kbd><span>↕ ↔</span><kbd>{t('모바일 조이스틱', 'MOBILE STICK')}</kbd></div></div></li>
+            <li><span className="briefing-lesson-icon"><Gauge size={24}/><small>02</small></span><div><h2>{t('빠른 직선, 여유 있는 선회.', 'Fast straights. Time to turn.')}</h2><p>{t(boost+' 키로 가속하고 '+brake+' 키로 감속합니다. 통로 중앙을 감속 선회한 뒤 바로 감속을 풀면 탈출 가속과 180점을 얻습니다. 가속을 유지해 정중앙을 통과하면 120점입니다.', 'Hold '+boost+' to boost, '+brake+' to brake. Turn under braking and release just past centre for an exit boost and 180 points. Stay on boost through dead centre for 120.')}</p><div className="briefing-keys"><kbd>{boost}</kbd><span>{t('가속', 'BOOST')}</span><kbd>{brake}</kbd><span>{t('감속', 'BRAKE')}</span></div></div></li>
+            <li><span className="briefing-lesson-icon"><Zap size={24}/><small>03</small></span><div><h2>{t('코너를 빠르게 빠져나가려면', 'Accelerate out of turns')}</h2><p>{t('감속하면서 통로 중심으로 방향을 틀고, 통과 직후 감속을 놓으세요. 기체가 앞으로 튀어나가며 정밀 탈출 점수를 얻습니다.', 'Brake into a turn, line up with the centre and release just after crossing for an exit boost and a precision bonus.')}</p><div className="briefing-keys"><kbd>{brake}</kbd><span>{t('감속 후 놓기', 'BRAKE AND RELEASE')}</span></div></div></li></ol>
+            <div className="briefing-safety"><ShieldCheck size={18}/><p>{t('큰 충돌에는 방패를 소모합니다. 방패가 없으면 한 번만 내구도 1로 복구됩니다. '+hyper+' 키는 한 판에 한 번 15초 하이퍼 기동, Esc는 일시정지입니다. 모바일 비행은 가로 화면을 사용합니다.', 'A shield absorbs one structure impact. Your emergency system can save one lethal hit at 1 HP. '+hyper+' gives one fifteen-second Hyper Trick. Escape pauses. Use landscape on mobile.')}</p></div>
             <footer><button type="button" className="secondary" onClick={onControls}><Keyboard size={17}/>{t('전체 조작법', 'ALL CONTROLS')}</button><button type="button" className="primary" disabled={launchDisabled} onClick={onLaunch}>{t('준비됐어요 · 출격', 'READY. TAKE FLIGHT.')}<ArrowRight size={19}/></button></footer>
         </div>
     </section>;

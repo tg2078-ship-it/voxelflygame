@@ -1,3 +1,4 @@
+import { SkywayView } from './skyway-view';
 import { terrainElevation, tileElevation, type TerrainEdges } from './world-ground';
 import * as T from 'three';
 import { ActorBatching } from './actor-batching';
@@ -79,6 +80,7 @@ export class WorldView {
     scene: T.Scene;
     disposed = false;
     beacons: BeaconFX;
+    private skyway?:SkywayView;
     constructor(scene: T.Scene, catalog: ModelLibrary) { this.scene = scene; this.catalog = catalog; this.stream = new FlightStream(catalog); scene.add(this.root); this.beacons = new BeaconFX(this.root); }
     canObstructCamera(obstacle: Obstacle) {
         const p = obstacle.home ?? obstacle.position;
@@ -226,6 +228,11 @@ export class WorldView {
         return compiled;
     }
     update(sim: FlightSimulation, dt: number, quality: string, motionTime = sim.motionTime) {
+        if(sim.skyway){
+            this.skyway??=new SkywayView(this.root);
+            this.skyway.draw(sim.skyway,sim.z,sim.config.settings.reducedMotion?0:motionTime,sim.config.seed,quality!=='balanced');
+            return;
+        }
         this.stream.update(sim);
         const selected = quality in GRAPHICS ? quality as Settings['quality'] : 'high';
         this.catalog.geometryBudget = (selected === 'balanced' ? 128 : selected === 'ultra' ? 384 : 256) * 1024 * 1024;
@@ -555,6 +562,7 @@ export class WorldView {
         this.dirty = true;
     }
     async prepare(sim: FlightSimulation, quality: Settings['quality'], warm = false) {
+        if(sim.skyway) return;
         // Downloads are not readiness: settle native clones and static batches before flight.
         this.preparingScene = true;
         for (let pass = 0; pass < 5 && !this.disposed; pass++) {
@@ -589,6 +597,7 @@ export class WorldView {
             this.catalog.release(key);
         }
         this.terrainMaterial.dispose();
+        this.skyway?.dispose();
         this.beacons.dispose();
         this.root.removeFromParent();
     }

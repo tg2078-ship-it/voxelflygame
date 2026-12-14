@@ -53,6 +53,12 @@ export interface Settings {
     volume: number;
     music: number;
     sfx: number;
+    engine: number;
+    ambient: number;
+    fov: number;
+    cameraResponse: number;
+    invertPitch: boolean;
+    keys: import('./pilot-controls').Bindings;
     sensitivity: number;
     reducedMotion: boolean;
     skipTakeoff: boolean;

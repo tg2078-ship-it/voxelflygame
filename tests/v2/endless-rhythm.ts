@@ -13,7 +13,7 @@ const seen=new Set<string>();
 for(let seed=0;seed<32;seed++)for(let slot=0;slot<48;slot++)seen.add(themeAt(seed,slot).theme.id);
 check(THEMES.length===13&&THEMES.every(t=>seen.has(t.id)),'All thirteen original themes remain reachable in endless rotation');
 const sim=createSim({mode:'endless'});
-check(sim.courseTheme(0).theme.id==='coast'&&sim.courseTheme(7_000).theme.id==='coast'&&sim.courseTheme(14_000).theme.id==='village','Main mode budgets each region by nominal cruise distance');
+check(sim.courseTheme(0).theme.id==='coast'&&sim.courseTheme(7_000).theme.id==='coast'&&sim.courseTheme(16_000).theme.id==='village','Main mode budgets each region by nominal cruise distance');
 const sizes=new Set<number>(),gaps=new Set<string>(),districts=new Set<string>();
 let rings=0,landscapes=0;
 for(const theme of THEMES)for(let seed=0;seed<12;seed++){

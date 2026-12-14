@@ -1,3 +1,4 @@
+import { REGIONAL_FLIGHTS } from './sky-events';
 import { Skyline } from './skyline';
 import { ExpressView } from './express-view';
 import { WinterVillage } from './winter-village';
@@ -91,7 +92,7 @@ export class PostFlightFX {
     update(sim:FlightSimulation, motionTime:number, detail:boolean) {
         const reduced=sim.config.settings.reducedMotion, t=reduced ? 0 : motionTime;
         const seed=sim.config.seed;
-        if(!this.skyline && (sim.theme==='city'||sim.theme==='korea')) {
+        if(!this.skyline) {
             this.skyline=new Skyline();
             this.root.add(this.skyline.blocks.mesh);
         }
@@ -129,20 +130,21 @@ export class PostFlightFX {
         if(festival?.stage==='active' || festival?.stage==='telegraph') {
             const fade=festival.stage==='telegraph'?smooth((3-festival.seconds)/2):smooth(festival.seconds/2);
             const b=this.parade;
+            const tint=festival.region?REGIONAL_FLIGHTS[festival.region][4]:0xffefd6;
             for(const side of [-1,1]) for(let i=0;i<(detail?9:5);i++) {
                 const k=i+side*47, height=sim.y+11+hash(k)*14+45*(1-fade);
                 const x=sim.x+side*(19+i*3+5*Math.sin(t*.5+k)),z=-55-i*14;
                 if(festival.id==='flock') {
                     const tilt=.6*Math.sin(t*4+k);
-                    b.box(x,height,z,.63,.56,2.5,0xffefd6);
+                    b.box(x,height,z,.63,.56,2.5,tint);
                     for(const wing of [-1,1]) b.box(x+wing*1.23,height+tilt,z,2.4,.29,.87,0xffd68b,wing*tilt);
                 } else if(festival.id==='lantern') {
                     const y=height+Math.sin(t*.7+k)*4;
-                    b.box(x,y,z,2.3,3.5,2.3,0xff8844,0,k+t*.18);
+                    b.box(x,y,z,2.3,3.5,2.3,festival.region?tint:0xff8844,0,k+t*.18);
                     b.box(x,y-1.5,z,2,1,2,0xffea9b,0,k+t*.18);
                 } else {
                     const y=height+21-18*((t*.78+hash(k))%1);
-                    b.box(x,y,z,1.5,1.5,1.5,0xfff9da);
+                    b.box(x,y,z,1.5,1.5,1.5,tint);
                     b.box(x+side*5,y+4,z,13,.6,.5,0xffb953,side*.67);
                 }
             }

@@ -69,7 +69,7 @@ for (const {id} of THEMES) {
         results.push({id,seed,...metrics});
         if (samples.indexOf(seed)<3) {
             for (const difficulty of ['standard','expert'] as const) {
-                const sim = createSim({...route,settings:{...DEFAULT_SETTINGS,difficulty}});
+                const sim = createSim({...route,profile:difficulty,settings:{...DEFAULT_SETTINGS,difficulty}});
                 assert(fly(sim), `${id} ${seed} ${difficulty} requires recovery near ${Math.round(sim.z)}m`);
                 flights++;
             }
@@ -80,7 +80,7 @@ for (const {id} of THEMES) {
     assert(local.reduce((sum,r) => sum+r.hit,0)/local.length < 500, id+' allows unsteered flight for too long');
 }
 for (const difficulty of ['rookie','relaxed'] as const) {
-    const sim = createSim({settings:{...DEFAULT_SETTINGS,difficulty}});
+    const sim = createSim({profile:difficulty,settings:{...DEFAULT_SETTINGS,difficulty}});
     sim.generate(distance);
     assert(!sim.encounters.some(e => e.placements.some(p=>p.role==='cutting') || e.route.some(p=>p.crossing)));
 }
@@ -88,7 +88,7 @@ for (const difficulty of ['rookie','relaxed'] as const) {
 // Inspect real endless transitions too, without forcing a region or teleporting.
 const sectors = [];
 for (const difficulty of ['standard','expert'] as const) for (const seed of samples.slice(0,3)) {
-    const sim = createSim({seed,settings:{...DEFAULT_SETTINGS,difficulty}});
+    const sim = createSim({seed,profile:difficulty,settings:{...DEFAULT_SETTINGS,difficulty}});
     sim.generate(75_000);
     const zones: {theme:ThemeId;start:number;end:number}[] = [];
     for (const e of sim.encounters) {

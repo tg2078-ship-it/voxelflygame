@@ -171,7 +171,6 @@
 .acquired-strip,.relay-log {margin:12px auto;justify-content:center;color:#c0f4d9;font-variant-numeric:tabular-nums;}
 .dispatch-home .ops-launch {background:linear-gradient(110deg,#f5d68e,#bde6be 58%,#86d1cd);color:#102d34;box-shadow:0 5px 15px #172b2850;}
 .airrun-eleven .dispatch-home .ops-launch-dock {border-top:1px solid #b8d1be55;}
-.airrun-eleven .ops-difficulty-selector {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
 .airrun-eleven .flightdeck-six .f6-topbar {background:linear-gradient(90deg,#0c2834da,#14334290 35%,#15364891 65%,#0e2732da);border-block:1px solid #9eb8b344;padding:5px 9px;border-radius:5px;}
 .airrun-eleven .f6-topbar .f6-sector {top:50%;transform:translate(-50%,-50%);}
 .airrun-eleven .flightdeck-six .f6-distance {padding-left:9px;border-left:3px solid #b4ded0;}
@@ -377,3 +376,10 @@ dialog.pause-backdrop .pause-panel {max-height:100%;overflow:auto}
     .field-nav ol {padding:2px 4px;gap:7px}.field-nav li {font-size:9px}.field-nav li span {font-size:12px}
 }
 @media (max-width:670px) { .airrun .safe-cockpit .f6-brand .field-odometer {display:none} }
+
+.pilot-bindings {border-top:1px solid #91b4b657;padding:12px 0;color:#def4ee;font-size:13px}
+.pilot-bindings summary {cursor:pointer;color:#88e6d1;font-weight:700}
+.pilot-bindings div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin-top:7px}
+.settings-group .pilot-bindings label {display:flex;justify-content:space-between;align-items:center;font-size:12px;margin:0;gap:4px}
+.pilot-bindings select,.pilot-bindings button {font:inherit;color:#effdfa;background:#143643;border:1px solid #90d1de70;border-radius:6px;padding:6px}
+.pilot-bindings p {line-height:1.65;color:#bad0d5;font-size:12px}

@@ -47,9 +47,9 @@ const result=sim.result(true);check(validateResult(result),'New partial metadata
 check(!validateResult({...result,contract:{...result.contract!,targets:[1,2,3]}}),'Saved targets must match actual aircraft and difficulty');
 check(!validateResult({...result,replay}),'Incomplete results cannot carry a completed personal ghost');
 const completed={...result,interrupted:false,eUsed:false,sortie:{...result.sortie!,completed:true},replay};
-const identity={seed:71,plane:'skyhawk',level:1,difficulty:'standard' as const,contractId:'precision' as const};
+const identity={seed:71,plane:'skyhawk',level:1,difficulty:'expert' as const,contractId:'precision' as const};
 check(personalRival([completed],identity)===completed,'Matching completed normal sortie can become the personal rival');
-for(const patch of [{seed:72},{level:2},{difficulty:'expert' as const},{contractId:'daring' as const}])check(!personalRival([completed],{...identity,...patch}),'Different route, equipment, difficulty or contract cannot masquerade as a comparable ghost');
+for(const patch of [{seed:72},{level:2},{difficulty:'standard' as const},{contractId:'daring' as const}])check(!personalRival([completed],{...identity,...patch}),'Different route, equipment, difficulty or contract cannot masquerade as a comparable ghost');
 check(!personalRival([{...completed,eUsed:true}],identity),'Hyper-assisted flight cannot become a normal ghost');
 const save=ensureQuests(freshSave());save.levels.skyhawk=5;
 useAirrun.setState({save,phase:'results',result});useAirrun.getState().retryRoute();

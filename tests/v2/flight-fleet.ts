@@ -8,6 +8,8 @@ import { ModelLibrary, parkAircraft, poseAircraft } from '../../app/airrun/asset
 import { assetUrl } from '../../app/airrun/asset-url';
 import { equipmentPath, setAirframeFinish } from '../../app/airrun/airframe-finish';
 import fleet from '../../app/airrun/fleet-manifest.json';
+import { inspectionPoints } from '../../app/airrun/inspection';
+import { PositionLights } from '../../app/airrun/position-lights';
 import { catalog } from './fixtures';
 
 globalThis.fetch = async url => {
@@ -29,6 +31,14 @@ for(const plane of AIRCRAFT.slice(1)){
         const kit=equipmentPath(plane.model,lod)!;
         assert.equal(assetUrl(kit,'/voxelflygame/'),'/voxelflygame'+kit);
         const instance=await lib.instance(plane.model,lod,true);
+        parkAircraft(instance);
+        const lights=new PositionLights(instance.model,meta,inspectionPoints(instance.root));
+        assert.equal(lights.lamps.mesh.parent,instance.model);
+        lights.update(.01,false,1);
+        const batch=lights.lamps.mesh;
+        assert(batch.count>0 && batch.count<batch.instanceMatrix.count,plane.id+' lamp positions');
+        assert(batch.instanceMatrix.array.subarray(0,batch.count*16).every(Number.isFinite));
+        lights.dispose();
         assert.deepEqual([...instance.actions.keys()],meta.animationsByLod!['lod'+lod as 'lod0'|'lod2']);
         assert.equal(instance.meta.groundRotationX,meta.groundRotationX);
         assert(Number.isFinite(parkAircraft(instance)));

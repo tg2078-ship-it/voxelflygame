@@ -1,10 +1,10 @@
-import { THEMES } from './data';
+import { THEMES, ITINERARY } from './data';
 import type { ThemeId } from './types';
 
 export const JOURNEY_MARKS = [0, 38, 85, 130] as const;
 export function journeyThemes(seed: number): ThemeId[] {
-    const finales: ThemeId[] = ['forest', 'ice', 'desert', 'river', 'waterfall'];
-    return ['coast', 'village', 'city', finales[(seed >>> 0) % finales.length]];
+    void seed;
+    return ITINERARY.slice(0, JOURNEY_MARKS.length).map(t => t.id);
 }
 export function journeyTheme(seed: number, cruiseSeconds: number) {
     const index = Math.max(0, JOURNEY_MARKS.findLastIndex(mark => cruiseSeconds >= mark));

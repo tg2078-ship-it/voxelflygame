@@ -17,7 +17,7 @@ export class ChapterInsignia {
     })());
     bar = new T.PlaneGeometry(.22, .024);
     materials: T.MeshStandardMaterial[] = [];
-    constructor(public instance: ModelInstance) { instance.root.add(this.root); }
+    constructor(public instance: ModelInstance) { instance.model.add(this.root); }
     update(career: number) {
         const chapter = Math.min(4, Math.floor(career / 5));
         if (chapter === this.chapter)

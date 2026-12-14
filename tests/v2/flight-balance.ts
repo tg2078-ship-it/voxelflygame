@@ -17,7 +17,7 @@ for (const difficulty of Object.keys(DIFFICULTIES) as Difficulty[]) {
     }
     for (const plane of AIRCRAFT) for (const level of [1, ECONOMY.levelCap[plane.grade]]) {
         const factor = stats(plane, level).speed * DIFFICULTIES[difficulty].speedMultiplier;
-        const sim = createSim({ plane: plane.id, level, settings: { ...DEFAULT_SETTINGS, difficulty } });
+        const sim = createSim({ plane: plane.id, level, profile:difficulty, settings: { ...DEFAULT_SETTINGS, difficulty } });
         for (const distance of [0, 60000, 200000]) {
             assert(cruiseSpeed(distance, factor) <= FLIGHT.cruiseLimit);
             const burst = targetSpeed(distance, factor, FLIGHT.boost * FLIGHT.maxBurstFactor);

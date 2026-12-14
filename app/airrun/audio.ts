@@ -15,6 +15,11 @@ export class GameAudio {
     master: GainNode | null = null;
     music: GainNode | null = null;
     sfx: GainNode | null = null;
+    engine: GainNode | null = null;
+    ambient: GainNode | null = null;
+    private orbital?:GainNode;
+    private voices:AudioBufferSourceNode[]=[];
+    private lastEvent=new Map<string,number>();
     buffers = new Map<string, AudioBuffer>();
     layers = new Map<string, {
         source: AudioBufferSourceNode;
@@ -45,6 +50,11 @@ export class GameAudio {
             this.master = c.createGain();
             this.music = c.createGain();
             this.sfx = c.createGain();
+            this.engine=c.createGain();
+            this.ambient=c.createGain();
+            this.engine.connect(this.master);
+            this.ambient.connect(this.master);
+            this.engine.gain.value=this.ambient.gain.value=0;
             const compressor = c.createDynamicsCompressor();
             compressor.threshold.value = -14;
             compressor.ratio.value = 3;
@@ -122,7 +132,7 @@ export class GameAudio {
             source.buffer = buffer;
             source.loop = true;
             source.connect(gain);
-            gain.connect(['horizon', 'velocity'].includes(name) ? this.music! : this.sfx!);
+            gain.connect(name==='jet'||name==='propeller'?this.engine!:this.ambient!);
             gain.gain.value = 0;
             source.start(start);
             this.layers.set(name, { source, gain });
@@ -139,15 +149,31 @@ export class GameAudio {
         set(this.master, settings.volume);
         set(this.music, settings.music * (paused ? .25 : now < this.duckUntil ? .48 : 1));
         set(this.sfx, settings.sfx * (paused ? .15 : 1));
+        set(this.engine,settings.engine*(paused?.10:now<this.duckUntil?.68:1));
+        set(this.ambient,settings.ambient*(paused?.12:1));
+        const orbit=sim?.skyway?.orbit(sim.z)??0;
+        if(orbit && !this.orbital && this.ambient){
+            const gain=this.orbital=c.createGain();
+            gain.gain.value=0;
+            gain.connect(this.ambient);
+            // A slowly beating fifth fades in as the atmosphere thins.
+            for(const hz of [73.42,110,110.22]){
+                const tone=c.createOscillator();
+                tone.frequency.value=hz;
+                tone.connect(gain);
+                tone.start();
+            }
+        }
+        set(this.orbital,orbit*.017);
         const flow = sim?.adventure.hud()?.flow.value ?? 0;
         const musicIntensity = sim ? Math.min(1, Math.max((sim.speed - 40) / 75, sim.combo / 18, flow / 100 * .85, sim.rush.hud().remaining > 0 ? 1 : 0)) : .05;
         set(this.streams.get('horizon')?.gain, sim ? .38 - musicIntensity*.19 : .22);
         set(this.streams.get('velocity')?.gain, sim ? (musicIntensity * .46 + (sim.eRemaining > 0 ? .32 : 0)) : 0);
         set(this.layers.get('rain')?.gain, sim ? sim.weather.rain * .45 : 0);
-        set(this.layers.get('wind')?.gain, sim ? Math.min(.30, sim.speed / 250 + sim.boost * .07) : .025);
+        set(this.layers.get('wind')?.gain, sim ? (1-orbit*.96)*Math.min(.30, sim.speed / 250 + sim.boost * .07) : .025);
         set(this.layers.get('propeller')?.gain, sim && !sim.dispatch?.sleigh && !sim.plane.jet ? .16 + sim.boost * .055 : 0);
         set(this.layers.get('jet')?.gain, sim?.plane.jet && !sim.dispatch?.sleigh ? .19 + (sim?.boost ?? 0) * .08 : 0);
-        set(this.layers.get('waves')?.gain, sim && ['coast', 'river', 'waterfall'].includes(sim.theme) ? .12 : 0);
+        set(this.layers.get('waves')?.gain, sim?.skyway ? .12*(1-orbit) : sim && ['coast', 'river', 'waterfall'].includes(sim.theme) ? .12 : 0);
         set(this.layers.get('city')?.gain, sim && (sim.theme === 'city' || sim.theme === 'korea' && sim.variant === 0) ? .09 : 0);
         set(this.layers.get('forest')?.gain, sim && ['forest', 'village', 'farm'].includes(sim.theme) ? .09 : 0);
         if(!paused && sim?.dispatch?.sleigh && now>=this.nextBell) {
@@ -169,18 +195,31 @@ export class GameAudio {
             return;
         if (kind === 'coin')
             this.lastCoin = now;
-        if (['crash','e-start','field-clear','damage'].includes(kind)) this.duckUntil=now+.8;
+        const priority=['crash','e-start','field-clear','damage','sky-relay','sky-core'].includes(kind);
+        if(now-(this.lastEvent.get(kind)??-1)<.045)return;
+        this.lastEvent.set(kind,now);
+        if(priority) this.duckUntil=now+.8;
         const sample=this.samples.get(kind);
         if (sample) {
             const source=c.createBufferSource();
             source.buffer=sample; source.connect(this.sfx);
-            source.onended=()=>source.disconnect();
+            if(this.voices.length>=12){
+                if(!priority) {source.disconnect();return;}
+                this.voices.shift()!.stop();
+            }
+            this.voices.push(source);
+            source.onended=()=>{
+                const index=this.voices.indexOf(source);
+                if(index>=0)this.voices.splice(index,1);
+                source.disconnect();
+            };
             source.start(now);
             return;
         }
         const pitches: Record<string, number[]> = {
             'hangar-door':[146.83,220], 'rally-start':[392,587], 'rally-split':[494,740], relay:[587,740,880,1175],
             festival:[523,659,784], 'festival-clear':[659,784,988,1318],
+            'sky-relic':[740,932,1109,1480,1864], 'sky-pass':[659,988], 'sky-core':[740,1109,1480], 'sky-relay':[494,740,988,1245,1480],
             'lap-split':[784,1046], 'lap-finish':[523,784,988,1046,1568], 'check-miss':[392,330],
             'express-pass':[523,659,784,988,1318], gift:[880,1318,1760], 'starlight-unlock':[587,740,880,1175,1109,880,988,1318,1480,1760],
             'sleigh-boost':[1175,1760], 'sleigh-bell':[1175,1568],
@@ -236,6 +275,9 @@ export class GameAudio {
         for (const l of this.layers.values())
             l.source.stop();
         this.layers.clear();
+        this.voices.length=0;
+        this.buffers.clear();
+        this.samples.clear();
         void this.context?.close();
     }
 }

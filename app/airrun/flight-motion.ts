@@ -37,7 +37,7 @@ export class FlightMotion {
             this.intensity = kind === 'rescue' ? 1 : kind === 'damage' ? .74 : .38;
             this.stop = .065 * this.intensity;
         }
-        if (kind === 'gift' || kind==='lap-split' || kind==='mail-express' || kind==='festival-clear'
+        if (kind==='sky-core'||kind==='sky-relay'||kind==='sky-relic'||kind === 'gift' || kind==='lap-split' || kind==='mail-express' || kind==='festival-clear'
             || kind === 'corner-exit' || kind === 'apex-exit' || kind === 'rush') this.surgeAt = time;
     }
     get holding() { return this.stop > 0; }

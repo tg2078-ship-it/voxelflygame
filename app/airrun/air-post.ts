@@ -1,4 +1,4 @@
-import { hash, THEMES, rng } from './data';
+import { hash, THEMES, rng, ITINERARY } from './data';
 import type { Encounter, RoutePoint, ThemeId, Vec } from './types';
 
 export const TOUR_SECONDS = 75;
@@ -6,9 +6,14 @@ export function regionExists(id:unknown): id is ThemeId {
     return THEMES.some(theme=>theme.id===id);
 }
 
-// The first stop is pilot-selected. The next twelve form a seeded tour with
-// no repeats; timing derives from distance, as for ordinary endless flight.
-export function postalTour(first:ThemeId,seed:number) {
+export function postalTour(first:ThemeId) {
+    const start=ITINERARY.findIndex(t=>t.id===first);
+    return ITINERARY.slice(start).concat(ITINERARY.slice(0,start));
+}
+
+// Weekly collectibles keep the original shuffle so a midweek upgrade cannot
+// change the targets under an already earned stamp.
+function weeklyShuffle(first:ThemeId,seed:number) {
     const random = rng(seed ^ 0x134ca7);
     const routes = THEMES.filter(t=>t.id!==first);
     for(let i=routes.length-1;i>0;i--) {
@@ -156,7 +161,7 @@ export function postalWeek(ms=Date.now()) {
 }
 export function weeklyStops(week:number) {
     const start=THEMES[(week%THEMES.length+THEMES.length)%THEMES.length].id;
-    return postalTour(start,week).slice(0,3).map(t=>t.id);
+    return weeklyShuffle(start,week).slice(0,3).map(t=>t.id);
 }
 export function validWeekly(data:WeeklyPost) {
     if(!data || !Number.isSafeInteger(data.week) || Math.abs(data.week)>15000000

@@ -25,8 +25,14 @@ export function ScenicStudio({engine,ko,close}:{engine:AirrunRenderer;ko:boolean
     const t=(a:string,b:string)=>ko?a:b;
     useEffect(()=>{
         exit.current?.focus();
-        return ()=>engine.restorePhoto();
-    },[engine]);
+        return ()=>{
+            engine.restorePhoto();
+            if(engine.sim===sim){
+                sim.setScenery('auto','auto');
+                engine.refreshScenery();
+            }
+        };
+    },[engine,sim]);
     useLayoutEffect(()=>{
         engine.framePhoto(frame.yaw,frame.elevation,frame.fov);
     },[engine,frame]);

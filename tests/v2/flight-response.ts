@@ -56,7 +56,7 @@ assert.equal(throughGate(70,0,'orientation'),0);
 assert.equal(throughGate(1,0,'wall'),0);
 
 // On the two v10 histories even the same level-4 Skyhawk has different velocity contracts.
-const sim=createSim({mode:'sortie',level:4,contractId:'velocity'});
+const sim=createSim({mode:'sortie',level:4,contractId:'velocity',profile:'standard'});
 for(let i=0;i<240;i++)sim.step(1/60,controls());
 const result=sim.result();
 function velocity(first:number, courseEdition:number) {

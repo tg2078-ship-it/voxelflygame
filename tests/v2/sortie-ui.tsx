@@ -39,7 +39,7 @@ check(deck.includes('재정비 구간') && deck.includes('1:45'), 'HUD displays 
 check(deck.includes('출격 진행') && deck.includes('aria-valuenow="75"'), 'Finite progress is exposed as elapsed seconds rather than an invented progress value');
 check(deck.includes('연속') && !/미정산|점 확정|회피 롤|f6-bank/.test(deck), 'Only the automatic chain is shown');
 const hyper = renderToStaticMarkup(<FlightDeck hud={{ ...hud, eRemaining: 10 }} ko hyper={<button>E</button>} onPause={() => {}}/>);
-check(hyper.includes('E 비행 중 · 출격 시계 멈춤') && hyper.includes('clock-held'), 'Hyper visually explains a stopped sortie clock');
+check(hyper.includes('곡예 비행 중 · 출격 시계 멈춤') && hyper.includes('clock-held'), 'Hyper visually explains a stopped sortie clock');
 check(!hyper.includes('f6-flow'), 'No inactive chain display during Hyper');
 const noSortie = renderToStaticMarkup(<FlightDeck hud={sim.hud(controls())} ko hyper={null} onPause={() => {}}/>);
 check(!noSortie.includes('sortie-flight-progress'), 'Endless HUD does not imply a finish timer');

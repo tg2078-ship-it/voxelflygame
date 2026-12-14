@@ -1,3 +1,4 @@
+import type { ThemeId } from './types';
 import { hash } from './data';
 import type { FlightSimulation } from './simulation';
 
@@ -7,9 +8,28 @@ export const FESTIVALS = {
     lantern: { ko:'풍등 축제', en:'Lantern night', action:'감속 통과', how:'Brake passes', prize:420 },
 };
 type Festival=keyof typeof FESTIVALS;
+export const REGIONAL_PRIZE=620;
+// Each local event signals a change of manoeuvre. The same steps drive
+// the cue, the formation beside the player and the pass judge.
+export const REGIONAL_FLIGHTS:Record<ThemeId,readonly [string,string,Festival,Festival,number]>={
+    coast:['갈매기 추월','Outrun the gulls','flock','meteor',0x63f7ee],
+    village:['종탑의 메아리','Belfry echo','lantern','flock',0xffc065],
+    city:['심야 급행','Midnight express','meteor','lantern',0x7aeeff],
+    ice:['빙벽 돌파','Icefall sprint','lantern','meteor',0xadf2ff],
+    desert:['모래시계','Hourglass','meteor','flock',0xfca74b],
+    forest:['숲의 숨결','Canopy drift','flock','lantern',0x97e48d],
+    aurora:['북극광을 따라','Polar lights','flock','meteor',0x93ffca],
+    farm:['풍차 사이로','Windmill gap','meteor','lantern',0xffd376],
+    korea:['단청 아래','Painted eaves','lantern','flock',0xff7662],
+    volcano:['용암 쇄도','Lava surge','lantern','meteor',0xff6b3e],
+    river:['물수제비','Skipping stones','meteor','flock',0xa0eeff],
+    landmark:['석탑의 그림자','Pagoda shadow','flock','lantern',0xf1bfff],
+    waterfall:['무지개 너머','Over the rainbow','lantern','meteor',0x63eaff],
+};
 type Stage='scheduled'|'telegraph'|'active'|'resolution';
 export interface SkyCue {
     id:Festival;
+    region?:ThemeId;
     stage:Stage;
     hits:number;
     seconds:number;
@@ -23,6 +43,7 @@ export class SkyDirector {
     private next=15;
     private serial=0;
     private last?:Festival;
+    private lastRegion?:ThemeId;
     private live?:Live;
     get current() {return this.live;}
     private cooldown(sim:FlightSimulation) {
@@ -49,12 +70,15 @@ export class SkyDirector {
         if(this.last) weights[this.last]=0;
         const roll=hash(sim.config.seed+509*++this.serial)*(weights.flock+weights.lantern+weights.meteor);
         const id=roll<weights.flock?'flock':roll<weights.flock+weights.meteor?'meteor':'lantern';
-        this.last=id;
-        this.live={id,stage:'scheduled',until:sim.time+.5,seconds:0,span,hits:0,lastGate:-1};
+        const region=this.lastRegion!==sim.theme?sim.theme:undefined;
+        this.lastRegion=region;
+        const opening=region?REGIONAL_FLIGHTS[region][2]:id;
+        this.last=opening;
+        this.live={id:opening,region,stage:'scheduled',until:sim.time+.5,seconds:0,span,hits:0,lastGate:-1};
     }
     step(sim:FlightSimulation) {
         const f=this.live;
-        if(sim.failed || sim.training || sim.eRemaining || sim.weather.kind==='storm') {
+        if(sim.failed || sim.training || sim.eRemaining || sim.weather.kind==='storm' || (f?.region && f.region!==sim.theme)) {
             if(f) this.cooldown(sim);
             return;
         }
@@ -78,13 +102,16 @@ export class SkyDirector {
         if(!f || f.stage!=='active' || time>=f.until || z<=f.lastGate) return 0;
         f.lastGate=z;
         if(!(f.id==='flock'?precision:f.id==='meteor'?boost:brake)) return 0;
-        if(++f.hits<2) return 0;
+        if(++f.hits<2){
+            if(f.region) f.id=REGIONAL_FLIGHTS[f.region][3];
+            return 0;
+        }
         f.stage='resolution'; f.until=time+2;
-        return FESTIVALS[f.id].prize;
+        return f.region?REGIONAL_PRIZE:FESTIVALS[f.id].prize;
     }
     hud():SkyCue|undefined {
         const f=this.live;
         if(!f || f.stage==='scheduled') return;
-        return {id:f.id,stage:f.stage,hits:f.hits,seconds:f.seconds};
+        return {id:f.id,region:f.region,stage:f.stage,hits:f.hits,seconds:f.seconds};
     }
 }

@@ -24,8 +24,7 @@
 .airrun-clear .classic-hangar .ops-launch-number { border-color: #27393640; color: #203934; }
 .airrun-clear .classic-hangar .ops-departure-title h2 { color: var(--airrun-paper); font-size: clamp(22px, 2.6vw, 34px); letter-spacing: -.045em; }
 .airrun-clear .classic-hangar .ops-mode-selector > button.selected,
-.airrun-clear .classic-hangar .ops-other-modes > button.selected,
-.airrun-clear .classic-hangar .ops-difficulty-selector > button.selected {
+.airrun-clear .classic-hangar .ops-other-modes > button.selected {
     border-color: #a6cdb66e;
     background: #315149;
     color: #eff6e9;

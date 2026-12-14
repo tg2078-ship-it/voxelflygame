@@ -25,7 +25,7 @@ function cross(sim: FlightSimulation, point: RoutePoint, risk = false) {
 // route fixture with no obstacles. Coin/ring events are isolated so that route
 // classification itself is measured.
 for (const seed of [13, 42, 731]) {
-    const sim = createSim({ seed });
+    const sim = createSim({ seed, profile:'standard' });
     const orientation = sim.encounters[0].route.filter(point => point.role === 'orientation');
     equal(orientation.length, 3, 'Procedural departure keeps three interactive control lessons');
     sim.effects.set('slow', 100);
@@ -46,7 +46,7 @@ for (const seed of [13, 42, 731]) {
 
 // Coincident tutorial ring/marker is one physical skill action, while both
 // ring and direction objectives can still observe that action.
-const lesson = createSim({ seed: 42 });
+const lesson = createSim({ seed: 42, profile:'standard' });
 const marker = lesson.encounters[0].route.find(point => point.role === 'orientation')!;
 lesson.nextStart = 1e9;
 lesson.pickups = lesson.pickups.filter(pickup => pickup.kind === 'ring' && Math.abs(pickup.z - marker.z) < .01);
@@ -60,7 +60,7 @@ equal(lesson.adventure.debrief().flowActions, 1, 'Coincident markers cannot manu
 
 // Approach, cross and depart at real simulation speed. The camera trails the aircraft.
 for (const seed of [13, 42, 731]) {
-    const early = createSim({ seed });
+    const early = createSim({ seed, profile:'standard' });
     const marker = early.encounters[0].route.find(point => point.role === 'orientation')!;
     early.nextStart = 1e9;
     early.pickups = early.pickups.filter(pickup => pickup.kind === 'ring' && Math.abs(pickup.z - marker.z) < .01);
@@ -80,7 +80,7 @@ for (const seed of [13, 42, 731]) {
 
 // Fly a string of measured passes in clear air. A miss or a rim crossing
 // breaks the sequence, and coincident scoring frames cannot repeat its payout.
-const series = createSim({ seed: 42 });
+const series = createSim({ seed: 42, profile:'standard' });
 series.nextStart = 1e9;
 series.pickups = [0, 0, 0, 7, 0, 5, 0].map((offset, index) => ({
     id: 900 + index, kind: 'ring', x: offset, y: 24, z: 2 + index * 3, radius: 6, collected: false, risk: true,
@@ -119,7 +119,7 @@ equal({ bonus: risk.bonus, narrow: risk.metrics.narrow, riskPaths: risk.metrics.
 // A steady hand is valid manual flying. The same flight distance must count
 // while boosting straight and while steering, without rewarding pointless wiggle.
 for (const steering of [0, .4]) {
-    const sim = createSim({ seed: 42 });
+    const sim = createSim({ seed: 42, profile:'standard' });
     sim.encounters = []; sim.obstacles = []; sim.pickups = []; sim.nextStart = 1e9;
     const input = controls(); input.boost = true; input.x = steering;
     for (let step = 0; step < 360; step++) sim.step(1 / 60, input);
@@ -128,7 +128,7 @@ for (const steering of [0, .4]) {
     if (steering === 0) equal(sim.adventure.debrief().controlDistance, 0, 'Straight-flight boost credit does not fabricate steering telemetry');
 }
 
-const hyper = createSim({ seed: 42 });
+const hyper = createSim({ seed: 42, profile:'standard' });
 hyper.z = 140; hyper.generate();
 check(hyper.activateE(), 'Real cinematic can activate in the available airspace');
 const input = controls(); input.boost = true;

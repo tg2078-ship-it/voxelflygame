@@ -30,7 +30,7 @@ for (const theme of THEMES) for (const seed of [13, 42, 731]) {
 for (const theme of ['coast', 'village', 'city']) { assert(summary[theme].shoulders >= 3 && summary[theme].maxHeight >= 30, `${theme} needs substantial flight-level structures`); checks++; }
 const run = createSim({ mode: 'sortie' }).result();
 assert.equal(run.courseEdition, COURSE_EDITION); checks++;
-const identity = { seed:42, plane:'skyhawk', level:1, difficulty:'standard', contractId:'precision' } as const;
+const identity = { seed:42, plane:'skyhawk', level:1, difficulty:'expert', contractId:'precision' } as const;
 const completed = { ...run, sortie: { ...run.sortie!, completed:true }, replay: { version:1 as const, samples: [[0,0,24,0,0] as [number,number,number,number,number]] } };
 assert.equal(personalRival([completed], identity), completed); checks++;
 assert.equal(personalRival([{ ...completed, courseEdition: undefined }], identity), undefined); checks++;
