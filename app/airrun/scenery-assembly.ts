@@ -5,6 +5,7 @@ import { canyon } from './scenery-canyon';
 import { woodland } from './scenery-woodland';
 import { farm } from './scenery-farm';
 import { palace } from './scenery-palace';
+import { aerodrome, clearArch } from './scenery-aerodrome';
 import { metro } from './scenery-city';
 import { oldTown } from './scenery-village';
 import { wharves } from './scenery-wharves';
@@ -59,6 +60,7 @@ export function fitScenery(root:T.Group,meta:AssetMeta,lod:number,clips:readonly
     const spec=exterior(meta.id);
     const row=anchors[meta.id]?.[lod];
     if(!spec || !row?.length)return 0;
+    if(meta.id==='kinetic_waypoint_arch')clearArch(root);
     retileWater(root,meta.id);
     if(lod<2)shapePalms(root,meta.id);
     const [palette,front,side,crown]=spec,tones=inks(palette);
@@ -86,7 +88,7 @@ export function fitScenery(root:T.Group,meta:AssetMeta,lod:number,clips:readonly
     if(profile)groups.set(hull,profile);
     const kit=new Joinery(root,groups,tones,meta,lod,hero);
     if(lod<2)shapeBoughs(root,kit);
-    const custom=lod<2 && (transport(kit) || grove(kit) || marine(kit) || publicSquares(kit) || wharves(kit) || oldTown(kit) || alpine(kit) || canyon(kit) || woodland(kit) || farm(kit) || palace(kit) || metro(kit));
+    const custom=lod<2 && (transport(kit) || grove(kit) || marine(kit) || publicSquares(kit) || wharves(kit) || oldTown(kit) || alpine(kit) || canyon(kit) || woodland(kit) || farm(kit) || palace(kit) || aerodrome(kit) || metro(kit));
     if(lod<2)fitNativeSupports(kit);
     const baseId=Array.from(meta.id).reduce((hash,c)=>(Math.imul(hash,31)+c.charCodeAt(0))>>>0,17);
     const normal=new T.Vector3(),across=new T.Vector3(),vertical=new T.Vector3();
