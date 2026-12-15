@@ -417,6 +417,8 @@ export interface Encounter {
     passed: Set<number>;
 }
 export interface AssetMeta {
+    /** On-demand native geometry in the gallery. Never promotes flight LODs. */
+    exhibit?: { file: string; bounds: AssetMeta['bounds'] };
     region?: ThemeId;
     sourceLods?: { lod0: 0 | 1; lod1: 1; lod2: 2; lod3: 3 };
     id: string;

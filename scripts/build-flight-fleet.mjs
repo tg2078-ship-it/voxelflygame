@@ -5,40 +5,43 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
+import { addWingCrest } from './airframe-crests.mjs';
 import { fitShell } from './airframe-surface.mjs';
+import { airframeProfile } from './airframe-profiles.mjs';
 import { makeRotor } from './airframe-blades.mjs';
 
 const catalog=JSON.parse(await readFile('public/models/catalog.json','utf8')).assets;
 const designs=[
+    ['cessna_skyhawk','#f1eee4','#be2938','#29394d','club','01',.09,['wheel spats', 'landing lights', 'steps']],
     // Hull paint, squadron colour, keyline, pattern, number, half-beam fitting limit, equipment.
-    ['dhc2_beaver','#eee5c9','#ad392d','#312e2d','expedition','27',.092,['mooring','portage','boarding']],
-    ['stearman_model_75','#f7bf39','#204e77','#fbebc7','heritage','75',.105,['radial','sight','bracing']],
-    ['pitts_s2c','#b62739','#fdf1d9','#283947','checker','26',.13,['racing','bracing','sight']],
-    ['extra_330lx','#f3eee1','#245d9c','#eb6734','flash','33',.13,['racing','louvers','fence']],
-    ['p51d_mustang','#b9c3c6','#a63930','#232d38','heritage','51',.11,['stacks','radiator','mirror']],
-    ['l39_albatros','#f0e3c6','#bb5635','#31526a','trainer','39',.135,['scoops','mirror','avionics']],
-    ['f16_fighting_falcon','#708395','#283c52','#f2a94d','sweep','16',.123,['petals','duct','mirror']],
-    ['bush_stol_tundra','#e4dfb8','#346653','#c67433','expedition','08',.105,['portage','boarding','baffles']],
-    ['amphibious_twin_float','#e5e7dc','#247d89','#e69a53','tide','42',.082,['mooring','boarding','radome']],
-    ['canard_pusher_scout','#faf1d9','#276877','#dd7143','flash','09',.092,['camera','avionics','fence']],
-    ['twin_boom_cargo_scout','#bac2a9','#466455','#eca246','freight','24',.103,['freight','boarding','louvers']],
-    ['twin_engine_commuter','#e9e7da','#355b80','#be7850','tide','62',.088,['stairs','radome','avionics']],
-    ['firefighting_flying_boat','#f3c346','#b9382e','#333c45','rescue','28',.079,['waterdoors','intakes','mooring']],
-    ['delta_interceptor_jet','#37505d','#a5d7ce','#ed9f48','sweep','07',.115,['doublejet','scoops','spine']],
-    ['forward_swept_test_jet','#e9ebe1','#a92e3c','#394d63','flash','29',.127,['doublejet','spine','mirror']],
-    ['autogyro_patrol','#f3cb60','#38545b','#c65635','expedition','12',.13,['camera','hoop','boarding']],
-    ['coaxial_utility_helicopter','#e3e4d1','#366b7b','#e2a342','freight','48',.112,['winch','intakes','steprail']],
-    ['rescue_helicopter','#e56635','#ece8ce','#314c5b','rescue','06',.093,['searchlight','winch','steprail']],
-    ['sailplane','#f2f1e8','#247f86','#d7573b','sweep','73',.054,['winglet','probe','avionics']],
-    ['heavy_transport','#b3baab','#52665b','#dfa853','freight','84',.076,['sponsons','freight','baffles']],
-    ['tiltrotor_rescue_vtol','#ece6cb','#c35236','#415865','rescue','52',.089,['searchlight','sponsons','intakes']],
+    ['dhc2_beaver','#eee5c9','#ad392d','#312e2d','expedition','27',.092,['canoe', 'saddle', 'mooring']],
+    ['stearman_model_75','#f7bf39','#204e77','#fbebc7','heritage','75',.105,['radial', 'bracing', 'exhaust stacks']],
+    ['pitts_s2c','#b62739','#fdf1d9','#283947','checker','26',.13,['cowling', 'bracing', 'wheel spats']],
+    ['extra_330lx','#f3eee1','#245d9c','#eb6734','flash','33',.13,['sighting frame', 'louvers', 'wheel spats']],
+    ['p51d_mustang','#bac9cd','#b52e29','#213349','sprint','51',.11,['heat exchanger', 'dorsal fillet', 'exhaust stacks']],
+    ['l39_albatros','#235b8e','#f3f2dc','#ff7230','trainer','39',.135,['side inlets', 'mirror', 'single exhaust']],
+    ['f16_fighting_falcon','#173756','#efb535','#ffefc6','arrow','16',.123,['shoulders', 'mirror', 'single exhaust']],
+    ['bush_stol_tundra','#e4dfb8','#346653','#c67433','expedition','08',.105,['tyres', 'work lights', 'cargo tray']],
+    ['amphibious_twin_float','#e5e7dc','#247d89','#e69a53','tide','42',.082,['pontoon', 'mooring', 'roof']],
+    ['canard_pusher_scout','#faf1d9','#276877','#dd7143','flash','09',.092,['camera', 'nose', 'wing fence']],
+    ['twin_boom_cargo_scout','#bac2a9','#466455','#eca246','freight','24',.103,['container', 'support frame', 'cargo locks']],
+    ['twin_engine_commuter','#e9e7da','#355b80','#be7850','tide','62',.088,['stairs', 'windows', 'nacelles']],
+    ['firefighting_flying_boat','#f3c346','#b9382e','#333c45','rescue','28',.079,['outriggers', 'float supports', 'scoop']],
+    ['delta_interceptor_jet','#234350','#79dad3','#ffb23e','kite','07',.115,['twin exhaust', 'intake', 'fin']],
+    ['forward_swept_test_jet','#f1eee4','#ca2f47','#283a58','comet','29',.127,['twin exhaust', 'strakes', 'mirror']],
+    ['autogyro_patrol','#f3cb60','#38545b','#c65635','expedition','12',.13,['camera', 'hoop', 'spats']],
+    ['coaxial_utility_helicopter','#e3e4d1','#366b7b','#e2a342','freight','48',.112,['winch', 'intakes', 'rails']],
+    ['rescue_helicopter','#e56635','#ece8ce','#314c5b','rescue','06',.093,['searchlight', 'winch', 'rescue basket']],
+    ['sailplane','#f2f1e8','#247f86','#d7573b','sweep','73',.054,['raised tips', 'canopy', 'probe']],
+    ['heavy_transport','#b3baab','#52665b','#dfa853','freight','84',.076,['nacelle collars', 'access panels', 'sponsons']],
+    ['tiltrotor_rescue_vtol','#ece6cb','#c35236','#415865','rescue','52',.089,['searchlight', 'sponsons', 'centre section']],
 ];
 const glyphs=['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001','111100111001111','111100111101111','111001010010010','111101111101111','111101111001111'];
 const vector=(x,y,z)=>new T.Vector3(x,y,z);
 globalThis.FileReader=class { readAsArrayBuffer(blob){blob.arrayBuffer().then(data=>{this.result=data;this.onloadend?.()});} };
 
 function buildParts(design,surface,fine){
-    const [id,base,accent,keyline,,number,,equipment]=design;
+    const [id,,accent,keyline,,number,,equipment]=design;
     const {min,max,size}=surface, [span,height,length]=size;
     const u=Math.min(1.55,Math.max(.65,length/10)), root=new T.Group();
     const groups={enamel:[],metal:[],glass:[],ink:[]};
@@ -69,25 +72,6 @@ function buildParts(design,surface,fine){
         const x=surface.side.sample(h.z,y) ?? h.width;
         return vector(sign*x,y,h.z);
     }
-    function hullPod(t,frac,sign,stations,col,group='enamel'){
-        // Cross-sections have a flat inboard flange with stepped outboard shoulders.
-        const p=mount(t,frac,sign), coords=[], rings=[];
-        for(const [dz,rise,radius] of stations){
-            const ring=[];
-            for(let i=0;i<10;i++){const a=2*Math.PI*i/10;ring.push(shift(p,sign*(radius*.52+radius*Math.cos(a)),rise+radius*.84*Math.sin(a),dz));}
-            rings.push(ring);
-        }
-        const tri=(a,b,c)=>{for(const v of sign>0?[a,b,c]:[a,c,b])coords.push(...v.toArray());};
-        for(let k=1;k<rings.length;k++)for(let j=0;j<10;j++){const n=(j+1)%10,A=rings[k-1],B=rings[k];tri(A[j],A[n],B[j]);tri(A[n],B[n],B[j]);}
-        for(let i=1;i<9;i++){tri(rings[0][0],rings[0][i+1],rings[0][i]);const end=rings.at(-1);tri(end[0],end[i],end[i+1]);}
-        const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(coords,3));g.computeVertexNormals();add(g,col,group);return p;
-    }
-    function ladder(sign,steps){
-        const p=mount(.43,.22,sign), lower=shift(p,sign*.25,-.32,0);
-        for(const dz of [-.38,.38])rod(shift(p,-sign*.06,.09,dz),shift(lower,0,0,dz),.028);
-        rod(shift(lower,0,0,-.45),shift(lower,0,0,.45),.041,hardware);
-        if(fine)for(let i=0;i<steps;i++)box(shift(lower,0,.022,(i/(steps-1)-.5)*.73),.09,.036,.045,keyline);
-    }
     function gills(t,sign,count){
         const p=mount(t,.56,sign);
         box(shift(p,sign*.025,0,0),.11,.29,.60,rubber);
@@ -96,28 +80,18 @@ function buildParts(design,surface,fine){
             rod(a,shift(a,0,.21,.047),.019,alloy);
         }
     }
-    function light(sign,big){
-        const p=mount(.275,.18,sign), tip=shift(p,sign*.23,-.29,-.12),r=big?.205:.14;
+    function light(sign){
+        const p=mount(.275,.18,sign), tip=shift(p,sign*.23,-.29,-.12),r=.14;
         rod(shift(p,-sign*.09,.08,0),tip,.054,hardware);
         rod(shift(tip,0,0,.11),shift(tip,0,-.045,-.13),r,hardware,'metal',r*.86);
-        rod(shift(tip,0,-.045,-.13),shift(tip,0,-.052,-.156),r*.78,big?'#fff0ad':'#75b4bf','glass');
+        rod(shift(tip,0,-.045,-.13),shift(tip,0,-.052,-.156),r*.78,'#75b4bf','glass');
         if(fine)rod(shift(tip,0,-.052,-.156),shift(tip,0,-.054,-.168),r*.37,'#dbf2eb','glass');
-    }
-    function fairing(t,sign,big){
-        hullPod(t,.28,sign,[[-.92,.01,.028],[-.58,.015,.21],[.28,.008,big?.32:.225],[.65,0,.18],[.89,0,.035]],base);
-        const p=mount(t,.28,sign);
-        if(fine)for(const z of [-.42,.12,.44])box(shift(p,sign*.28,.12,z),.055,.05,.065,keyline);
     }
     function crown(t){
         const h=surface.hull(t);return vector(0,surface.top.sample(0,h.z) ?? h.top,h.z);
     }
-    function antenna(t,slant){
-        const p=crown(t);
-        box(p,.13,.06,.25,hardware);
-        rod(p,shift(p,0,.32,slant),.052,base,'enamel',.022);
-    }
-    function exhaust(sign,multiple){
-        const count=multiple?6:3;
+    function exhaust(sign){
+        const count=6;
         for(let i=0;i<count;i++){
             const p=mount(.215+i*.012,.54,sign), end=shift(p,sign*.17,-.048,.08);
             rod(shift(p,-sign*.055,0,0),end,.068,'#8c6f59');rod(end,shift(end,sign*.012,-.005,.01),.044,rubber);
@@ -143,57 +117,19 @@ function buildParts(design,surface,fine){
             }
         }
     }
-    function equipmentKit(code){
-        for(const sign of [-1,1]){
-            const p=mount(.46,.37,sign);
-            switch(code){
-            case 'boarding': case 'stairs': case 'steprail': ladder(sign,code==='stairs'?8:4);break;
-            case 'freight': case 'portage': {
-                const large=code==='freight', t=large?.54:.48;
-                const pc=hullPod(t,.26,sign,[[-.81,0,.045],[-.63,0,.19],[.48,0,.19],[.7,0,.10],[.79,0,.035]],large?base:'#82664c');
-                for(const z of [-.43,.34])box(shift(pc,sign*.235,.015,z),.08,.27,.065,large?hardware:'#4d4336');
-                if(fine)for(const z of [-.40,.37])box(shift(pc,sign*.284,.012,z),.026,.08,.075,alloy);break; }
-            case 'waterdoors':case 'sponsons':fairing(code==='waterdoors'?.55:.47,sign,true);break;
-            case 'baffles':case 'louvers':case 'intakes':gills(code==='intakes'?.5:.26,sign,fine?7:3);break;
-            case 'scoops':case 'duct':case 'radiator':{
-                const pc=hullPod(code==='radiator'?.50:.395,.37,sign,[[-.55,0,.15],[-.40,0,.215],[.20,.01,.16],[.49,0,.03]],accent);
-                rod(shift(pc,sign*.092,0,-.55),shift(pc,sign*.092,0,-.566),.105,rubber);break;}
-            case 'stacks':case 'radial':exhaust(sign,code==='stacks');break;
-            case 'bracing':{
-                const chord=wingLine(.55);if(!chord)break;
-                const top=vector(sign*span*.275,chord.y-.07*u,chord.z), foot=shift(p,0,-.1,.05);
-                rod(foot,top,.019,hardware);if(fine)rod(shift(foot,0,0,.34),shift(top,0,0,-.26),.012,alloy);break;}
-            case 'mooring':{
-                const pc=mount(.34,.20,sign);for(let k=0;k<(fine?5:2);k++){
-                    const center=shift(pc,sign*.035,.0,(k-2)*.049);
-                    const g=new T.TorusGeometry(.132*u,.022*u,5,14);g.rotateY(Math.PI/2);add(g,'#ad8553','enamel',center);
-                }break;}
-            case 'winglet':case 'fence':{
-                const edge=wingLine(code==='winglet'?.94:.78);if(!edge)break;
-                const pt=vector(sign*edge.x,edge.y,edge.z);
-                rod(shift(pt,0,-.02,0),shift(pt,sign*.10,code==='winglet'?.38:.14,.12),.07,accent,'enamel',.025);break;}
-            case 'racing':{const pc=mount(.43,.42,sign);for(let i=0;i<3;i++)box(shift(pc,sign*.04,0,i*.11),.07,.17,.055,keyline);break;}
-            case 'radome':if(sign===1)light(sign,false);break;
-            case 'camera':case 'searchlight':if(sign===-1)light(sign,code==='searchlight');break;
-            case 'winch':if(sign===1){
-                const pc=mount(.44,.73,sign), tip=shift(pc,.34,.015,.08);
-                rod(shift(pc,-.08,0,-.22),tip,.05);rod(shift(pc,-.08,0,.26),tip,.05);
-                rod(shift(tip,0,0,-.17),shift(tip,0,0,.17),.145,accent,'enamel');
-                for(const z of [-.17,.17])rod(shift(tip,0,0,z-.02),shift(tip,0,0,z+.02),.17,hardware);
-                rod(tip,shift(tip,0,-.31,0),.016);box(shift(tip,0,-.32,0),.07,.085,.05,alloy);
-            }break;
-            case 'spine':case 'avionics':case 'probe':case 'hoop':case 'sight':case 'mirror':case 'petals':case 'doublejet':break;
-            default:throw Error('Unknown equipment '+code);
-            }
-        }
-        if(code==='spine'){
-            for(let i=0;i<8;i++){const p=crown(.49+i*.025);box(p,.32-.024*i,.18-i*.014,.38,base,'enamel');}
-        }else if(code==='hoop'||code==='sight'||code==='mirror'){
-            const p=crown(.30),rise=code==='hoop'?.21:.085;
-            for(const s of [-1,1])rod(shift(p,s*.10,0,0),shift(p,s*.065,rise,0),.017,hardware);
-            box(shift(p,0,rise,0),.17,.052,.04,code==='mirror'?alloy:keyline);
-        }else if(code==='avionics'||code==='probe')antenna(code==='probe'?.38:.55,code==='probe'?-.12:.16);
-        else if(code==='petals'||code==='doublejet')tailCone(code==='doublejet');
+    function hoist(){
+        const pc=mount(.44,.73,1), tip=shift(pc,.34,.015,.08);
+        rod(shift(pc,-.08,0,-.22),tip,.05);rod(shift(pc,-.08,0,.26),tip,.05);
+        rod(shift(tip,0,0,-.17),shift(tip,0,0,.17),.145,accent,'enamel');
+        for(const z of [-.17,.17])rod(shift(tip,0,0,z-.02),shift(tip,0,0,z+.02),.17,hardware);
+        rod(tip,shift(tip,0,-.31,0),.016);box(shift(tip,0,-.32,0),.07,.085,.05,alloy);
+    }
+    function brace(sign){
+        const chord=wingLine(.55);
+        if(!chord)return;
+        const top=vector(sign*span*.275,chord.y-.07*u,chord.z), foot=shift(mount(.46,.37,sign),0,-.1,.05);
+        rod(foot,top,.019,hardware);
+        if(fine)rod(shift(foot,0,0,.34),shift(top,0,0,-.26),.012,alloy);
     }
     function wingLine(fraction){
         const x=span*fraction*.5;
@@ -241,14 +177,31 @@ function buildParts(design,surface,fine){
         }
     }
     if(['rescue_helicopter','coaxial_utility_helicopter','heavy_transport','tiltrotor_rescue_vtol','firefighting_flying_boat','twin_engine_commuter'].includes(id))cockpitWindows();
-    for(const code of equipment)equipmentKit(code);
+    // Only use projected hull stations on aircraft with an uninterrupted
+    // centre section. Float, pontoon and wing hardware has measured anchors.
+    if(equipment.includes('mirror')){
+        const p=crown(.30);
+        for(const s of [-1,1])rod(shift(p,s*.10,0,0),shift(p,s*.065,.085,0),.017,hardware);
+        box(shift(p,0,.085,0),.17,.052,.04,alloy);
+    }
+    if(equipment.includes('winch'))hoist();
+    if(equipment.includes('twin exhaust'))tailCone(true);
+    if(equipment.includes('single exhaust'))tailCone(false);
+    if(id==='autogyro_patrol')light(-1);
+    for(const side of [-1,1]){
+        if(id==='extra_330lx')gills(.26,side,fine?7:3);
+        if(id==='pitts_s2c')brace(side);
+        if(id==='p51d_mustang'||id==='stearman_model_75')exhaust(side);
+    }
+    airframeProfile({design,surface,fine,add,wingLine});
 
     // Race numerals are individually projected onto the voxel steps. They stay
     // on the wing when viewed from the pilot's chase camera.
     if(!['autogyro_patrol','coaxial_utility_helicopter','rescue_helicopter'].includes(id)){
         const line=wingLine(.58);
         if(line){
-            const cell=Math.min(line.chord*.14,span*.022), vertices=[];
+            addWingCrest(id,line,surface.top,add,accent,keyline);
+            const cell=Math.min(line.chord*.128,span*.020), vertices=[];
             for(let digit=0;digit<2;digit++)for(let j=0;j<15;j++){
                 if(glyphs[Number(number[digit])][j]!=='1')continue;
                 const x=-line.x+(digit*4+j%3-3.5)*cell,z=line.z+(Math.floor(j/3)-2.5)*cell;

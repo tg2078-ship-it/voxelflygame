@@ -164,7 +164,7 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         placements.push(placement);
         return placement;
     };
-    const natural = (model: string) => /rock|cliff|arch|spire|pine|tree|peak|glacier|ice|bridge|gate|wall|dam|pylon|hay|fence|orchard/.test(model);
+    const natural = (model: string) => /sea_stacks|basalt|sea_cave|rock|cliff|arch|spire|pine|tree|peak|glacier|ice|bridge|gate|wall|dam|pylon|hay|fence|orchard/.test(model);
     const rooted = (model: string, x: number, z: number, scale: number, role: string, yaw = 0, foundation = true) => {
         const meta = catalog.byId.get(model)!;
         const group = model + ':' + x.toFixed(3) + ':' + z.toFixed(3);

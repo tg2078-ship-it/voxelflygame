@@ -7,6 +7,7 @@ import { AIRCRAFT } from '../../app/airrun/data';
 import { ModelLibrary, parkAircraft, poseAircraft } from '../../app/airrun/assets';
 import { assetUrl } from '../../app/airrun/asset-url';
 import { equipmentPath, setAirframeFinish } from '../../app/airrun/airframe-finish';
+import { finPaint } from '../../app/airrun/fin-paint';
 import fleet from '../../app/airrun/fleet-manifest.json';
 import { inspectionPoints } from '../../app/airrun/inspection';
 import { PositionLights } from '../../app/airrun/position-lights';
@@ -17,15 +18,28 @@ globalThis.fetch = async url => {
     try { return new Response(await fs.readFile(path.join('public',String(url).split('?')[0]))); }
     catch { return new Response(null,{status:404}); }
 };
-assert.equal(Object.keys(fleet).length,21);
+assert.equal(Object.keys(fleet).length,AIRCRAFT.length);
 const lib=new ModelLibrary();
 await lib.init(()=>{});
 const starter=await lib.load(AIRCRAFT[0].model,0);
-assert.equal(equipmentPath(AIRCRAFT[0].model,0),undefined);
-starter.scene.traverse(node=>{if(node instanceof T.Mesh)assert(!node.geometry.hasAttribute('airframeCoord'));});
+assert(equipmentPath(AIRCRAFT[0].model,0));
+assert.deepEqual(Object.keys(finPaint).sort(),Object.keys(fleet).sort());
+assert.equal(new Set(Object.values(finPaint).map(f=>f.rows.join(','))).size,22);
+assert.equal(fleet.cessna_skyhawk.pattern,'club');
+let originalPanels=0;
+starter.scene.traverse(node=>{
+    if(!(node instanceof T.Mesh) || node.material.name!=='E12_SHARED_SURFACE')return;
+    const shader={uniforms:{},vertexShader:'',fragmentShader:''} as T.WebGLProgramParametersWithUniforms;
+    node.material.onBeforeCompile(shader,{} as T.WebGLRenderer);
+    assert.equal(shader.uniforms.airStock.value,true);
+    assert.equal(shader.uniforms.airPattern.value,-1);
+    assert.equal(shader.uniforms.finMark.value,finPaint.cessna_skyhawk.rows);
+    originalPanels++;
+});
+assert(originalPanels>0);
 
 let levels=0, rigs=0, painted=0;
-for(const plane of AIRCRAFT.slice(1)){
+for(const plane of AIRCRAFT){
     const meta=catalog.get(plane.model)!;
     for(const lod of [0,2] as const){
         const kit=equipmentPath(plane.model,lod)!;
@@ -59,6 +73,22 @@ for(const plane of AIRCRAFT.slice(1)){
         });
         poseAircraft(instance,.137,.52,-.4,false,.3);
         for(const [pivot,rotation] of initial)assert(pivot.quaternion.angleTo(rotation)>.01,plane.id+' spinning shaft');
+        for(const [name,action] of instance.actions){
+            if (/door|ramp|scoop|airbrake/.test(name))assert(action.paused && action.time===0, name+' closed in flight');
+            if (name==='dorsal_airbrake_cycle') {
+                poseAircraft(instance,.5,.52,-.4,false,1,1);
+                assert.equal(action.time,action.getClip().duration*.5);
+            }
+            if (name.startsWith('elevon') || name.startsWith('rudder_') && name.endsWith('_cycle')) {
+                const hinge=instance.model.getObjectByName(name.replace('_cycle',''))!;
+                poseAircraft(instance,0,1,0,false,1);
+                const positive=hinge.quaternion.clone();
+                poseAircraft(instance,0,-1,0,false,1);
+                assert(positive.angleTo(hinge.quaternion)>.3,name+' responds in both directions');
+                poseAircraft(instance,0,-1,0,false,1);
+                assert(positive.angleTo(hinge.quaternion)>.3,name+' holds its angle at pause');
+            }
+        }
         const parts=instance.model.getObjectByName(plane.model+'_metal') as T.Mesh;
         assert(parts?.isMesh,plane.id+' fitted hardware');
         parts.geometry.computeBoundingBox();
@@ -71,7 +101,7 @@ for(const plane of AIRCRAFT.slice(1)){
         instance.dispose();lib.trim(2);levels++;
     }
 }
-assert(rigs>15 && painted>=levels);
+assert(rigs>15 && painted>=levels-2);
 lib.dispose();
 
 const fallback = new ModelLibrary();
@@ -85,4 +115,4 @@ assert(!flyable.model.getObjectByName(model + '_metal'));
 assert.deepEqual([...flyable.actions.keys()], catalog.get(model)!.animationsByLod!.lod0);
 flyable.dispose();
 fallback.dispose();
-console.log(JSON.stringify({airframes:21,detailLevels:levels,workingShafts:rigs,paintedSurfaces:painted,starterOriginal:true}));
+console.log(JSON.stringify({airframes:AIRCRAFT.length,detailLevels:levels,workingShafts:rigs,paintedSurfaces:painted,starterOriginal:true}));

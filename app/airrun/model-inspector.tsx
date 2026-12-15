@@ -1,82 +1,173 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { Pause, Play, Rotate3d } from 'lucide-react';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import type { ModelLibrary, ModelInstance } from './assets';
+import { ModelLibrary, parkAircraft, type ModelInstance } from './assets';
+import { frameExhibit, measureExhibit, nativeExhibit, type ExhibitAngle } from './exhibit';
 import { updateModelPose } from './model-pose';
 import type { AssetMeta } from './types';
 
+const views: [ExhibitAngle, string, string][] = [
+    ['perspective', '기본', '3/4'], ['front', '정면', 'Front'], ['profile', '측면', 'Side'], ['overhead', '위', 'Top'],
+];
+
 export function ModelInspector({ meta, library, ko, onActive }: { meta: AssetMeta; library: ModelLibrary; ko: boolean; onActive?: (active: boolean) => void }) {
-    const canvas = useRef<HTMLCanvasElement>(null), clock = useRef({ playing: true, time: 0, clip: '' });
-    const [status, setStatus] = useState('loading'), [error, setError] = useState(''), [playing, setPlaying] = useState(true), [time, setTime] = useState(0), [clip, setClip] = useState('');
+    const canvas = useRef<HTMLCanvasElement>(null);
+    const clock = useRef({ playing: true, time: 0, clip: '', spin: false, dirty: true });
+    const changeView = useRef<(angle: ExhibitAngle) => void>(() => {});
+    const [status, setStatus] = useState('loading'), [playing, setPlaying] = useState(true);
+    const [time, setTime] = useState(0), [clip, setClip] = useState(''), [spin, setSpin] = useState(false);
+    const [angle, setAngle] = useState<ExhibitAngle | null>('perspective');
     useEffect(() => {
         onActive?.(true);
-        let alive = true, raf = 0, instance: ModelInstance | null = null;
-        let renderer: T.WebGLRenderer;
+        let alive = true, raf = 0, instance: ModelInstance | null = null, measure: ReturnType<typeof measureExhibit> | null = null;
+        let renderer: T.WebGLRenderer, preset: ExhibitAngle | null = 'perspective';
         try { renderer = new T.WebGLRenderer({ canvas: canvas.current!, antialias: true, powerPreference: 'high-performance' }); }
-        catch (e) {
-            queueMicrotask(() => { if (alive) setError(String(e)); });
+        catch {
+            queueMicrotask(() => { if (alive) setStatus('error'); });
             return () => { alive = false; onActive?.(false); };
         }
+        const playback = clock.current;
+        const gallery = meta.exhibit ? new ModelLibrary() : library;
+        if (meta.exhibit) gallery.byId.set(meta.id, nativeExhibit(meta));
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); renderer.outputColorSpace = T.SRGBColorSpace;
-        renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
+        renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.04;
         renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
-        const scene = new T.Scene(); scene.background = new T.Color('#18252e');
+        const scene = new T.Scene(); scene.background = new T.Color('#1a2d3b');
         const pmrem = new T.PMREMGenerator(renderer), room = new RoomEnvironment(), environment = pmrem.fromScene(room, .04);
         scene.environment = environment.texture; room.dispose(); pmrem.dispose();
-        const camera = new T.PerspectiveCamera(38, 1, .02, 5000), controls = new OrbitControls(camera, renderer.domElement);
-        controls.enableDamping = true; controls.dampingFactor = .08;
-        const sun = new T.DirectionalLight('#fff0dc', 2.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .03;
-        const fill = new T.HemisphereLight('#c7e4f2', '#625449', 1.2);
-        const rim = new T.DirectionalLight('#a6d7ff', 1.5);
+        const camera = new T.PerspectiveCamera(32, 1, .01, 5000), controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true; controls.dampingFactor = .095; controls.autoRotateSpeed = .85;
+        controls.addEventListener('start', () => {
+            preset = null; setAngle(null); playback.spin = false; setSpin(false);
+        });
+        controls.addEventListener('change', () => { playback.dirty = true; });
+        const sun = new T.DirectionalLight('#fff2de', 2.35); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536);
+        const fill = new T.HemisphereLight('#d2e8ff', '#86715b', 1.2);
+        const rim = new T.DirectionalLight('#a6d7ff', 1.65);
         scene.add(sun, sun.target, fill, rim);
-        const floor = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshStandardMaterial({ color: '#25333c', roughness: .88 }));
+        const floor = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshStandardMaterial({ color: '#253846', roughness: .94 }));
         floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-        const resize = new ResizeObserver(() => { const box = renderer.domElement.getBoundingClientRect(); renderer.setSize(Math.max(1, box.width), Math.max(1, box.height), false); camera.aspect = box.width / Math.max(1, box.height); camera.updateProjectionMatrix(); });
-        resize.observe(renderer.domElement);
-        const install = (next: ModelInstance, fit: boolean) => {
+        const fit = () => {
+            if (!measure || !preset) return;
+            controls.enableDamping = false; controls.autoRotate = false; controls.update();
+            const target = frameExhibit(measure, camera, preset);
+            controls.target.copy(target); controls.enableDamping = true; controls.update();
+            playback.dirty = true;
+        };
+        changeView.current = view => {
+            playback.spin = false; setSpin(false);
+            preset = view; setAngle(view); fit();
+        };
+        const layout = () => {
+            const box = renderer.domElement.getBoundingClientRect();
+            const w = Math.max(1, box.width), h = Math.max(1, box.height);
+            renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+            playback.dirty = true; fit();
+        };
+        const resize = new ResizeObserver(layout); layout(); resize.observe(renderer.domElement);
+        const install = (next: ModelInstance) => {
             if (!alive) { next.dispose(); return; }
-            const previous = instance; instance = next;
-            scene.add(next.root); previous?.dispose();
-            updateModelPose(next.root);
-            if (!fit) return;
-            const box = new T.Box3().setFromObject(next.root, true), center = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
-            const radius = Math.max(1, size.length() * .5), aspect = camera.aspect;
-            const distance = radius / Math.sin(Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * Math.min(1, aspect))) * 1.08;
-            controls.target.copy(center); camera.position.copy(center).addScaledVector(new T.Vector3(.95, .54, -1.2).normalize(), distance);
-            controls.minDistance = Math.max(.15, radius * .2); controls.maxDistance = distance * 4;
-            camera.far = Math.max(1000, distance * 8); camera.updateProjectionMatrix();
-            floor.scale.setScalar(radius * 8); floor.position.set(center.x, box.min.y - .025, center.z);
+            let measured;
+            try {
+                if (next.meta.category === 'aircraft') parkAircraft(next);
+                next.mixer.setTime(playback.time);
+                measured = measureExhibit(next.root);
+            } catch (error) { next.dispose(); throw error; }
+            instance?.dispose(); instance = next; measure = measured; scene.add(next.root);
+            const box = measured.bounds, center = box.getCenter(new T.Vector3());
+            const radius = Math.max(.1, box.getSize(new T.Vector3()).length() * .5);
+            controls.minDistance = radius * .1; controls.maxDistance = radius * 48;
+            camera.near = radius * .002; camera.far = radius * 70; camera.updateProjectionMatrix();
+            floor.scale.setScalar(radius * 24); floor.position.set(center.x, box.min.y - radius * .001, center.z);
+            scene.fog = new T.Fog('#1a2d3b', radius * 5.8, radius * 13);
             sun.position.copy(center).add(new T.Vector3(-radius * 1.8, radius * 3, -radius)); sun.target.position.copy(center);
-            Object.assign(sun.shadow.camera, { left: -radius * 1.3, right: radius * 1.3, top: radius * 1.3, bottom: -radius * 1.3, near: .1, far: radius * 8 }); sun.shadow.camera.updateProjectionMatrix();
-            rim.position.copy(center).add(new T.Vector3(radius, radius, radius * 2)); controls.update();
+            sun.shadow.normalBias = radius * .0022;
+            Object.assign(sun.shadow.camera, { left: -radius * 1.25, right: radius * 1.25, top: radius * 1.25, bottom: -radius * 1.25, near: .01, far: radius * 8 });
+            sun.shadow.camera.updateProjectionMatrix();
+            rim.position.copy(center).add(new T.Vector3(radius, radius, radius * 2));
+            playback.dirty = true; fit();
         };
         let last = performance.now(), uiAt = last;
         const frame = (now: number) => {
             if (!alive) return;
             const dt = Math.min(.08, Math.max(0, (now - last) / 1000)); last = now;
-            if (clock.current.playing) clock.current.time += dt;
-            if (instance) {
-                for (const [name, action] of instance.actions) {
-                    const wanted = instance.meta.animations.some(c => c.name === name && c.autoplay) || name === clock.current.clip;
-                    if (wanted && !action.isRunning()) action.play(); else if (!wanted && action.isRunning()) action.stop();
+            controls.autoRotate = playback.spin;
+            if (playback.spin) preset = null;
+            controls.update(dt);
+            // A parked, paused exhibit should leave both GPUs idle.
+            const animate = instance && meta.moving && playback.playing;
+            if (animate) playback.time += dt;
+            if (playback.dirty || animate) {
+                if (instance && meta.moving) {
+                    for (const [name, action] of instance.actions) {
+                        const wanted = meta.animations.some(c => c.name === name && c.autoplay) || name === playback.clip;
+                        if (wanted && !action.isRunning()) action.play(); else if (!wanted && action.isRunning()) action.stop();
+                    }
+                    instance.mixer.setTime(playback.time); updateModelPose(instance.root);
+                    if (animate && now - uiAt > 100) { setTime(playback.time); uiAt = now; }
                 }
-                instance.mixer.setTime(clock.current.time); updateModelPose(instance.root);
+                floor.visible = camera.position.y >= floor.position.y;
+                if (scene.fog instanceof T.Fog) {
+                    const dist = controls.getDistance();
+                    scene.fog.near = dist + floor.scale.x * .06; scene.fog.far = dist + floor.scale.x * .4;
+                }
+                renderer.render(scene, camera); playback.dirty = false;
             }
-            controls.update(); renderer.render(scene, camera);
-            if (now - uiAt > 200) { setTime(clock.current.time); uiAt = now; }
             raf = requestAnimationFrame(frame);
         };
         raf = requestAnimationFrame(frame);
         void (async () => {
+            const hasMaster = !!meta.exhibit || (!!meta.exports.lod0 && meta.exports.lod0 !== meta.exports.lod1);
             try {
-                install(await library.instance(meta.id, 1), true); if (!alive) return; setStatus('detail');
-                if (meta.sourceLods?.lod0 !== 1) install(await library.instance(meta.id, 0), false); if (alive) setStatus('ready');
-            } catch (e) { if (alive) { setStatus(instance ? 'detail-error' : 'error'); setError(e instanceof Error ? e.message : String(e)); } }
+                try { install(await library.instance(meta.id, 1)); }
+                catch (error) { if (!hasMaster) throw error; }
+                if (!alive) return;
+                if (hasMaster) {
+                    setStatus('detail');
+                    install(await gallery.instance(meta.id, 0));
+                }
+                if (alive) setStatus(hasMaster || !meta.exports.lod0 ? 'ready' : 'standard');
+            } catch { if (alive) setStatus(instance ? 'detail-error' : 'error'); }
         })();
-        return () => { alive = false; cancelAnimationFrame(raf); resize.disconnect(); controls.dispose(); instance?.dispose(); floor.geometry.dispose(); floor.material.dispose(); sun.shadow.dispose(); environment.dispose(); renderer.dispose(); if (!renderer.domElement.isConnected) renderer.forceContextLoss(); scene.clear(); onActive?.(false); };
-    }, [meta.id, meta.sourceLods?.lod0, library, onActive]);
+        return () => {
+            alive = false; cancelAnimationFrame(raf); resize.disconnect(); controls.dispose(); instance?.dispose();
+            if (gallery !== library) gallery.dispose();
+            floor.geometry.dispose(); floor.material.dispose(); sun.shadow.dispose(); environment.dispose();
+            renderer.dispose(); if (!renderer.domElement.isConnected) renderer.forceContextLoss(); scene.clear(); onActive?.(false);
+        };
+    }, [meta, library, onActive]);
     const duration = clip ? meta.animations.find(c => c.name === clip)?.duration ?? 10 : Math.max(10, ...meta.animations.map(c => c.duration));
-    return <div className="model-inspector"><div className="inspector-viewport"><canvas ref={canvas} aria-label={meta.title + (ko ? ' 실시간 3D 모델' : ' live 3D model')}/><span className="inspector-edition">EDITION 12 · {status === 'ready' ? 'NATIVE LOD ' + (meta.sourceLods?.lod0 ?? 0) : status === 'loading' ? (ko ? '모델 준비 중' : 'LOADING') : (ko ? '상세 모델 준비 중' : 'REFINING')}</span><span className="inspector-help">{ko ? '드래그로 회전 · 스크롤로 확대' : 'DRAG TO ORBIT · SCROLL TO ZOOM'}</span></div>{error && <p role="status">{ko ? '모델을 불러오지 못했습니다. 다시 열어주세요. ' : 'Could not load the model. Reopen to retry. '}{error}</p>}<div className="inspector-playback"><button className="secondary compact" onClick={() => { clock.current.playing = !playing; setPlaying(!playing); }}>{playing ? (ko ? '일시정지' : 'PAUSE') : (ko ? '재생' : 'PLAY')}</button><select aria-label={ko ? '모델 동작' : 'Animation clip'} value={clip} onChange={e => { setClip(e.target.value); clock.current.clip = e.target.value; clock.current.time = 0; setTime(0); }}><option value="">{ko ? '기본 자동 동작' : 'DEFAULT MOTIONS'}</option>{meta.animations.map(c => <option value={c.name} key={c.name}>{c.name.replaceAll('_', ' ')}</option>)}</select><input type="range" min={0} max={duration} step={.01} value={time % duration} aria-label={ko ? '동작 시간' : 'Animation time'} onChange={e => { const t = +e.target.value; clock.current.time = t; clock.current.playing = false; setPlaying(false); setTime(t); }}/></div></div>;
+    const label = status === 'ready' ? (ko ? '정밀 모델' : 'FULL DETAIL')
+        : status === 'standard' ? (ko ? '비행 모델' : 'FLIGHT MODEL')
+        : status === 'loading' ? (ko ? '모델 준비 중' : 'LOADING')
+        : status === 'detail' ? (ko ? '세부 묘사 준비 중' : 'REFINING')
+        : status === 'detail-error' ? (ko ? '비행 모델 표시 중 · 정밀 파일을 불러오지 못했습니다' : 'DETAIL UNAVAILABLE · FLIGHT MODEL')
+        : (ko ? '모델을 열 수 없습니다. 다시 시도해 주세요.' : 'Unable to open model. Please retry.');
+    return <div className="model-inspector">
+        <div className="inspector-viewport">
+            <canvas ref={canvas} aria-label={meta.title + (ko ? ' 실시간 3D 모델' : ' live 3D model')}/>
+            <span className="inspector-edition" role="status">{label}</span>
+            <span className="inspector-help">{ko ? '드래그로 회전 · 두 손가락이나 휠로 확대' : 'DRAG TO ORBIT · PINCH OR SCROLL TO ZOOM'}</span>
+        </div>
+        <div className="inspector-views">
+            {views.map(([view, title, en]) => <button type="button" key={view} aria-pressed={angle === view} onClick={() => changeView.current(view)}>{ko ? title : en}</button>)}
+            <button type="button" aria-pressed={spin} onClick={() => { clock.current.spin = !spin; setSpin(!spin); setAngle(null); }}><Rotate3d size={15}/>{ko ? '회전' : 'Spin'}</button>
+        </div>
+        {meta.moving && <div className="inspector-playback">
+            <button className="secondary compact" onClick={() => { clock.current.playing = !playing; setPlaying(!playing); }} aria-label={playing ? (ko ? '일시정지' : 'Pause') : (ko ? '재생' : 'Play')}>{playing ? <Pause size={15}/> : <Play size={15}/>}</button>
+            <select aria-label={ko ? '모델 동작' : 'Animation clip'} value={clip} onChange={e => {
+                setClip(e.target.value); Object.assign(clock.current, { clip: e.target.value, time: 0, dirty: true }); setTime(0);
+            }}>
+                <option value="">{ko ? '자동 동작' : 'Default motions'}</option>
+                {meta.animations.map(c => <option value={c.name} key={c.name}>{c.name.replaceAll('_', ' ')}</option>)}
+            </select>
+            <input type="range" min={0} max={duration} step={.01} value={time % duration} aria-label={ko ? '동작 시간' : 'Animation time'} onChange={e => {
+                const t = Math.min(+e.target.value, Math.max(0, duration - .001));
+                Object.assign(clock.current, { time: t, playing: false, dirty: true }); setPlaying(false); setTime(t);
+            }}/>
+        </div>}
+    </div>;
 }

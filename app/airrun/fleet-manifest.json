@@ -1,4 +1,16 @@
 {
+  "cessna_skyhawk": {
+    "body": "#f1eee4",
+    "accent": "#be2938",
+    "trim": "#29394d",
+    "pattern": "club",
+    "number": "01",
+    "kits": [
+      "wheel spats",
+      "landing lights",
+      "steps"
+    ]
+  },
   "dhc2_beaver": {
     "body": "#eee5c9",
     "accent": "#ad392d",
@@ -6,9 +18,9 @@
     "pattern": "expedition",
     "number": "27",
     "kits": [
-      "mooring",
-      "portage",
-      "boarding"
+      "canoe",
+      "saddle",
+      "mooring"
     ]
   },
   "stearman_model_75": {
@@ -19,8 +31,8 @@
     "number": "75",
     "kits": [
       "radial",
-      "sight",
-      "bracing"
+      "bracing",
+      "exhaust stacks"
     ]
   },
   "pitts_s2c": {
@@ -30,9 +42,9 @@
     "pattern": "checker",
     "number": "26",
     "kits": [
-      "racing",
+      "cowling",
       "bracing",
-      "sight"
+      "wheel spats"
     ]
   },
   "extra_330lx": {
@@ -42,45 +54,45 @@
     "pattern": "flash",
     "number": "33",
     "kits": [
-      "racing",
+      "sighting frame",
       "louvers",
-      "fence"
+      "wheel spats"
     ]
   },
   "p51d_mustang": {
-    "body": "#b9c3c6",
-    "accent": "#a63930",
-    "trim": "#232d38",
-    "pattern": "heritage",
+    "body": "#bac9cd",
+    "accent": "#b52e29",
+    "trim": "#213349",
+    "pattern": "sprint",
     "number": "51",
     "kits": [
-      "stacks",
-      "radiator",
-      "mirror"
+      "heat exchanger",
+      "dorsal fillet",
+      "exhaust stacks"
     ]
   },
   "l39_albatros": {
-    "body": "#f0e3c6",
-    "accent": "#bb5635",
-    "trim": "#31526a",
+    "body": "#235b8e",
+    "accent": "#f3f2dc",
+    "trim": "#ff7230",
     "pattern": "trainer",
     "number": "39",
     "kits": [
-      "scoops",
+      "side inlets",
       "mirror",
-      "avionics"
+      "single exhaust"
     ]
   },
   "f16_fighting_falcon": {
-    "body": "#708395",
-    "accent": "#283c52",
-    "trim": "#f2a94d",
-    "pattern": "sweep",
+    "body": "#173756",
+    "accent": "#efb535",
+    "trim": "#ffefc6",
+    "pattern": "arrow",
     "number": "16",
     "kits": [
-      "petals",
-      "duct",
-      "mirror"
+      "shoulders",
+      "mirror",
+      "single exhaust"
     ]
   },
   "bush_stol_tundra": {
@@ -90,9 +102,9 @@
     "pattern": "expedition",
     "number": "08",
     "kits": [
-      "portage",
-      "boarding",
-      "baffles"
+      "tyres",
+      "work lights",
+      "cargo tray"
     ]
   },
   "amphibious_twin_float": {
@@ -102,9 +114,9 @@
     "pattern": "tide",
     "number": "42",
     "kits": [
+      "pontoon",
       "mooring",
-      "boarding",
-      "radome"
+      "roof"
     ]
   },
   "canard_pusher_scout": {
@@ -115,8 +127,8 @@
     "number": "09",
     "kits": [
       "camera",
-      "avionics",
-      "fence"
+      "nose",
+      "wing fence"
     ]
   },
   "twin_boom_cargo_scout": {
@@ -126,9 +138,9 @@
     "pattern": "freight",
     "number": "24",
     "kits": [
-      "freight",
-      "boarding",
-      "louvers"
+      "container",
+      "support frame",
+      "cargo locks"
     ]
   },
   "twin_engine_commuter": {
@@ -139,8 +151,8 @@
     "number": "62",
     "kits": [
       "stairs",
-      "radome",
-      "avionics"
+      "windows",
+      "nacelles"
     ]
   },
   "firefighting_flying_boat": {
@@ -150,32 +162,32 @@
     "pattern": "rescue",
     "number": "28",
     "kits": [
-      "waterdoors",
-      "intakes",
-      "mooring"
+      "outriggers",
+      "float supports",
+      "scoop"
     ]
   },
   "delta_interceptor_jet": {
-    "body": "#37505d",
-    "accent": "#a5d7ce",
-    "trim": "#ed9f48",
-    "pattern": "sweep",
+    "body": "#234350",
+    "accent": "#79dad3",
+    "trim": "#ffb23e",
+    "pattern": "kite",
     "number": "07",
     "kits": [
-      "doublejet",
-      "scoops",
-      "spine"
+      "twin exhaust",
+      "intake",
+      "fin"
     ]
   },
   "forward_swept_test_jet": {
-    "body": "#e9ebe1",
-    "accent": "#a92e3c",
-    "trim": "#394d63",
-    "pattern": "flash",
+    "body": "#f1eee4",
+    "accent": "#ca2f47",
+    "trim": "#283a58",
+    "pattern": "comet",
     "number": "29",
     "kits": [
-      "doublejet",
-      "spine",
+      "twin exhaust",
+      "strakes",
       "mirror"
     ]
   },
@@ -188,7 +200,7 @@
     "kits": [
       "camera",
       "hoop",
-      "boarding"
+      "spats"
     ]
   },
   "coaxial_utility_helicopter": {
@@ -200,7 +212,7 @@
     "kits": [
       "winch",
       "intakes",
-      "steprail"
+      "rails"
     ]
   },
   "rescue_helicopter": {
@@ -212,7 +224,7 @@
     "kits": [
       "searchlight",
       "winch",
-      "steprail"
+      "rescue basket"
     ]
   },
   "sailplane": {
@@ -222,9 +234,9 @@
     "pattern": "sweep",
     "number": "73",
     "kits": [
-      "winglet",
-      "probe",
-      "avionics"
+      "raised tips",
+      "canopy",
+      "probe"
     ]
   },
   "heavy_transport": {
@@ -234,9 +246,9 @@
     "pattern": "freight",
     "number": "84",
     "kits": [
-      "sponsons",
-      "freight",
-      "baffles"
+      "nacelle collars",
+      "access panels",
+      "sponsons"
     ]
   },
   "tiltrotor_rescue_vtol": {
@@ -248,7 +260,7 @@
     "kits": [
       "searchlight",
       "sponsons",
-      "intakes"
+      "centre section"
     ]
   }
 }

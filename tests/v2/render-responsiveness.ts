@@ -155,14 +155,19 @@ const nativeBytes = (id: string) => {
 };
 try {
     globalThis.fetch = async url => { const bytes = fs.readFileSync(path.join('public', String(url).split('?')[0])); return new Response(bytes); };
-    const library = new ModelLibrary(), loaded: string[] = [];
-    library.download = async (_url, id) => { loaded.push(id); return new Uint8Array([0]); };
+    const library = new ModelLibrary(), loaded: string[] = [], equipment: string[] = [];
+    library.download = async (url, id) => {
+        if(url.startsWith('/flight-fleet/'))equipment.push(url.split('?')[0]);
+        else loaded.push(id);
+        return new Uint8Array([0]);
+    };
     library.loader.parseAsync = async () => ({ scene: new T.Group(), animations: [] }) as unknown as GLTF;
     library.loadProxy = async id => { library.proxies.set(id, { id, static: [], dynamic: [] } as never); };
     await library.init(() => {});
     check(library.byId.size === 431, 'Startup optimization preserves all 403 supplied, 4 traffic, and 24 diorama catalogue entries');
     check(loaded.length === 3 && loaded.includes('cessna_skyhawk') && !loaded.includes('lighthouse'), 'Only aircraft and actual native airport props block initial entry');
-    originalStartupBytes = oldStartup.reduce((sum, id) => sum + nativeBytes(id), 0); startupBytes = loaded.reduce((sum, id) => sum + nativeBytes(id), 0);
+    check(equipment.length===1 && equipment[0]==='/flight-fleet/cessna_skyhawk.glb.gz','Only the starter aircraft gets equipment at startup');
+    originalStartupBytes = oldStartup.reduce((sum, id) => sum + nativeBytes(id), 0); startupBytes = loaded.reduce((sum, id) => sum + nativeBytes(id), 0) + fs.statSync(path.join('public',equipment[0])).size;
     check(startupBytes < originalStartupBytes, 'Unrelated coast geometry and collision bytes move out of the entry path');
     const flight = createSim({ catalog: library.byId, proxies: library.proxies }), stream = new FlightStream(library); await stream.prepare(flight);
     check(flightDeckAssets('coast', 0, library.byId).every(id => library.ready(id)), 'Actual first-flight base geometry and collision data remain ready before takeoff');

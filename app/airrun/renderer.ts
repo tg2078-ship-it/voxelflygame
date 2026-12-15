@@ -68,6 +68,7 @@ export class AirrunRenderer {
     bloom: UnrealBloomPass;
     grade: ShaderPass;
     smaa: SMAAPass;
+    private output = new OutputPass();
     sun: T.DirectionalLight;
     hemi: T.HemisphereLight;
     headlight: T.SpotLight;
@@ -80,6 +81,7 @@ export class AirrunRenderer {
     plane: ModelInstance | null = null;
     planeId = '';
     planeRequest = '';
+    private planeTarget = '';
     planeLoad: Promise<void> | null = null;
     planeGeneration = 0;
     private sleigh?:Sleigh;
@@ -201,6 +203,7 @@ export class AirrunRenderer {
     private chase?: T.Vector3;
     private surfaceX = 0;
     private surfaceY = 0;
+    private brakeDeflection = 0;
     flightCameraReady = false;
     flightOffset: number = DEPARTURE.flightOffset;
     constructor(canvas: HTMLCanvasElement) {
@@ -252,7 +255,7 @@ export class AirrunRenderer {
         this.smaa = new SMAAPass();
         // Three r186 SMAA expects linear-sRGB input, before output conversion.
         this.composer.addPass(this.smaa);
-        this.composer.addPass(new OutputPass());
+        this.composer.addPass(this.output);
         this.camera.position.set(30, 15, -52);
         this.camera.lookAt(0, 7, -12);
         this.bind();
@@ -469,23 +472,28 @@ export class AirrunRenderer {
     }
     zoom(amount: number) { this.orbit.zoom = clamp(this.orbit.zoom + amount, .78, 1.22); }
     selectPlane(id: string, force = false): Promise<void> {
-        if (this.planeRequest === id && this.planeLoad)
+        const s=useAirrun.getState();
+        const compact=!!this.sim && s.phase!=='hangar' && s.save.settings.quality==='balanced';
+        const target=id+(compact?':flight':':inspection');
+        if (this.planeRequest === target && this.planeLoad)
             return this.planeLoad;
-        const promise = this.loadAircraft(id, force);
+        const promise = this.loadAircraft(id, target, compact, force);
         this.planeLoad = promise;
         return promise;
     }
-    private async loadAircraft(id: string, force = false) {
-        if (this.planeId.startsWith(id + ':') || this.planeRequest === id || !force && performance.now() < this.selectionRetryAt)
+    private async loadAircraft(id: string, target:string, compact:boolean, force = false) {
+        if (this.planeTarget === target && !this.planeRequest || !force && performance.now() < this.selectionRetryAt)
             return;
         const request = ++this.planeGeneration;
-        this.planeRequest = id;
+        this.planeRequest = target;
         this.modelLoading = true;
         useAirrun.setState({ modelBusy: true });
         const aircraft = AIRCRAFT.find(p => p.id === id) ?? AIRCRAFT[0];
         let instance: ModelInstance | null = null, lastError: unknown;
         try {
-            for (const lod of [0, 1, 2] as const) {
+            // All 22 aircraft retain their moving parts at LOD1. The close-up
+            // inspection rig is restored in the hangar, without changing physics.
+            for (const lod of compact ? [1,0,2] as const : [0,1,2] as const) {
                 if (!force && !this.library.canRequest(aircraft.model, lod))
                     continue;
                 try {
@@ -507,6 +515,7 @@ export class AirrunRenderer {
             this.insignia?.dispose();
             this.plane?.dispose();
             this.plane = instance;
+            this.planeTarget = target;
             this.planeRoot.add(instance.root);
             parkAircraft(instance);
             this.silhouette = inspectionPoints(instance.root);
@@ -724,7 +733,17 @@ export class AirrunRenderer {
             target.samples = count;
             target.dispose();
         }
-        this.smaa.enabled = count === 0;
+        // On balanced devices one pass handles edge filtering, light spill,
+        // grading and output conversion. The other presets keep full bloom and
+        // use SMAA only when half-float multisampling is unavailable.
+        const fast=s.quality==='balanced';
+        this.bloom.enabled=!fast;
+        this.smaa.enabled=!fast && count===0;
+        if (this.output && this.output.enabled===fast) {
+            this.output.enabled=!fast;
+            this.grade.material.defines=fast?{ AIRRUN_COMPOSITE:1 }:{};
+            this.grade.material.needsUpdate=true;
+        }
         this.lastCloud = -1;
         this.pixelScale = renderPixelRatio(s, devicePixelRatio);
         this.renderer.setPixelRatio(this.pixelScale);
@@ -989,8 +1008,13 @@ export class AirrunRenderer {
             const airborne = running ? 1 : takingOff ? smooth((this.takeoffTime - 1.5) / 2) : 0;
             this.plane.model.position.y = mix(this.plane.parkedOffsetY ?? 0, -centreY, airborne);
             this.plane.model.rotation.x = (this.plane.meta.groundRotationX ?? 0) * (1 - airborne);
-            this.gearRetraction = damp(this.gearRetraction, running || takingOff && this.takeoffTime > 2.7 ? 1 : 0, 1.8, dt);
-            poseAircraft(this.plane, s.phase === 'paused' || s.phase === 'preflight' ? 0 : live ? dt * (sim?.effects.has('slow') ? .65 : 1) : dt * .45, running ? this.surfaceX : 0, running ? this.surfaceY : 0, !running && !takingOff, this.gearRetraction);
+            const poseTime = s.phase === 'paused' || s.phase === 'preflight' ? 0 : dt;
+            const controls = pad.mix(input, s.save.settings.invertPitch);
+            this.gearRetraction = damp(this.gearRetraction, running || takingOff && this.takeoffTime > 2.7 ? 1 : 0, 1.8, poseTime);
+            this.brakeDeflection = damp(this.brakeDeflection, running && controls.brake && !controls.boost ? 1 : 0, 8, poseTime);
+            poseAircraft(this.plane, poseTime * (live ? sim?.effects.has('slow') ? .65 : 1 : .45),
+                running ? this.surfaceX : 0, running ? this.surfaceY : 0, !running && !takingOff,
+                this.gearRetraction, this.brakeDeflection, sim?.boost ?? 0);
         }
         const maintenanceAge = (performance.now() - s.maintenanceAt) / 1000;
         if (this.plane)
@@ -1245,7 +1269,7 @@ export class AirrunRenderer {
         if (sim)
             this.clouds.mesh.position.z += this.flightOffset;
         this.library.flightLensClearance.value = sim ? 3.8 : 0;
-        this.library.environment(w.wet, w.night);
+        this.library.environment(w.wet, w.night, sim?.config.settings.reducedMotion ? 0 : displayTime);
         this.renderer.toneMappingExposure = sim ? mix(.96, 1.05, w.night) : .98;
         this.grade.uniforms.uSpeed.value = sim ? Math.min(1, (sim.speed - 40) / 140) : 0;
         this.grade.uniforms.uBoost.value = sim?.boost ?? 0;
@@ -1287,7 +1311,14 @@ export class AirrunRenderer {
         this.render(ms / 1000);
         this.needsPresentation = false;
     }
-    render(time: number) { const began = performance.now(); this.grade.uniforms.uTime.value = time; this.renderer.info.reset(); this.composer.render(); this.lastRenderMilliseconds = performance.now() - began; }
+    render(time: number) {
+        const began = performance.now();
+        this.world?.prepareView(this.camera);
+        this.grade.uniforms.uTime.value = time;
+        this.renderer.info.reset();
+        this.composer.render();
+        this.lastRenderMilliseconds = performance.now() - began;
+    }
     captureDiscovery() {
         if (!this.sim || this.scrubSaving)
             return;

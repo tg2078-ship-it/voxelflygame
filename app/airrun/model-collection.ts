@@ -95,7 +95,7 @@ export function populateThemeCollection(encounter: Encounter, catalog: Map<strin
     for (const meta of deck) {
         if (present.has(meta.id)) continue;
         if (count >= 4) break;
-        const natural = /rock|cliff|arch|tree|pine|ice|glacier|peak|mesa|spire|boulder|cactus/.test(meta.id);
+        const natural = /sea_stacks|basalt|sea_cave|rock|cliff|arch|tree|pine|ice|glacier|peak|mesa|spire|boulder|cactus/.test(meta.id);
         const flying = /airship|blimp|balloon|banner_plane|bird|drone/.test(meta.id);
         const vessel = isWatercraft(meta.id);
         const variation = .82 + hash(seed + encounter.start + meta.id.length * 271) * .36;

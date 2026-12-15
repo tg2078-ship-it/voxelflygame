@@ -1,3 +1,6 @@
+import { Canopy, hasCanopy } from './canopy';
+import { DistantMeshes, distantSilhouette } from './distant-mesh';
+import { ViewInstances } from './view-instances';
 import { SkywayView } from './skyway-view';
 import { terrainElevation, tileElevation, type TerrainEdges } from './world-ground';
 import * as T from 'three';
@@ -32,6 +35,7 @@ interface Batch {
     meshes: T.InstancedMesh[];
     capacity: number;
     placements: Placement[];
+    instances: ViewInstances;
 }
 interface Chunk {
     index: number;
@@ -42,6 +46,10 @@ interface Chunk {
 }
 export class WorldView {
     root = new T.Group();
+    private canopy = new Canopy(this.root);
+    private clip = new T.Matrix4();
+    private frustum = new T.Frustum();
+    private offset = new T.Vector3();
     advertSlots = new Map<string, AdSlot>();
     chunks = new Map<number, Chunk>();
     terrain = new TerrainBuilder();
@@ -81,7 +89,8 @@ export class WorldView {
     disposed = false;
     beacons: BeaconFX;
     private skyway?:SkywayView;
-    constructor(scene: T.Scene, catalog: ModelLibrary) { this.scene = scene; this.catalog = catalog; this.stream = new FlightStream(catalog); scene.add(this.root); this.beacons = new BeaconFX(this.root); }
+    private skyline:DistantMeshes;
+    constructor(scene: T.Scene, catalog: ModelLibrary) { this.scene = scene; this.catalog = catalog; this.skyline=new DistantMeshes(catalog,()=>{this.dirty=true;}); this.stream = new FlightStream(catalog); scene.add(this.root); this.beacons = new BeaconFX(this.root); }
     canObstructCamera(obstacle: Obstacle) {
         const p = obstacle.home ?? obstacle.position;
         const key=this.placementKey({model:obstacle.model,x:p.x,z:p.z} as Placement);
@@ -105,6 +114,7 @@ export class WorldView {
         for (const batch of this.batches.values()) if (batch.root.visible && batch.meshes.length)
             for (const p of batch.placements) visible.add(this.placementKey(p));
         for (const key of this.animated.keys()) visible.add(key);
+        for (const p of this.modelPlacements) if (hasCanopy(p)) visible.add(this.placementKey(p));
         for (const key of visible) {
             const p = this.placementByKey.get(key); if (!p) continue;
             // A static fallback cannot represent the moving parts of a rig.
@@ -275,6 +285,7 @@ export class WorldView {
             this.lastBuildClock = performance.now();
             this.dirty = this.deferredCompile;
         }
+        this.canopy.update(sim.z-this.origin, sim.config.settings.reducedMotion ? 0 : motionTime, sim.weather.wind);
         for (const batch of this.batches.values())
             batch.root.position.z = sim.z - this.origin;
         for (const [key, instance] of this.animated) {
@@ -300,10 +311,7 @@ export class WorldView {
                 object.rotation.set(0, p.yaw, 0);
                 object.scale.set(p.sx, p.sy, p.sz);
                 object.updateMatrix();
-                for (const m of batch.meshes) {
-                    m.setMatrixAt(i, object.matrix);
-                    m.instanceMatrix.needsUpdate = true;
-                }
+                batch.instances.set(i,object.matrix);
             }
         }
         for (const p of this.modelPlacements) {
@@ -343,6 +351,7 @@ export class WorldView {
     rebuild(sim: FlightSimulation, quality: string) {
         const placements = [...sim.encounters.flatMap(e => e.placements), ...[...this.chunks.values()].flatMap(c => c.props)].filter(p => p.z > sim.z - 160 && p.z < sim.z + flightHorizon(sim.speed, this.quality) + 50);
         this.modelPlacements = placements;
+        this.canopy.rebuild(placements,this.catalog.byId,this.origin);
         this.placementByKey = new Map(placements.map(p => [this.placementKey(p), p]));
         const physicalModels = new Set(sim.encounters.flatMap(e => e.placements).filter(p => p.collision).map(p => p.model));
         void this.catalog.ensureProxies([...physicalModels]).catch(() => {});
@@ -352,6 +361,7 @@ export class WorldView {
         let animatedCount = 0, animatedDraws = 0, heroTriangles = 0;
         const focus = { x: sim.x, y: sim.y, z: sim.z, speed: sim.speed, span: sim.plane.span };
         const ranked = placements.flatMap(p => {
+            if(hasCanopy(p)) return [];
             const meta = this.catalog.byId.get(p.model);
             if (!meta) return [];
             const dist = p.z - sim.z;
@@ -449,7 +459,18 @@ export class WorldView {
             const effective = this.catalog.cache.has(requested) ? lod : ([compatibleModelLOD(meta, 2), compatibleModelLOD(meta, 1), highestLOD] as const).find(level => this.catalog.cache.has(this.catalog.cacheKey(p.model, level))) ?? null;
             if (effective === null)
                 continue;
-            const groupKey = p.model + ':' + effective;
+            let groupKey = p.model + ':' + effective;
+            // Use a separate identity so near and distant copies can coexist.
+            // Keep the original GLBs for animation and collision readiness.
+            if(!hero && !animated && !safetyMotion && dist>0 &&
+                distantSilhouette(meta,p,effective,dist,sim.speed,this.quality)){
+                const horizonKey=p.model+':4';
+                if(!this.compiled.has(horizonKey)){
+                    const geometry=this.skyline.geometry(meta);
+                    if(geometry)this.compiled.set(horizonKey,[{geometry,material:this.skyline.material}]);
+                }
+                if(this.compiled.has(horizonKey))groupKey=horizonKey;
+            }
             this.lastUsed.set(groupKey, sim.time);
             const list = grouped.get(groupKey) ?? [];
             list.push(p);
@@ -474,13 +495,13 @@ export class WorldView {
                 for (const c of this.compiled.get(key) ?? [])
                     c.geometry.dispose();
                 this.compiled.delete(key);
-                this.catalog.release(key);
+                if(!key.endsWith(':4'))this.catalog.release(key);
                 this.lastUsed.delete(key);
             }
         for (const [key, compiled] of this.compiled) {
             const id = key.slice(0, key.lastIndexOf(':'));
             if (!this.batches.has(key) && !this.warmups.has(id) && sim.time - (this.lastUsed.get(key) ?? 0) > 5) {
-                compiled.forEach(part => part.geometry.dispose()); this.compiled.delete(key); this.catalog.release(key); this.lastUsed.delete(key);
+                compiled.forEach(part => part.geometry.dispose()); this.compiled.delete(key); if(!key.endsWith(':4'))this.catalog.release(key); this.lastUsed.delete(key);
             }
         }
         for (const [key, work] of this.compileWork) {
@@ -503,13 +524,13 @@ export class WorldView {
             if (this.catalog.cache.has(key) && this.compile(id, 0)) this.warmups.delete(id);
         }
         for (const [key, ps] of grouped) {
-            const split = key.lastIndexOf(':'), id = key.slice(0, split), lod = +key.slice(split + 1) as 0 | 1 | 2 | 3;
+            const split = key.lastIndexOf(':'), id = key.slice(0, split), lod = +key.slice(split + 1) as 0 | 1 | 2 | 3 | 4;
             let drawKey = key;
-            let compiled = this.compile(id, lod, lod === 0 && ps.some(p => heroPlacements.has(p)));
+            let compiled = lod===4 ? this.compiled.get(key) : this.compile(id, lod, lod === 0 && ps.some(p => heroPlacements.has(p)));
             if (!compiled) {
                 // Keep the previous compatible silhouette while a noncritical LOD
                 // waits for its compile slot. Rebase its matrices too; never blink out.
-                const oldKey = [...this.batches.keys()].find(candidate => candidate.startsWith(id + ':') && !grouped.has(candidate) && compatibleModelLOD(this.catalog.byId.get(id)!, +candidate.slice(candidate.lastIndexOf(':') + 1) as 0 | 1 | 2 | 3) === +candidate.slice(candidate.lastIndexOf(':') + 1));
+                const oldKey = [...this.batches.keys()].find(candidate => candidate.startsWith(id + ':') && !candidate.endsWith(':4') && !grouped.has(candidate) && compatibleModelLOD(this.catalog.byId.get(id)!, +candidate.slice(candidate.lastIndexOf(':') + 1) as 0 | 1 | 2 | 3) === +candidate.slice(candidate.lastIndexOf(':') + 1));
                 if (!oldKey) continue;
                 drawKey = oldKey; compiled = this.compiled.get(oldKey)!;
             }
@@ -523,13 +544,13 @@ export class WorldView {
                 }
                 const capacity = Math.max(8, Math.ceil(ps.length / 8) * 8), root = new T.Group();
                 const meshes = compiled.map(c => { const mesh = new T.InstancedMesh(c.geometry, c.material, capacity); mesh.castShadow = quality !== 'balanced' && lod < 2; mesh.receiveShadow = true; mesh.frustumCulled = true; root.add(mesh); return mesh; });
-                batch = { root, meshes, capacity, placements: ps };
+                batch = { root, meshes, capacity, placements: ps, instances:new ViewInstances(meshes,capacity) };
                 this.batches.set(drawKey, batch);
                 this.root.add(root);
             }
             batch.root.visible = true;
             batch.placements = ps;
-            const drawLod=Number(drawKey.slice(-1)) as ModelInstance['lod'];
+            const drawLod=drawKey.endsWith(':4') ? 0 : Number(drawKey.slice(-1)) as ModelInstance['lod'];
             for (let i = 0; i < ps.length; i++) {
                 const p = ps[i];
                 const pose = this.placementPose(p, sim, sim.motionTime, drawLod);
@@ -537,16 +558,22 @@ export class WorldView {
                 object.rotation.set(0, p.yaw, 0);
                 object.scale.set(p.sx, p.sy, p.sz);
                 object.updateMatrix();
-                for (const m of batch.meshes)
-                    m.setMatrixAt(i, object.matrix);
+                batch.instances.set(i,object.matrix);
             }
-            for (const m of batch.meshes) {
-                m.count = ps.length;
-                m.instanceMatrix.needsUpdate = true;
-                m.computeBoundingSphere();
-            }
+            batch.instances.submit(ps.length,this.offset);
         }
         this.syncPresented(sim);
+    }
+    prepareView(camera:T.Camera) {
+        if(!this.root.visible || this.skyway) return;
+        camera.updateMatrixWorld();
+        this.frustum.setFromProjectionMatrix(this.clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+        for(const batch of this.batches.values()) if(batch.root.visible) {
+            this.offset.addVectors(this.root.position,batch.root.position);
+            // Offscreen casters must remain in the directional-light pass.
+            const clip=this.quality==='balanced'||!batch.meshes[0]?.castShadow;
+            batch.instances.submit(batch.placements.length,this.offset,clip?this.frustum:undefined);
+        }
     }
     rewind() {
         // The same seed can reuse geometry. Visibility, flight clocks and approach clearance belong to the new run.
@@ -594,8 +621,10 @@ export class WorldView {
         for (const [key, c] of this.compiled) {
             for (const g of c)
                 g.geometry.dispose();
-            this.catalog.release(key);
+            if(!key.endsWith(':4'))this.catalog.release(key);
         }
+        this.skyline.dispose();
+        this.canopy.dispose();
         this.terrainMaterial.dispose();
         this.skyway?.dispose();
         this.beacons.dispose();

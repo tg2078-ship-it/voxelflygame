@@ -174,7 +174,26 @@ export const GradeShader = {
             vec2 p=vUv-.5;float r=length(p),motion=1.-uReduced;
             float drive=max(uE,uBoost*.72);
             float aberr=drive*.00032*motion;
-            vec3 c;c.r=texture2D(tDiffuse,vUv+p*aberr).r;c.g=texture2D(tDiffuse,vUv).g;c.b=texture2D(tDiffuse,vUv-p*aberr).b;
+            vec3 c=texture2D(tDiffuse,vUv).rgb;
+            if(aberr>0.) {
+                c.r=texture2D(tDiffuse,vUv+p*aberr).r;
+                c.b=texture2D(tDiffuse,vUv-p*aberr).b;
+            }
+            #ifdef AIRRUN_COMPOSITE
+                vec2 texel=.68/vec2(textureSize(tDiffuse,0));
+                vec3 n=texture2D(tDiffuse,vUv+vec2(0.,texel.y)).rgb;
+                vec3 s=texture2D(tDiffuse,vUv-vec2(0.,texel.y)).rgb;
+                vec3 e=texture2D(tDiffuse,vUv+vec2(texel.x,0.)).rgb;
+                vec3 w=texture2D(tDiffuse,vUv-vec2(texel.x,0.)).rgb;
+                const vec3 weight=vec3(.2126,.7152,.0722);
+                float h=abs(dot(n-s,weight)),v=abs(dot(e-w,weight));
+                // Smooth diagonal stairsteps along their edge. Preserve fine
+                // horizontal wires, vertical spires and flat areas.
+                vec3 edge=((e+w)*h+(n+s)*v)*(.5/max(.001,h+v));
+                float contrast=smoothstep(.04,.32,(h+v)/(.26+dot(c,weight)));
+                c=mix(c,edge,.38*contrast);
+                c+=max(vec3(0.),(n+s+e+w)*.25-1.4)*.035;
+            #endif
             float vignette=1.-smoothstep(.19,.71,r);
             float luminance=dot(c,vec3(.2126,.7152,.0722));
             c=mix(vec3(luminance),c,1.045);
@@ -184,5 +203,9 @@ export const GradeShader = {
             float streak=pow(max(0.,sin(atan(p.y,p.x)*56.+uTime*9.)),42.)*smoothstep(.33,.68,r)*uBoost*motion;
             c+=vec3(.023,.10,.21)*streak;
             gl_FragColor=vec4(max(c,vec3(0.)),1.);
+            #ifdef AIRRUN_COMPOSITE
+                #include <tonemapping_fragment>
+                #include <colorspace_fragment>
+            #endif
         }`,
 };

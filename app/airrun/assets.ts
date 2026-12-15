@@ -6,7 +6,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { gunzipSync } from 'three/addons/libs/fflate.module.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import type { AssetMeta } from './types';
-import { fitCompactScenery } from './compact-scenery';
+import { bindSceneryFinish } from './scenery-finish';
+import { fitScenery } from './scenery-assembly';
 import { updateModelPose } from './model-pose';
 import { compatibleModelLOD, resolveModelLOD } from './graphics';
 import { normalizeModelSurfaces, smoothAuditedStoneBasePalette } from './model-surface';
@@ -43,6 +44,8 @@ export class ModelLibrary {
     cache = new Map<string, GLTF>();
     textures = new ModelTexturePool();
     textureAnisotropy = 1;
+    private readonly dusk = {value:0};
+    private readonly waveTime = {value:0};
     readonly flightLensClearance = { value: 0 };
     animationDraws = new Map<string, number>();
     animationPending = new Map<string, Promise<RigidPlan>>();
@@ -92,7 +95,7 @@ export class ModelLibrary {
         return /^[0-3]$/.test(level) ? this.cacheKey(key.slice(0, split), +level as 0 | 1 | 2 | 3) : key;
     }
     async init(onProgress: (n: number, label: string) => void) {
-        const paths = ['/models/catalog.json?v=5.0-edition12', '/models/traffic-catalog.json', '/models/diorama-catalog.json'];
+        const paths = ['/models/catalog.json?v=21.0-courtyard', '/models/traffic-catalog.json', '/models/diorama-catalog.json'];
         const catalogs = await Promise.all(paths.map(async path => {
             const response = await fetch(assetUrl(path), { signal: this.abortController.signal });
             if (!response.ok) throw new Error('Model catalog unavailable · ' + path);
@@ -187,7 +190,7 @@ export class ModelLibrary {
                     normalizeModelSurfaces(gltf.scene);
                     smoothAuditedStoneBasePalette(gltf.scene, id, true);
                     updateModelPose(gltf.scene);
-                    fitCompactScenery(gltf.scene, id, meta.category, lod);
+                    fitScenery(gltf.scene, meta, lod, gltf.animations);
                     const registeredMaterials = new Set<THREE.Material>();
                     gltf.scene.traverse(node => {
                         if (node instanceof THREE.Mesh) {
@@ -198,20 +201,8 @@ export class ModelLibrary {
                             for (const material of materials)
                                 if (material instanceof THREE.MeshStandardMaterial && !registeredMaterials.has(material)) {
                                     registeredMaterials.add(material);
-                                    if (meta.category !== 'aircraft') {
-                                        material.onBeforeCompile = shader => {
-                                            shader.uniforms.uLensClearance = this.flightLensClearance;
-                                            shader.fragmentShader = 'uniform float uLensClearance;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
-                                                #include <clipping_planes_fragment>
-                                                if (uLensClearance > 0. && vViewPosition.z < uLensClearance) {
-                                                    float visibility = smoothstep(.65,uLensClearance,vViewPosition.z);
-                                                    // Ordered coverage opens a local window around the lens.
-                                                    vec2 pixel = mod(floor(gl_FragCoord.xy),4.);
-                                                    float rank = mod(pixel.x*2.+pixel.y*3.,4.)*4.+pixel.x;
-                                                    if (visibility <= (rank+.5)/16.) discard;
-                                                }`);
-                                        };
-                                    }
+                                    if (meta.category !== 'aircraft')
+                                        bindSceneryFinish(material,meta,node.matrixWorld.clone(),this.flightLensClearance,this.dusk,this.waveTime);
                                     material.envMapIntensity = .58;
                                     material.userData.baseRoughness = material.roughness;
                                     material.userData.baseMetalness = material.metalness;
@@ -296,7 +287,8 @@ export class ModelLibrary {
         const size = bytes ? (this.byId.get(id) as AssetMeta & { geometry?: Record<string, { bytes?: number }> })?.geometry?.[bytes]?.bytes ?? 0 : 0;
         const timer = setTimeout(abort, Math.min(90000, 22000 + Math.ceil(size / 1e6) * 3500));
         try {
-            const response = await fetch(assetUrl(path) + (path.includes('?') ? '&' : '?') + 'rev=5.0-edition12', { signal: controller.signal });
+            const revision = id==='adobe_caravanserai' || path.startsWith('/atelier/') ? '21-courtyard' : '5.0-edition12';
+            const response = await fetch(assetUrl(path) + (path.includes('?') ? '&' : '?') + 'rev=' + revision, { signal: controller.signal });
             if (!response.ok)
                 throw new AssetRequestError('HTTP ' + response.status + ' · ' + id, response.status === 408 || response.status === 429 || response.status >= 500);
             const data = new Uint8Array(await response.arrayBuffer());
@@ -350,7 +342,15 @@ export class ModelLibrary {
                     ownedGeometry.push(node.geometry);
                 }
                 if (uniqueMaterials) {
-                    node.material = Array.isArray(node.material) ? node.material.map(m => m.clone()) : node.material.clone();
+                    const privateMaterials=sourceMaterials.map(m=>{
+                        const copy=m.clone();
+                        if(this.byId.get(id)?.category!=='aircraft'){
+                            copy.onBeforeCompile=m.onBeforeCompile;
+                            copy.customProgramCacheKey=m.customProgramCacheKey;
+                        }
+                        return copy;
+                    });
+                    node.material=Array.isArray(node.material)?privateMaterials:privateMaterials[0];
                 }
                 for (const m of (Array.isArray(node.material) ? node.material : [node.material]))
                     if (m instanceof THREE.MeshStandardMaterial) {
@@ -448,11 +448,13 @@ export class ModelLibrary {
             this.references.delete(key);
         }
     }
-    environment(wet: number, night: number) {
+    environment(wet: number, night: number, waveTime = 0) {
+        this.waveTime.value = waveTime;
         if (Math.abs(wet - this.wet) < .025 && Math.abs(night - this.night) < .03)
             return;
         this.wet = wet;
         this.night = night;
+        this.dusk.value = night;
         for (const m of this.allMaterials) this.applyEnvironment(m);
     }
     private applyEnvironment(material: THREE.MeshStandardMaterial) {
@@ -501,21 +503,65 @@ export function parkAircraft(instance: ModelInstance) {
     updateModelPose(instance.root);
     return instance.parkedOffsetY;
 }
-export function poseAircraft(instance: ModelInstance, time: number, x: number, y: number, parked = false, gear = 0) {
+// The exhibit clips for split tails and delta elevons only animate one side of
+// neutral. Record the actual hinge axis and extent once, then drive both signs
+// from the pilot's controls without editing a clip shared by other instances.
+interface SplitHinge {
+    pivot: THREE.Object3D;
+    full: THREE.Quaternion;
+    roll: -1 | 0 | 1;
+}
+const splitHinges = new WeakMap<ModelInstance, SplitHinge[]>();
+const neutralHinge = new THREE.Quaternion();
+function linkHinges(instance: ModelInstance) {
+    const links: SplitHinge[] = [];
     for (const [name, action] of instance.actions) {
-        if (name.includes('gear') && name.includes('retract')) { action.play(); action.paused = true; action.setEffectiveWeight(1); action.time = action.getClip().duration * THREE.MathUtils.clamp(gear, 0, .99999); }
-        else if (name.includes('deflect')) {
-            action.play();
-            action.paused = true;
-            action.setEffectiveWeight(1);
-            const duration = action.getClip().duration;
-            const direction = name.includes('aileron') ? (name.includes('left') ? x : -x) : name.includes('rudder') ? x : y;
-            action.time = duration * (.5 - .25 * THREE.MathUtils.clamp(direction, -1, 1));
-        }
+        if (!/^(elevon|rudder)_-?1_cycle$/.test(name)) continue;
+        const track = action.getClip().tracks[0];
+        if (!track?.name.endsWith('.quaternion')) continue;
+        const pivot = instance.model.getObjectByName(track.name.slice(0, -11));
+        if (!pivot) continue;
+        const centre = Math.floor(track.times.length / 2) * 4;
+        const full = new THREE.Quaternion().fromArray(track.values, centre).normalize();
+        action.stop();
+        links.push({ pivot, full, roll: name.startsWith('rudder') ? 0 : name.includes('-1') ? 1 : -1 });
     }
-    instance.mixer.update(0);
-    for (const [name, action] of instance.actions)
-        if (name.includes('spin'))
-            action.timeScale = parked ? .15 : 1;
+    splitHinges.set(instance, links);
+    return links;
+}
+
+export function poseAircraft(instance: ModelInstance, time: number, x: number, y: number, parked = false, gear = 0, brake = 0, boost = 0) {
+    const hinges = splitHinges.get(instance) ?? linkHinges(instance);
+    for (const [name, action] of instance.actions) {
+        let position: number;
+        if (name.includes('spin')) {
+            action.timeScale = parked ? .15 : 1 + boost * .45 - brake * .17;
+            continue;
+        }
+        if (name.includes('retract')) position = gear;
+        else if (name.includes('deflect')) {
+            const direction = name.includes('canard') ? -y + (name.includes('left') ? x : -x) * .35
+                : name.includes('aileron') ? (name.includes('left') ? x : -x) : name.includes('rudder') ? x : y;
+            position = .5 - .25 * THREE.MathUtils.clamp(direction, -1, 1);
+        } else if (name.startsWith('dorsal_airbrake')) position = brake * .5;
+        else if (name.startsWith('nacelle_tilt')) position = (1 - gear) * .42 + brake * gear * .14;
+        else if (/door|ramp|water_scoop/.test(name)) {
+            if (parked && !name.includes('scoop')) {
+                action.play();
+                action.paused = false;
+                action.timeScale = 1.3;
+                continue;
+            }
+            position = name.startsWith('water_scoop') ? brake * .36 : 0;
+        } else continue;
+        action.play();
+        action.paused = true;
+        action.time = action.getClip().duration * THREE.MathUtils.clamp(position, 0, .99999);
+    }
     instance.mixer.update(time);
+    for (const { pivot, full, roll } of hinges) {
+        const deflection = roll ? THREE.MathUtils.clamp(.78 * roll * x + .65 * y, -1, 1) : x;
+        pivot.quaternion.slerpQuaternions(neutralHinge, full, Math.abs(deflection));
+        if (deflection < 0) pivot.quaternion.invert();
+    }
 }

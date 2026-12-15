@@ -82,7 +82,7 @@ export async function fitShell(meta, beam) {
     }
     const hubs=[];
     scene.traverse(pivot=>{
-        if(!/^(main_rotor(?:_\d+)?|tail_rotor|propeller(?:_\d+)?|pusher_propeller|rear_pusher)$/.test(pivot.name))return;
+        if(!/^(main_rotor(?:_\d+)?|tail_rotor|(?:tractor_)?propeller(?:_-?\d+)?|pusher_propeller|rear_pusher)$/.test(pivot.name))return;
         const axis=pivot.name==='tail_rotor'?'x':pivot.name.startsWith('main_rotor')?'y':'z';
         const inverse=pivot.matrixWorld.clone().invert(), point=new T.Vector3();
         let radius=0, axialMin=Infinity, axialMax=-Infinity;
