@@ -1,126 +1,138 @@
 import * as T from 'three';
 import { Blocks } from './voxel-batch';
 import { hash, damp } from './data';
+import { brass, gold, velvet, wine, white, spruce, leather, sides, buildCarriage, parcel } from './starlight-carriage';
+import { reindeer } from './starlight-team';
 
-const brass=0xf6af36, gold=0xffda7a, velvet=0xb52137, wine=0x621b35, white=0xfff4dd;
-const hide=0xa4572f, hoof=0x412631, spruce=0x147568, leather=0x673831;
-const sides=[-1,1];
+const bundle = [0.98, 1.26, 1.38, 1.41, 1.32, 1.14, 0.79, 0.53, 0.48, 0.72, 0.84];
+const shades = [wine, 0x941d37, velvet, 0xc82638, 0xdb3942, 0xce3139, velvet, wine, gold, velvet, 0xce3139];
+const skin = 0xffb486;
 
-/** Local forward is -Z, with the pilot at the centre of the normal flight rig.
- * Legs and traces are solved from their moving attachment points each frame. */
-export class Sleigh {
-    readonly root=new T.Group();
-    readonly hull=new Blocks(144);
-    readonly rig=new Blocks(240);
-    readonly dust=new Blocks(64);
-    private gait=0;
-    private tilt=0;
-    private surge=0;
-    constructor() {
-        this.root.add(this.hull.mesh,this.rig.mesh,this.dust.mesh);
-        this.dust.mesh.material.depthWrite=false;
-        this.dust.mesh.material.blending=T.AdditiveBlending;
-        this.dust.mesh.material.transparent=true;
-        const b=this.hull;
-        b.box(0,-.37,1,3.6,.42,3.85,wine);
-        b.box(0,-.09,1,3.75,.18,3.93,brass);
-        b.box(0,.26,2.4,3.5,1,1.13,velvet);
-        b.box(0,.84,2.91,3.85,.18,.28,gold);
-        b.box(0,.42,3,2.9,.62,.15,wine);
-        b.box(0,.48,3.1,.48,.48,.12,gold,.785);
-        b.box(0,.47,-.82,3.75,.96,.3,velvet);
-        b.box(0,.98,-.87,3.94,.18,.36,white);
-        b.box(0,.24,.48,2.48,.43,1.25,spruce);
-        b.box(0,.73,1.05,2.6,1.23,.39,spruce,0,0,.14);
-        b.box(0,1.37,1.15,2.74,.18,.48,white);
-        for(const s of sides) {
-            const x=s*1.63;
-            b.box(x,-1.23,.8,.29,.2,5.42,brass);
-            b.box(x,-1.32,.83,.32,.07,5.53,white);
-            for(const z of [-.38,2.5]) b.box(x,-.85,z,.21,.86,.26,leather,0,0,.3);
-            for(let i=0;i<5;i++) {
-                const a=i*Math.PI/5;
-                b.box(x,-.72-.47*Math.cos(a),-1.92-.5*Math.sin(a),.29,.28,.39,gold,0,0,a);
-            }
-            for(let i=0;i<10;i++) {
-                const z=-1.06+i*.44, h=.77+.065*(i-4)**2;
-                b.box(x, h*.5-.07,z,.46,h,.45,i%3===0?0xd72e3c:velvet);
-                b.box(x,h-.045,z,.55,.15,.46,gold);
-                b.box(x+s*.25,.34,z,.08,.13,.45,wine);
-            }
-            for(let j=0;j<4;j++) b.box(x+s*.28,.4+j*.09,2.14+.21*j,.08,.24,.21,gold);
-            b.box(s*.98,.47,3.12,.36,.34,.18,0xff8d4e);
-            b.box(s*.98,.47,3.22,.19,.19,.09,white);
-        }
-        this.hull.commit();
-        this.update(0,0,0,false);
+function courier(b: Blocks, t: number, lean: number, surge: number) {
+    const bounce = 0.039 * Math.sin(t - 0.64),
+        x = -lean * 0.111,
+        z = 0.37 - 0.152 * surge;
+    b.box(x, 0.86, z, 1.03, 0.55, 0.798, velvet);
+    b.box(x, 1.217, z, 0.957, 0.409, 0.796, velvet);
+    b.box(x, 0.977, z, 1.08, 0.143, 0.817, 0x452438);
+    b.box(x, 0.982, z - 0.417, 0.223, 0.176, 0.077, brass);
+    b.box(x, 1.435, z, 1.013, 0.164, 0.846, white);
+    const head = 1.765 + bounce;
+    b.box(x, head, z, 0.828, 0.679, 0.749, skin, lean * 0.053);
+    b.box(x, head - 0.061, z + 0.269, 0.948, 0.598, 0.376, white);
+    b.box(x, head - 0.157, z - 0.332, 0.865, 0.338, 0.272, white);
+    for (let i = 0; i < 3; i++) b.box(x, head - 0.342 - 0.092 * i, z - 0.437, 0.71 - i * 0.218, 0.133, 0.208, white);
+    b.box(x, head + 0.079, z, 0.864, 0.137, 0.78, leather);
+    b.box(x, head + 0.069, z - 0.393, 0.33, 0.084, 0.068, gold);
+    b.box(x, head - 0.039, z - 0.485, 0.198, 0.129, 0.124, 0xef8c63);
+    for (const l of sides) {
+        b.box(x + l * 0.188, head + 0.09, z - 0.446, 0.301, 0.246, 0.111, gold);
+        b.box(x + l * 0.188, head + 0.09, z - 0.504, 0.224, 0.182, 0.06, 0x0e3e56);
+        b.box(x + l * 0.188 - 0.033, head + 0.117, z - 0.54, 0.077, 0.048, 0.021, 0x82d8dc);
+        b.box(x + l * 0.228, head - 0.134, z - 0.506, 0.311, 0.115, 0.129, white, l * 0.197);
+        b.box(x + l * 0.438, head - 0.086, z + 0.017, 0.139, 0.319, 0.367, white);
+        b.box(x + l * 0.478, head + 0.052, z + 0.028, 0.182, 0.347, 0.343, wine);
+        b.box(x + l * 0.58, 1.243, z - 0.027, 0.308, 0.417, 0.434, velvet, l * 0.118);
+        b.beam(x + l * 0.589, 1.274, z - 0.042, l * 0.62, 1.433, -0.545, 0.279, velvet);
+        b.box(l * 0.62, 1.416, -0.485, 0.312, 0.317, 0.173, white, 0, 0, 0.185);
+        b.box(l * 0.62, 1.451, -0.664, 0.249, 0.265, 0.282, spruce);
+        b.box(l * 0.52, 1.478, -0.734, 0.122, 0.167, 0.172, spruce);
     }
-    update(dt:number,roll:number,boost:number,reduced:boolean) {
-        this.surge=damp(this.surge,boost,4.6,dt);
-        this.tilt=damp(this.tilt,roll,5,dt);
-        if (!reduced) this.gait+=dt*(6.2+4.6*this.surge);
-        const t=this.gait,b=this.rig, lean=reduced?0:this.tilt;
-        this.root.rotation.x=reduced?0:.024*Math.sin(t-.6)+.045*this.surge;
-        this.root.position.y=reduced?0:.065*Math.sin(t);
-        b.mesh.count=0;
-        const sackX=.47+lean*.42;
-        for(let i=0;i<5;i++) {
-            const size=[1.2,1.48,1.27,.66,.86][i];
-            b.box(sackX+.045*i*Math.sin(t-.4*i),.94+.25*i,2.18+.26*this.surge,size,.28,size*.78,
-                [wine,velvet,0xdd3f39,brass,velvet][i],-.15*lean);
-        }
-        for(let i=0;i<3;i++) {
-            const x=[-.89,-1.22,1.47][i], z=[2.42,1.54,1.68][i]+.12*this.surge, w=[.89,.61,.65][i];
-            b.box(x,.86+w*.42,z,w,w,w,[spruce,0x457dbe,velvet][i]);
-            b.box(x,.86+w*.42,z,.15,w+.05,w+.05,gold);
-            b.box(x,.86+w*.42,z,w+.03,w+.03,.13,gold);
-            for(const s of sides) b.box(x+s*.13,.92+w*.92,z,.28,.1,.15,gold,s*.48);
-        }
-        for(const side of sides) {
-            const a=t+side*.54, x=side*2.88+lean*.52, y=.62+.18*Math.sin(a), z=-3.26-.32*this.surge+.13*side;
-            // Two slack leather traces, each carrying four brass bells.
-            for(let j=0;j<10;j++) {
-                const k=(j+.5)/10, h=.63+(y-.28)*k-(.42-.27*this.surge)*Math.sin(k*Math.PI);
-                const cx=1.36*side*(1-k)+x*k, cz=-.95+(z+.36)*k;
-                b.box(cx,h,cz,.09,.08,.4,leather,0,-side*.54,.48*(k-.4));
-                if(j%3===0) b.box(cx,h-.08+.055*Math.sin(a+j),cz,.18,.19,.18,gold);
-            }
-            b.box(x,y,z,.88,.86,1.72,hide);
-            b.box(x,y+.4,z,.72,.17,1.48,leather);
-            b.box(x,y-.38,z,.73,.17,1.45,white);
-            b.box(x,y,z+.94,.34,.36,.36,white,0,0,.33*Math.sin(a));
-            b.box(x,y+.36,z-.64,.7,1.04,.72,hide,0,0,-.34);
-            b.box(x,y+.59,z-.82,.81,.22,.81,velvet);
-            b.box(x,y+.44,z-1.21,.23,.24,.23,brass);
-            const head=y+1.03+.13*Math.sin(a-.79);
-            b.box(x,head,z-.96,.78,.7,.86,hide,0,0,.13*Math.sin(a-.4));
-            b.box(x,head-.13,z-1.5,.61,.39,.44,white);
-            b.box(x,head-.06,z-1.77,.29,.28,.22,side<0?0xff2634:hoof);
-            for(const l of sides) {
-                b.box(x+l*.41,head+.08,z-1.12,.07,.16,.17,hoof);
-                b.box(x+l*.47,head+.27,z-.82,.4,.2,.26,hide,.45*l);
-                b.box(x+l*.34,head+.57,z-.88,.12,.68,.15,leather,-l*.37);
-                for(let j=0;j<3;j++) {
-                    b.box(x+l*(.43+j*.19),head+.83+j*.11,z-.83,.24,.13,.14,leather);
-                    b.box(x+l*(.47+j*.19),head+1.01+j*.11,z-.83,.12,.36,.14,leather);
-                }
-                for(const leg of sides) {
-                    const upper=.87*Math.sin(a+l*.37+leg*1.4), lower=upper*.68+.56*Math.cos(a-.52+leg*1.4);
-                    const lx=x+l*.29, lz=z+leg*.56, kneeY=y-.21-.59*Math.cos(upper), kneeZ=lz-.59*Math.sin(upper);
-                    b.box(lx,(y-.21+kneeY)*.5,(lz+kneeZ)*.5,.23,.68,.24,hide,0,0,upper);
-                    b.box(lx,kneeY-.23*Math.cos(lower),kneeZ-.23*Math.sin(lower),.18,.55,.19,leather,0,0,lower);
-                    b.box(lx,kneeY-.49*Math.cos(lower),kneeZ-.49*Math.sin(lower),.24,.18,.28,hoof,0,0,lower);
-                }
-            }
-        }
+    b.box(x, head + 0.356, z, 0.931, 0.197, 0.862, white);
+    b.box(x, head + 0.512, z, 0.842, 0.187, 0.797, velvet);
+    b.box(x, head + 0.671, z + 0.056, 0.686, 0.167, 0.66, velvet);
+    const tip = z + 0.583 + surge * 0.142,
+        cy = head + 0.688 + 0.034 * Math.sin(t - 1.23);
+    b.beam(x, head + 0.703, z + 0.041, x + 0.228, cy, tip, 0.354, velvet, 0.258);
+    b.box(x + 0.274, cy - 0.149, tip, 0.264, 0.315, 0.281, velvet);
+    b.box(x + 0.307, cy - 0.366, tip, 0.274, 0.274, 0.276, white, lean * 0.194);
+}
+
+function freight(b: Blocks, t: number, lean: number, surge: number) {
+    // Bow parcels sit low. The heavy centre of the sack reacts later than
+    // the sled, with the knot, ties and postal label trailing a little more.
+    const lag = 0.105 * lean + 0.047 * Math.sin(t - 0.61),
+        sway = 0.093 * surge;
+    const base = 0.5,
+        z = 2.088;
+    for (let i = 0; i < bundle.length; i++) {
+        const k = i * 0.1,
+            w = bundle[i];
+        b.box(base + lag * k, 0.85 + i * 0.173, z + sway * k, w, 0.189, w * 0.813, shades[i], -0.128 * lean * k);
+    }
+    for (const l of sides) {
+        b.box(base + l * 0.252 + lag * 0.4, 1.43, z + 0.553 + sway * 0.4, 0.087, 0.55, 0.046, wine, l * 0.15);
+        b.box(base + lag + l * 0.262, 2.26, z + 0.238 + sway, 0.49, 0.128, 0.149, gold, l * 0.322);
+    }
+    b.box(base + lag, 2.236, z + 0.245 + sway, 0.16, 0.164, 0.128, gold, 0.77);
+    b.beam(base + lag, 2.22, z + 0.283 + sway, base - 0.25 + lag, 1.99, z + 0.489 + sway, 0.068, brass);
+    b.box(base - 0.26 + lag, 1.94, z + 0.506 + sway, 0.289, 0.264, 0.066, white, 0.187 + lag);
+    b.box(base - 0.253 + lag, 1.968, z + 0.544 + sway, 0.113, 0.113, 0.036, spruce, 0.68);
+    parcel(b, -0.807, 0.797, 2.226, 0.991, 0.734, 0.934, 0);
+    parcel(b, -1.142, 0.797, 1.524, 0.512, 0.688, 0.494, 1);
+    parcel(b, -0.879, 1.539, 2.264, 0.759, 0.564, 0.69, 2);
+    parcel(b, -0.94, 2.109, 2.226, 0.445, 0.359, 0.438, 3);
+    parcel(b, 1.324, 0.806, 2.37, 0.455, 0.85, 0.66, 5);
+    parcel(b, 1.332, 1.66, 2.36, 0.42, 0.483, 0.491, 1);
+    parcel(b, -0.279, 1.505, 1.648, 0.391, 0.343, 0.43, 4);
+}
+
+/** The entire sled and team use three draws, including emissive particles. */
+export class Sleigh {
+    readonly root = new T.Group();
+    readonly hull = new Blocks(448).shaded();
+    readonly rig = new Blocks(480).shaded();
+    readonly dust = new Blocks(160);
+    private gait = 0;
+    private tilt = 0;
+    private surge = 0;
+    constructor() {
+        this.root.add(this.hull.mesh, this.rig.mesh, this.dust.mesh);
+        this.dust.mesh.material.depthWrite = false;
+        this.dust.mesh.material.blending = T.AdditiveBlending;
+        this.dust.mesh.material.transparent = true;
+        this.dust.mesh.material.toneMapped = false;
+        buildCarriage(this.hull);
+        this.update(0, 0, 0, false);
+    }
+    update(dt: number, roll: number, boost: number, reduced: boolean, braking = 0) {
+        const motion = reduced ? 0 : 1;
+        this.surge = damp(this.surge, boost - 0.47 * braking, 4.6, dt);
+        this.tilt = damp(this.tilt, roll, 5, dt);
+        if (!reduced) this.gait += dt * (6.21 + 4.64 * this.surge);
+        const t = this.gait,
+            lean = reduced ? 0 : this.tilt,
+            surge = reduced ? 0 : this.surge,
+            b = this.rig;
+        this.root.rotation.x = motion * (0.024 * Math.sin(t - 0.6) + 0.046 * surge);
+        this.root.position.y = motion * 0.069 * Math.sin(t);
+        b.mesh.count = 0;
+        this.dust.mesh.count = 0;
+        freight(b, t, lean, surge);
+        courier(b, t, lean, surge);
+        for (const side of sides) reindeer(b, this.dust, side, t, lean, surge);
         b.commit();
-        this.dust.mesh.count=0;
-        if(!reduced) for(let i=0;i<44;i++) {
-            const v=(hash(i*113)+t*.11)%1, s=(1-v)*(.11+.08*this.surge);
-            this.dust.box((i%2?1:-1)*(1.64+v*Math.sin(i*11+t*.52)),-1.16+v*Math.sin(i+t),
-                3+v*(6+7*this.surge),s,s,s*(1+this.surge*3),i%3===0?0xc4f6ff:gold,t+i);
-        }
+
+        if (!reduced)
+            for (let i = 0; i < 51; i++) {
+                const v = (hash(i * 113) + t * 0.109) % 1,
+                    s = (1 - v) * (0.096 + 0.086 * Math.max(0, surge));
+                const dir = i % 2 ? 1 : -1;
+                const x = dir * (1.64 + v * Math.sin(i * 11 + t * 0.52)) - 0.24 * lean * v;
+                const y = -1.16 + v * Math.sin(i + t),
+                    z = 3.5 + v * (6 + 7 * surge);
+                const a = t + i;
+                if (i % 4 === 0) {
+                    for (let j = 0; j < 3; j++) this.dust.box(x, y, z, s * 0.41, s * 3.64, s * 0.38, 0xa2ddff, a + (j * Math.PI) / 3);
+                    this.dust.box(x, y, z, s, s, s, white);
+                } else this.dust.box(x, y, z, s, s, s * (1 + Math.max(0, surge) * 4), i % 5 === 0 ? 0x64caff : gold, a);
+            }
         this.dust.commit();
     }
-    dispose() { this.root.removeFromParent(); this.hull.dispose(); this.rig.dispose(); this.dust.dispose(); }
+    dispose() {
+        this.root.removeFromParent();
+        this.hull.dispose();
+        this.rig.dispose();
+        this.dust.dispose();
+    }
 }

@@ -942,7 +942,7 @@ export class AirrunRenderer {
                 this.sleigh=new Sleigh();
                 this.planeRoot.add(this.sleigh.root);
             }
-            this.sleigh.update(s.phase==='paused'?0:dt,sim.roll,sim.boost,s.save.settings.reducedMotion);
+            this.sleigh.update(s.phase==='paused'?0:dt,sim.roll,sim.boost,s.save.settings.reducedMotion,this.brakeDeflection);
         }
         if(this.sleigh) this.sleigh.root.visible=showSleigh;
         if (this.airport) {

@@ -100,7 +100,7 @@ export class PostFlightFX {
         if(sim.dispatch?.kind==='winter') {
             if(!this.village) {
                 this.village=new WinterVillage();
-                this.root.add(this.village.batch.mesh);
+                this.root.add(this.village.batch.mesh,this.village.residents.mesh);
             }
             this.village.draw(sim,t,detail);
             if(!this.railway){
@@ -109,7 +109,7 @@ export class PostFlightFX {
             }
             this.railway.draw(sim,t,detail);
         } else {
-            if (this.village) this.village.batch.mesh.visible=false;
+            if (this.village) this.village.batch.mesh.visible=this.village.residents.mesh.visible=false;
             if (this.railway) this.railway.batch.mesh.visible=false;
         }
         this.traffic.mesh.count=0;

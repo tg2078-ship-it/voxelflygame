@@ -71,6 +71,26 @@ export class Blocks {
         }
         this.mesh.count++;
     }
+    /** Beam between articulated endpoints. The small overlap hides cracks at
+     * the joins of segmented reins, trusses and telescoping axles. */
+    beam(x: number, y: number, z: number, toX: number, toY: number, toZ: number, width: number, color: number, height = width) {
+        const dx = toX - x,
+            dy = toY - y,
+            dz = toZ - z;
+        const flat = Math.hypot(dx, dz);
+        this.box(
+            x + dx * 0.5,
+            y + dy * 0.5,
+            z + dz * 0.5,
+            width,
+            height,
+            Math.hypot(flat, dy) + Math.min(width, height) * 0.25,
+            color,
+            0,
+            Math.atan2(dx, dz),
+            -Math.atan2(dy, flat)
+        );
+    }
     dispose() {
         this.mesh.geometry.dispose();
         this.mesh.material.dispose();
