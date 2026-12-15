@@ -1,5 +1,6 @@
 """Regional silhouettes for AIRRUN. Parts marked detail are removed from the far mesh."""
 from itertools import product
+from math import sin
 
 INK = '#213447'
 MILK = '#ffedcc'
@@ -168,6 +169,14 @@ def prism(m):
         h=[8,16,23,12,6][i]
         for j in range(3):
             m.box((x,(j+.5)*h/3,0),(2.6,h/3,4+i%2),['#446691','#559bc6','#89dcee'][j])
+        # Rock skirts persist at every LOD. Only the sparkles, outermost
+        # crystal tips and the thin strata are visual embellishments.
+        for side in (-1,1):
+            for j in range(4):
+                step=(i*7+j*3+(side+1)*2)%5
+                front=(2+.5*(i%2)+.516)*side
+                height=h*(.18+.117*step)
+                m.box((x+(j-1.5)*.61,height/2,front),(.72,height,1.237),'#588fce')
         m.box((x,h+.8,0),(1.7,1.6,3), ICE)
         m.box((x,h+1.8,0),(.8,.6,1.7),MILK,True)
         m.box((x-.7,h*.55,2.53),( .22,h*.6,.18),ICE,True)
@@ -181,7 +190,16 @@ def lava(m):
         for side in [-1,1]:
             m.box((x-.31,h*.59,3.03*side),(.6,h*.82,.22), '#ff8228')
             m.box((x-.31,h*.69,3.17*side),(.23,h*.38,.11),LIGHT,True)
+            for j in range(4):
+                y=h*(.196+j*.219)
+                column=x+sin(i*2+j*1.521)*.518
+                front=side*(3.996+.198*sin(j*1.21))
+                m.box((column,y,front*.912),(.819,h*.232,1.917),'#3c2633')
+                height=h*(.18+.117*((i*7+j*3+(side+1)*2)%5))
+                m.box((x+(j-1.5)*.732,height/2,3.266*side),(.694,height,1.119),'#352330')
         m.box((x,h+.4,0),(3.35,.8,6.12),COPPER)
+        for side in (-1,1):
+            m.box((x+1.21*side,h+.906,0),(.687,1.401,6.02),'#302335')
 
 
 def cascade(m):
@@ -190,9 +208,17 @@ def cascade(m):
         m.box((x,h/2,0),(3.2,h,6), '#45616b')
         m.box((x,h+.5,0),(3.25,1,6.1),PINE)
         if i not in [0,4]:
-            m.box((x,h/2,3.35),(3,h,1.4),'#49b4c6')
-            m.box((x-.65,h/2,4.1),(.9,h,.2),ICE,True)
-            m.box((x,.65,4.8),(3,1.3,3.5),MILK)
+            for side in (-1,1):
+                z=-3.346 if side<0 else 3.599
+                m.box((x,h/2,z+.163*side),(3,h,1.76),'#49b4c6')
+                m.box((x-.65,h/2,z+.998*side),(.9,h,.18),ICE,True)
+                m.box((x,.65,z+.947*side),(3,1.3,3.257),MILK)
+        else:
+            for side in (-1,1):
+                m.box((x,h-.484,3.044*side),(3.18,1.879,1.633),PINE)
+                for j in range(4):
+                    height=h*(.18+.117*((i*7+j*3+(side+1)*2)%5))
+                    m.box((x+(j-1.5)*.732,height/2,3.277*side),(.691,height,1.137),'#425966')
 
 
 def postoffice(m, wall, roof):

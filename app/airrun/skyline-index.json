@@ -91,10 +91,8 @@
   "snow_monastery_courtyard": 488,
   "snowcat": 388,
   "diorama_observatory": 108,
-  "diorama_prism": 106,
   "diorama_mailice": 138,
   "adobe_caravanserai": 652,
-  "ancient_stone_aqueduct": 824,
   "canyon_gate": 956,
   "canyon_rail_mine_cart": 560,
   "desert_observatory": 536,
@@ -221,6 +219,6 @@
   "turntable_floor_module": 480,
   "road_car": 108,
   "city_train": 198,
-  "rail_track": 108,
-  "diorama_basalt": 108
+  "rail_track": 282,
+  "diorama_basalt": 174
 }

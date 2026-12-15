@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { type Joinery, carbon, cream, glass, honey, lamp, nickel, scarlet, sides, steel, tile } from './scenery-joinery';
+import { type Joinery, cream, glass, honey, lamp, nickel, scarlet, sides, steel } from './scenery-joinery';
 import { marker, planter } from './voxel-crafts';
 import {
     compressor,

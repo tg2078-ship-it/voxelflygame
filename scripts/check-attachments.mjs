@@ -53,9 +53,11 @@ for (const a of cat.filter((m) => m.category !== 'aircraft' && (!filter.size || 
                 return;
             }
             const pos = n.geometry.attributes.position;
-            for (let i = 0; i < pos.count; i += 3) {
+            const indices = n.geometry.index;
+            for (let i = 0; i < (indices?.count ?? pos.count); i += 3) {
                 const q = new T.Box3();
-                for (let j = 0; j < 3; j++) q.expandByPoint(p.fromBufferAttribute(pos, i + j).applyMatrix4(n.matrixWorld));
+                for (let j = 0; j < 3; j++)
+                    q.expandByPoint(p.fromBufferAttribute(pos, indices ? indices.getX(i + j) : i + j).applyMatrix4(n.matrixWorld));
                 let touched = true,
                     ntris = 1;
                 while (touched) {
