@@ -1,21 +1,9 @@
-import * as T from 'three';
 import { rng } from './data';
 import { Blocks } from './voxel-batch';
 import type { District } from './sky-districts';
 
-// Baked face shading: flat colours on a whole cube make projecting ledges
-// disappear in silhouette, especially on the lee side of the palace.
 export function shadedBlocks(capacity:number){
-    const b=new Blocks(capacity), g=b.mesh.geometry;
-    const n=g.attributes.normal;
-    const tint=new Float32Array(n.count*3);
-    for(let i=0;i<n.count;i++){
-        const light=.68+.31*n.getY(i)-.24*n.getX(i)+.09*n.getZ(i);
-        tint.set([light,light,Math.min(1,light+.08)],i*3);
-    }
-    g.setAttribute('color',new T.BufferAttribute(tint,3));
-    b.mesh.material.vertexColors=true;
-    return b;
+    return new Blocks(capacity).shaded();
 }
 
 const jade=0x208780, ink=0x233859, gold=0xffbd55, plaster=0xffe6bf, clay=0xbb4c3e;

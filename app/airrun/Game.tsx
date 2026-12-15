@@ -10,6 +10,7 @@ import { Mail, Plane, ArrowUpRight, ArrowRight, Coins, Trophy, Compass, Palette,
 import { LoadingScreen, PilotRegistration, RewardCeremony, PauseSettings } from './interface';
 import { keyLabel, type Action } from './pilot-controls';
 import { PilotOptions } from './pilot-options';
+import { LiveFrameMeter } from './performance-panel';
 import { DisplayQualityControls } from './display-quality-controls';
 import { ScenicStudio } from './scenic-studio';
 import { lightAt } from './weather';
@@ -164,6 +165,7 @@ export default function Game() {
             void engine.current?.audio.unlock().then(() => { engine.current?.audio.update(useAirrun.getState().save.settings, engine.current?.sim ?? null, state.phase === 'paused'); engine.current?.audio.event('ui'); });
         }}>
   <canvas ref={canvas} className="world-canvas" aria-label={t('3D 비행 게임 화면', '3D flight game view')}/><div className="world-shade"/>
+  {state.phase === 'flying' && <LiveFrameMeter/>}
   {state.phase === 'loading' && !state.renderError && <LoadingScreen bindings={state.save.settings.keys} progress={state.progress} label={state.loadingLabel} ko={ko}/>}
   {state.phase === 'preflight' && !state.renderError && <LoadingScreen bindings={state.save.settings.keys} progress={state.progress} label={state.loadingLabel} ko={ko} preflight onCancel={() => { if (engine.current?.sim && engine.current.sim.time > 0)
         state.settle(engine.current.sim.result(true));

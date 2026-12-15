@@ -1,10 +1,12 @@
 import * as T from 'three';
+import { ApronShadow } from './apron-shadow';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ModelLibrary, type ModelInstance } from './assets';
 import { DEPARTURE, HANGAR_ENTRY_SECONDS } from './flight-presentation';
 /** A solid maintenance hangar, independent of all flight water and terrain. */
 export class AirportView {
     root = new T.Group();
+    readonly shadow = new ApronShadow();
     private doorTime = HANGAR_ENTRY_SECONDS;
     private thresholdSignal: T.MeshStandardMaterial;
     get entryProgress() { return this.doorTime / HANGAR_ENTRY_SECONDS; }
@@ -179,7 +181,7 @@ export class AirportView {
         stand.position.y = .43;
         stand.receiveShadow = true;
         this.geometry.add(standGeometry);
-        this.root.add(stand);
+        this.root.add(stand, this.shadow.mesh);
         const circleGeometry = new T.TorusGeometry(11.8, .035, 4, 96), circle = new T.Mesh(circleGeometry, gold);
         circle.rotation.x = -Math.PI / 2;
         circle.position.y = .495;
@@ -309,6 +311,7 @@ export class AirportView {
         for (const instance of this.instances) instance.mixer.update(dt);
     }
     dispose() {
+        this.shadow.dispose();
         this.disposed = true;
         this.root.traverse(n => { if (n instanceof T.InstancedMesh)
             n.dispose(); });

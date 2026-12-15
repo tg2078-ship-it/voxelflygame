@@ -1,3 +1,4 @@
+import { FlightMeter, performanceMeter } from './frame-meter';
 import { ASCENT } from './ascent';
 import { Sleigh } from './sleigh';
 import { timed, type Special } from './dispatch-run';
@@ -102,6 +103,7 @@ export class AirrunRenderer {
     cloudClock: 'flight' | 'lobby' | '' = '';
     gearRetraction = 0;
     private needsPresentation = false;
+    private meter?: FlightMeter;
     private heldBackdrop?:'post'|'report';
     lastQuality = '';
     takeoffTime = 0;
@@ -354,6 +356,7 @@ export class AirrunRenderer {
         this.cleanupListeners.push(() => { window.removeEventListener('resize', resize); window.removeEventListener('blur', clear); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('keydown', keydown); window.removeEventListener('keyup', keyup); });
         const contextLost = (e: Event) => {
             e.preventDefault();
+            this.meter?.reset();
             clear();
             this.accumulator = 0;
             useAirrun.setState({ renderError: useAirrun.getState().save.settings.language === 'ko'
@@ -816,6 +819,8 @@ export class AirrunRenderer {
         if (s.runId && s.runId !== this.lastRun && s.phase === 'preflight')
             this.newRun();
         if (s.phase !== this.lastPhase) {
+            if (s.phase === 'paused') this.meter?.suspend();
+            else if (s.phase !== 'flying') this.meter?.reset();
             if (s.phase !== 'paused') this.restorePhoto();
             if (s.phase === 'opening') {
                 this.entryFrameAt = ms;
@@ -1001,6 +1006,8 @@ export class AirrunRenderer {
                 this.hangarCamera(dt, s.phase);
             this.livery();
         }
+        this.airport?.shadow.update(this.silhouette, this.planeRoot.position,
+            !running && this.planeRoot.visible && !showSleigh);
         const inLobby = s.phase === 'hangar' && !this.modelLoading;
         if (inLobby) this.syncLobbyPreviews(s, ms);
         if (this.plane) {
@@ -1308,7 +1315,18 @@ export class AirrunRenderer {
         }
         // A WebGL canvas resize clears the drawing buffer. Present after the
         // adaptive scaler so the browser never composites the cleared frame.
-        this.render(ms / 1000);
+        if (flying && this.sim && performanceMeter.get().enabled) {
+            const meter = this.meter ??= new FlightMeter(this.renderer);
+            meter.begin(ms, settings, this.sim);
+            try { this.render(ms / 1000); }
+            finally { meter.end(ms, settings.quality, this.lastRenderMilliseconds); }
+        } else {
+            if (this.meter && !performanceMeter.get().enabled) {
+                this.meter.reset();
+                this.meter = undefined;
+            }
+            this.render(ms / 1000);
+        }
         this.needsPresentation = false;
     }
     render(time: number) {
@@ -1357,6 +1375,7 @@ export class AirrunRenderer {
         if (this.disposed)
             return;
         this.disposed = true;
+        this.meter?.reset();
         this.cancelHyper();
         cancelAnimationFrame(this.raf);
         this.planeGeneration++;

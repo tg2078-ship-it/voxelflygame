@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import { ApronShadow } from '../../app/airrun/apron-shadow';
+import { Blocks } from '../../app/airrun/voxel-batch';
+
+const parts = new Blocks(1).shaded();
+const rig = new T.Group();
+rig.add(parts.mesh);
+let frees = 0;
+parts.mesh.addEventListener('dispose', () => frees++);
+const mesh = parts.mesh;
+for (let i = 0; i < 17; i++) parts.box(i, 1, 2, 0.25, 0.5, 1, i === 1 ? 0 : 0xffffff);
+parts.commit();
+assert.equal(frees, 5);
+assert.equal(mesh.count, 17);
+assert.equal(mesh.parent, rig);
+assert.equal(mesh.instanceMatrix.count, 32);
+assert.deepEqual(mesh.instanceMatrix.updateRanges, [{ start: 0, count: 272 }]);
+assert.equal(mesh.instanceColor!.count, 32);
+assert.equal(mesh.instanceColor!.getX(1), 0);
+assert.equal(mesh.instanceColor!.getX(11), 1);
+assert.equal(mesh.instanceMatrix.array[16 * 13 + 12], 13);
+assert(mesh.material.vertexColors);
+const version = mesh.instanceColor!.version;
+mesh.count = 0;
+parts.box(5, 0, 1, 2, 2, 2, 0xffffff);
+parts.commit();
+assert.equal(mesh.instanceColor!.version, version);
+assert.deepEqual(mesh.instanceMatrix.updateRanges, [{ start: 0, count: 16 }]);
+mesh.count = 0;
+parts.box(1, 1, 1, 1, 1, 1, 0xff00ff);
+parts.commit();
+assert.equal(mesh.instanceColor!.version, version + 1);
+assert.deepEqual(mesh.instanceColor!.updateRanges, [{ start: 0, count: 3 }]);
+mesh.count = 0;
+parts.commit();
+assert(!mesh.visible);
+parts.dispose();
+
+const shadow = new ApronShadow();
+const pose = new T.Vector3(0, 0.52, 0),
+    points = [new T.Vector3(-2, 0, 0), new T.Vector3(2, 2, 0)];
+shadow.update(points, pose, true);
+assert(shadow.mesh.visible);
+const map = shadow.mesh.material.map as T.DataTexture;
+const stamp = map.version;
+const pixels = map.image.data as Uint8Array;
+const width = map.image.width;
+const maxima = [0, 0];
+for (let i = 3; i < pixels.length; i += 4) {
+    const side = Math.floor(i / 4) % width < width / 2 ? 0 : 1;
+    maxima[side] = Math.max(maxima[side], pixels[i]);
+}
+assert(maxima[0] > 160 && maxima[1] < 90 && maxima[1] > 0);
+shadow.update(points, pose.set(0, 2, -20), true);
+assert.equal(map.version, stamp);
+assert(shadow.mesh.material.opacity < 1 && shadow.mesh.position.z === -20);
+shadow.update(points, pose, false);
+assert(!shadow.mesh.visible);
+shadow.update([...points], pose, true);
+assert.equal(map.version, stamp + 1);
+shadow.dispose();
+console.log('Expandable voxel rigs, streamed pose buffers and per-airframe contact shadows OK');

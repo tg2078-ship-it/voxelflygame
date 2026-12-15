@@ -291,6 +291,7 @@ dialog.pause-backdrop .pause-panel {max-height:100%;overflow:auto}
 .airrun .pause-controls {display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;color:#e2eceb;font-size:13px;line-height:1.5}
 .pause-controls>span {display:flex;align-items:center;gap:5px}.pause-controls kbd {border:1px solid #8ca6aa;border-radius:3px;background:#233c45;padding:1px 4px;color:#fff}
 .compact-fleet-button,.portrait-pause-status {display:none}
+.classic-bay .airport-nav {overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .classic-bay .airport-header {background:linear-gradient(90deg,#10232dfc,#10232df7 54%,#10232df0)}
 @media (max-height:600px) and (orientation:landscape) {
     .airrun .safe-cockpit {gap:4px 6px;padding:4px max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left))}
@@ -311,10 +312,12 @@ dialog.pause-backdrop .pause-panel {max-height:100%;overflow:auto}
     .airrun .classic-hangar .ops-showcase-heading {position:static;min-height:0;padding:0}
     .airrun .classic-hangar .ops-showcase-heading h1 {margin:0;font-size:20px}
     .airrun .classic-hangar .ops-showcase-heading :is(.ops-kicker,p),.airrun .classic-hangar .ops-bay-label {display:none}
-    .classic-bay .airport-header {height:48px;min-height:48px;padding-left:68px}
-    .airrun.classic-bay .mobile-menu {display:grid;top:2px;left:12px;width:44px;height:44px;min-height:44px}
+    .airrun.classic-bay .airport-header {inset:0 0 auto;height:48px;min-height:48px;padding:0 max(16px,env(safe-area-inset-right)) 0 calc(max(12px,env(safe-area-inset-left)) + 54px)}
+    .airrun.classic-bay .mobile-menu {display:grid;place-items:center;position:absolute;z-index:36;top:2px;left:max(12px,env(safe-area-inset-left));width:44px;height:44px;min-height:44px;border:1px solid #69929180;border-radius:5px;color:#ebf4ed;background:#1c3b46}
     .airrun.classic-bay .airport-nav:not(.expanded) {display:none}
-    .airrun.classic-bay .airport-nav.expanded {top:49px;bottom:auto;z-index:35;background:#142c36}
+    .airrun.classic-bay .airport-nav.expanded {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:absolute;inset:49px auto auto max(12px,env(safe-area-inset-left));width:min(344px,90%);max-height:calc(100% - 54px);overflow-y:auto;overscroll-behavior:contain;z-index:35;gap:5px;padding:8px;background:#142c36;border:1px solid #668689;border-radius:6px;box-shadow:0 14px 34px #03172180}
+    .airrun.classic-bay .airport-nav.expanded>button {min-height:44px;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;padding:7px 10px;font-size:12px}
+    .airrun.classic-bay .airport-nav.expanded .nav-footer {display:none}
     .airrun .classic-hangar .ops-right-stack {grid-column:2;grid-row:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
     .airrun .classic-hangar .ops-launch-dock {grid-row:2;grid-column:1/-1;min-height:44px;padding:0;background:#112832}
     .airrun .classic-hangar .ops-challenge-shortcut {display:none}

@@ -1,0 +1,85 @@
+.airrun .frame-panel {
+    border-top: 1px solid #a7ced733;
+    margin-top: 4px;
+    padding-top: 6px;
+}
+.airrun .frame-panel button {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    padding: 7px 4px;
+    font-weight: 650;
+    font-size: 12px;
+    text-align: left;
+    color: #d3e8ed;
+    width: 100%;
+    background: none;
+    border: 0;
+}
+.airrun .frame-panel button:hover {
+    color: #fff;
+}
+.airrun .frame-panel button span {
+    margin-left: auto;
+    padding: 3px 9px;
+    background: #727e8738;
+    border: 1px solid #9fade84d;
+    color: #c6d2da;
+    border-radius: 12px;
+    font:
+        700 10px ui-monospace,
+        monospace;
+}
+.airrun .frame-panel button[aria-checked='true'] span {
+    color: #0a2a2d;
+    background: #80f4d1;
+    border-color: transparent;
+}
+.airrun .frame-samples dl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    font-size: 12px;
+    gap: 5px 12px;
+    color: #c4dce4;
+    margin: 14px 0;
+}
+.airrun .frame-samples dd {
+    margin: 0;
+    text-align: right;
+    color: #f6e8c9;
+    font-variant-numeric: tabular-nums;
+}
+.airrun .frame-samples button {
+    color: #87f1d2;
+}
+.airrun .frame-meter {
+    pointer-events: none;
+    position: absolute;
+    z-index: 7;
+    display: grid;
+    gap: 3px;
+    left: max(12px, env(safe-area-inset-left));
+    top: 48%;
+    padding: 8px 10px;
+    background: #031821dc;
+    color: #ccdae2;
+    border-left: 2px solid #8cedcd;
+    font:
+        11px/1.2 ui-monospace,
+        monospace;
+}
+.airrun .frame-meter strong {
+    color: #8cedcd;
+}
+@media (max-width: 650px), (max-height: 460px) {
+    .airrun .frame-meter {
+        padding: 5px 7px;
+        left: 8px;
+        font-size: 10px;
+        top: 40%;
+    }
+    .airrun .frame-meter span {
+        display: none;
+    }
+}

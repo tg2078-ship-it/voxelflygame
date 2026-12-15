@@ -1,4 +1,5 @@
 'use client';
+import { PerformancePanel } from './performance-panel';
 import type { Settings } from './types';
 
 export function DisplayQualityControls({ settings, ko, onChange }: {
@@ -14,5 +15,6 @@ export function DisplayQualityControls({ settings, ko, onChange }: {
         </div>
         <button type="button" className={'quality-preset ' + (preset ? 'active' : '')} aria-pressed={preset} onClick={() => onChange({ quality: 'ultra', resolutionScale: 1.25, adaptiveResolution: false })}><span>{ko ? '화질 우선 적용' : 'PRIORITISE IMAGE QUALITY'}</span><small>ULTRA · 125%</small></button>
         <p>{ko ? '높은 해상도는 더 선명하지만 그래픽 부하가 증가합니다. 자동 해상도는 기본으로 꺼져 있습니다.' : 'Higher resolution increases clarity and graphics load. Adaptive resolution is off by default.'}</p>
+        <PerformancePanel ko={ko}/>
     </div>;
 }

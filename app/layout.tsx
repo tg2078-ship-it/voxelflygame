@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { VERSION } from "./airrun/data";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VOXEL AIRRUN 15.0.0 — 무한 항로와 편대 비행",
-  description: "403개 원본 모델로 구성된 복셀 세계. 22종 기체와 13개 테마에서 절차 항로를 선택하고, 3분 출격·무한 비행·오늘의 항로에 도전하는 3D 액션 게임.",
+  title: `VOXEL AIRRUN ${VERSION} — 무한 항로`,
+  description: "431개 모델로 만든 복셀 세계를 비행하세요. 22종의 기체로 13개 지역을 가로지르는 무한 비행과 3분 출격, 오늘의 항로에 도전할 수 있습니다.",
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",
