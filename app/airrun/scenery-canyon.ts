@@ -292,7 +292,6 @@ export function canyon(k:Joinery){
                 k.box(s*.877,1.155,1.837,.349,.204,.284,scarlet);
             }
             k.box(0,1.429,1.892,1.648,.313,.192,tile);
-            k.carve(marker(honey),-.698,3.382,.338,.084);
             k.joint();
             break;
         case 'red_mesa_sky_arch':

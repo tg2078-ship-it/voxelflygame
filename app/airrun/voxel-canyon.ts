@@ -60,4 +60,3 @@ export const yardFloodlight=new Carving().block(-2,0,-2,4,3,4,steel)
     .block(-1,3,-1,2,14,2,tile).block(-1,6,-1,2,2,2,honey)
     .block(-5,16,-1,10,5,2,carbon).block(-4,17,-2,3,3,1,lamp)
     .block(1,17,-2,3,3,1,lamp).block(-5,21,-2,10,1,3,nickel);
-

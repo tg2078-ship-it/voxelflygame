@@ -118,6 +118,8 @@ export function publicSquares(k:Joinery) {
             const base=fine?.49:.551;
             // Return elevation and ridge loft, clear of the sliding doors.
             for(const s of sides){
+                k.box(5.557*s,.58,.013,1.331,.376,11.525,0x6d5447);
+                k.box(5.556*s,6.839,0,1.383,.38,11.671,cedar);
                 k.box(6.078*s,4.191,0,.285,7.427,13.348,0xb6292d);
                 for(const z of [-6.35,-3.46,0,3.46,6.35])k.box(6.263*s,4.116,z,.21,7.321,.218,z===0?cream:0x862628);
                 for(const z of [-4.68,-1.66,1.66,4.68]){

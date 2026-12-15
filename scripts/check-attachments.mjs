@@ -2,6 +2,7 @@
 // touching triangle bounds, then test against native vertices AND triangle
 // interiors. A pass cannot rule out fine gaps inside a connected cluster.
 // Use: npm run check:attachments -- @coastal windmill
+import { measureIslands } from './scenery-islands.mjs';
 import * as T from 'three';
 import fs from 'node:fs'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -25,6 +26,16 @@ for(const a of cat.filter(m=>m.category!=='aircraft'&&(!filter.size||filter.has(
  const {scene,animations}=await loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),'')
  updateModelPose(scene)
  fitScenery(scene,a,level,animations)
+ if (process.env.AIRRUN_SCAN_SURFACES) {
+     const span = Math.max(...a.bounds.size);
+     const islands = measureIslands(scene, span);
+     for (const island of islands.slice(1)) {
+         const size = island.box.getSize(v);
+         if (island.box.min.y <= a.bounds.min[1] + Math.min(.24, span * .03) ||
+             size.length() < Math.max(.15, .031 * span)) continue;
+         console.log('ISLAND', a.id, level, island.count, fmt(island.box.getCenter(tmp).toArray()), fmt(size.toArray()));
+     }
+ }
  const lumps=[];const native=[]
  const toler=Math.min(.04,Math.max(.016,.0016*Math.max(...a.bounds.size)))
  scene.traverseVisible(n=>{

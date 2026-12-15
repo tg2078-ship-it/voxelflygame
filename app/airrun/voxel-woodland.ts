@@ -43,4 +43,3 @@ export const nest=new Carving().block(-3,0,-3,6,1,6,cedar)
     .block(-1,3,-3,2,2,1,carbon).block(0,2,-5,1,1,3,bark)
     .block(-4,6,-4,8,1,8,tile).block(-3,7,-4,6,1,8,jade)
     .block(-2,8,-4,4,1,8,jade).block(-1,9,-4,2,1,8,mint);
-

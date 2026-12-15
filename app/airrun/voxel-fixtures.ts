@@ -61,4 +61,3 @@ compressor.block(1,8,1,2,2,2,brass).block(2,9,1,3,1,2,brass);
 export const rollingCase=new Carving().block(-4,1,-2,8,6,4,pumpkin)
     .block(-2,7,0,4,2,1,tile).block(-1,7,0,2,1,1,-1);
 for(const x of [-3,2])rollingCase.cube(x,0,0,carbon).block(x,1,-2,1,6,4,cedar);
-

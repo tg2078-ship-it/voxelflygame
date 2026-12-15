@@ -89,6 +89,10 @@ function sail(j:Joinery) {
 
 function ferry(j:Joinery) {
     for(const s of sides){
+        for(const z of [-2.68,.032,2.66]){
+            j.box(s*.921,2.298,z,.154,2.719,.153,cedar);
+            j.box(s*.918,3.457,z,.261,.247,.26,jade);
+        }
         j.box(s*.858,3.658,0,.159,.164,6.813,jade);
         j.box(s*1.093,1.919,.113,.153,.163,6.893,copper);
         for(const z of [-2.637,-.86,.86,2.637]){
