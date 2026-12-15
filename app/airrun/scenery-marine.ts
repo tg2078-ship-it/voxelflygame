@@ -1,3 +1,4 @@
+import { dockGoods, windPine } from './voxel-crafts';
 import { type Joinery, sides, carbon, cedar, copper, cream, glass, honey, jade, lamp, scarlet, steel, tile } from './scenery-joinery';
 
 function tug(j:Joinery){
@@ -29,6 +30,14 @@ function tug(j:Joinery){
 }
 
 function icebreaker(j:Joinery){
+    j.panes(0,5.588,5.401,5.097,1.166,6,cream,glass);
+    j.carve(dockGoods('drums',0xfc6624),.023,2.487,-3.337,.168);
+    for(const s of sides){
+        j.box(s*3.183,1.945,.943,.291,.685,12.518,scarlet);
+        j.box(s*3.164,2.367,.971,.273,.242,12.029,tile);
+        j.box(s*3.078,1.989,-5.475,.281,.613,2.725,scarlet,s*-.189);
+        j.rails(s*2.693,2.668,-4.077,s*2.697,6.187,.932,11,tile);
+    }
     j.box(0,6.554,2.384,5.602,.23,6.24,0xe34918);
     j.box(0,6.694,2.384,5.401,.154,6.083,cream);
     j.drum(0,6.7,1.026,.246,3.334,steel,.57);
@@ -123,11 +132,26 @@ function dam(j:Joinery) {
         j.box(x,8.968,z,w,18.23,3.16,k%3===1?0x576972:0x536069);
         j.box(x,17.752,z,w+.123,.421,3.26,0x809095);
         j.box(x,18.404,z,w+.186,.989,3.34,0x6a7861);
-        if(k%3===0)j.tree(x,18.7,z,2.421+.42*Math.sin(a*27),0x6a9b53,0x295d45);
+        // Buttresses taper inwards on the downstream face. The broad,
+        // dark drainage slots are still readable on a fast pass at dusk.
+        j.box(x,2.458,z+.095,w+.197,5.194,3.77,0x434e61);
+        j.box(x,9.073,z+.119,w+.169,.683,3.495,0x8b9893);
+        j.box(x,14.986,z+.042,w+.212,.371,3.381,0x33465a);
+        if(k%2===0){
+            j.box(x,8.94,z+1.585,1.023,17.853,1.556,0x78878c);
+            j.box(x,3.663,z+2.11,1.413,7.61,1.694,0x68767b);
+            j.box(x,14.1,z+2.385,.591,2.77,.171,0x344a51);
+            j.box(x,16.174,z+2.391,.747,.405,.221,honey);
+        }
+        if(k%3===0)j.carve(windPine(k%2?'fir':'maple'),x,18.735,z,.169+.035*Math.sin(a*27),a);
     }
     for(const s of sides){
         j.box(s*20.94,9,7.49,3.59,18.532,9.993,0x617174);
         j.box(s*20.94,18.376,7.49,3.674,.921,10.087,0x708152);
+        for(let i=0;i<3;i++){
+            j.box(s*22.221,8.862,4.59+i*3.455,2.291,17.933,.862,0x75848c);
+            j.box(s*22.9,3.716,4.59+i*3.455,2.525,7.65,1.137,0x546068);
+        }
         j.box(s*15.389,18.865,1.94,5.022,.312,5.331,steel);
         j.rails(s*12.878,18.914,-.711,s*17.812,-.711,1.011,5,honey);
         j.post(s*15.917,18.893,1.827,2.537,steel);
