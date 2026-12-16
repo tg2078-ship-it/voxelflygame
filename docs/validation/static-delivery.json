@@ -1,15 +1,19 @@
 {
-  "version": "20.0.0",
+  "version": "21.0.0",
   "type": "standalone-static",
   "requiresServer": false,
   "basePath": "/voxelflygame/",
-  "files": 1936,
-  "bytes": 256617749,
+  "files": 2725,
+  "bytes": 543759153,
   "largestFileBytes": 15127210,
   "models": 403,
   "dioramaModels": 24,
   "aircraft": 22,
   "clips": 891,
   "cloudflareWranglerLimitsPassed": true,
-  "dashboardDragDropSupported": false
+  "dashboardDragDropSupported": false,
+  "galleryMasters": 339,
+  "galleryBytes": 277851981,
+  "fullDetailModels": 431,
+  "trafficModels": 4
 }

@@ -1,0 +1,58 @@
+{
+  "renderer": "Chromium / ANGLE SwiftShader",
+  "hardwareGPU": false,
+  "quality": "balanced",
+  "adaptiveResolution": false,
+  "warmupFrames": 3,
+  "test": "Frozen coastal scene rendered with synchronous WebGL readPixels after each frame",
+  "runs": [
+    {
+      "revision": "fd58e61",
+      "seed": 42,
+      "w": 960,
+      "h": 540,
+      "z": 250.95423713652534,
+      "triangles": 1278624,
+      "draws": 214,
+      "heapSnapshotBytes": 181012911,
+      "milliseconds": [
+        1197,
+        1027.1,
+        913.6,
+        1007,
+        983.1,
+        1186.9,
+        1056.5,
+        1144.8,
+        1065.5,
+        957.3,
+        1025.1
+      ],
+      "medianMs": 1027.1
+    },
+    {
+      "revision": "0d7c31d",
+      "seed": 42,
+      "w": 960,
+      "h": 540,
+      "z": 250.95423713652534,
+      "triangles": 534278,
+      "draws": 186,
+      "heapSnapshotBytes": 206252104,
+      "milliseconds": [
+        631.7,
+        739.2,
+        687.4,
+        631.8,
+        814.7,
+        777.6,
+        710.9,
+        700.8,
+        629.1,
+        716,
+        666.3
+      ],
+      "medianMs": 700.8
+    }
+  ]
+}
