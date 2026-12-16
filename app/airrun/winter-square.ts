@@ -142,7 +142,29 @@ export function winterBuildings(b: Blocks, lot: Lot) {
     const near = lod === 0,
         mid = lod < 2;
     b.box(x, (y + foot) * 0.5 - 0.26, z, 21.66, y - foot, 23.55, 0x829dbc);
-    b.box(x, y - 0.35, z, 22, 0.7, 24, snow);
+    b.box(x, y - 0.35, z, 21.5, 0.7, 23.5, snow);
+    // A staggered ice shelf hides the cut sides of the foundation. Always
+    // stay within the clearance reserved by the winter lot planner.
+    for (const s of sides) {
+        for (let j = -1; j <= 1; j++) {
+            const phase = Math.sin(lot.index * 5.7 + j * 12.1 + s);
+            const q = 2.64 + 0.85 * phase;
+            if (!mid) {
+                b.box(x + s * 10.4, y - 0.98, z + j * 7.4, q, 1.33, 7.48, frost);
+                b.box(x + j * 6.76, y - 0.97, z + s * 11.26, 6.87, 1.16, q, powder);
+                continue;
+            }
+            const drop = 0.16 + 0.27 * (1 + phase);
+            b.box(x + s * 10.4, y - drop - 0.66, z + j * 7.4, q, 1.33, 7.48, j === 0 ? 0x8fc7e6 : 0xadd6eb);
+            b.box(x + s * 10.4, y - drop, z + j * 7.4, q + 0.12, 0.38, 7.47, frost);
+            b.box(x + j * 6.76, y - drop - 0.6, z + s * 11.26, 6.87, 1.16, q, 0x91bcd6);
+            b.box(x + j * 6.76, y - drop, z + s * 11.26, 6.86, 0.32, q + 0.11, powder);
+        }
+        if (near) {
+            b.box(x + s * 7.16, y - 0.71, z + 12.91, 3.87, 0.89, 1.83, 0xceebfb, 0, s * 0.18);
+            b.box(x + s * 5.27, y - 0.68, z + 13.36, 1.56, 0.7, 1.73, 0xb7e4ed, 0, s * 0.19);
+        }
+    }
     if (kind === 'market') {
         booth(b, x - side * 4.87, y, z + 3, teal, near);
         booth(b, x + side * 4.62, y, z + 1, red, near);

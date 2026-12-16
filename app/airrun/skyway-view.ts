@@ -1,3 +1,5 @@
+import { packetShip, orbitalTug } from './sky-harbour';
+import { oreFace } from './orbital-works';
 import * as T from 'three';
 import { ASCENT, type Beacon, type Skyway } from './ascent';
 import { hash } from './data';
@@ -13,40 +15,10 @@ export class SkywayView {
     constructor(private root:T.Group) {
         root.add(this.scenery.mesh,this.signals.mesh);
     }
-    private airship(x:number,y:number,z:number,t:number,orbit:boolean) {
-        const b=this.scenery;
-        if(orbit){
-            b.box(x,y,z,9,7,40,0x91acc1);
-            b.box(x,y+4,z,6,3,24,0x334162);
-            b.box(x,y+7,z+3,6,3,8,0x90f4ff);
-            for(const s of [-1,1]){
-                b.box(x+s*8,y,z+2,10,3,18,0x637595);
-                for(let j=0;j<3;j++)b.box(x+s*8,y+2,z+j*6-4,6,4,5,0xdf7037);
-                b.box(x+s*7,y,z-11,6,6,8,0x304263);
-                b.box(x+s*7,y,z-17,4,4,6+Math.sin(t*7),0x61dffd);
-            }
-            return;
-        }
-        // Curved blimp envelope, fabric seams, suspension cables and twin props.
-        for(let i=-5;i<=5;i++){
-            const radius=Math.sqrt(34-i*i)*2.1;
-            b.box(x,y,z+i*6,radius*1.65,radius*2,6,i%3===0?0xe7794b:0xffdc9b);
-            b.box(x,y,z+i*6,radius*1.9,radius,6,i%3===0?0xb9473a:0xffc069);
-        }
-        b.box(x,y-16,z,8,5,21,0x804741);
-        b.box(x,y-13,z,9,3,18,0x276577);
-        b.box(x,y+6,z+30,2,16,12,0xd4483d);
-        for(const s of [-1,1]) {
-            b.box(x+s*6,y,z+30,10,1.8,8,0xcd6243);
-            for(const u of [-1,1]) b.box(x+4*s,y-12,z+7*u,.4,9,.4,0x433447);
-            b.box(x+6*s,y-16,z+3,5,2,4,0xca7440);
-            b.box(x+8*s,y-16,z+6,1,7,1,0xffeacc,s*t*10);
-        }
-    }
     private life(d:District,z:number,t:number,run:Skyway){
         const b=this.scenery,side=d.side;
         if(d.kind==='harbour'||d.kind==='shipyard'||d.index===0||d.kind==='mine'||d.kind==='terminus')
-            this.airship(-side*(67+6*Math.sin(t*.3)),51+5*Math.sin(t*.53),z+91+Math.sin(t*.2)*24,t,d.orbit);
+            (d.orbit?orbitalTug:packetShip)(b,-side*(85+7*Math.sin(t*.3)),56+6*Math.sin(t*.53),z+76+Math.sin(t*.2)*18,t);
         if(d.kind==='windmill'||d.kind==='orchard'){
             for(const s of [-1,1]) {
                 const x=s*56;
@@ -89,15 +61,10 @@ export class SkywayView {
         const facade=d.orbit?0x8aa7c4:0xc27053;
         const glow=d.orbit?0x61dfee:0xffbc56;
         const front=z+w.d*.5;
-        b.box(x,y,z,w.w,w.h,w.d,rock?0x655073:tier);
         if(rock){
-            for(let j=0;j<14;j++){
-                const u=hash(d.seed+j),v=hash(d.seed-j-1);
-                b.box(x+(u-.5)*(w.w-8),y+(v-.5)*(w.h-9),front,6,7,2,v<.36?0x493e61:0x857391,j*.19);
-            }
-            for(let j=0;j<5;j++)
-                b.box(x+j*1.2,y+Math.cos(j)*3,front+2,1.7,7,1.8,j%2?0x6bffff:0x9e63ec,.35*j);
+            oreFace(b,d,w,x,z,t);
         } else {
+            b.box(x,y,z,w.w,w.h,w.d,tier);
             for(const s of [-1,1]){
                 b.box(x,y+s*(w.h/2-1.5),z,w.w,3,w.d+.6,facade);
                 b.box(x,y+s*(w.h/2-.35),front+.6,w.w,.7,.5,glow);
@@ -178,13 +145,14 @@ export class SkywayView {
     private gate(g:Beacon,distance:number,orbit:boolean,next:boolean,t:number,portal:boolean,sealed:boolean) {
         const b=this.signals,x=g.x,y=g.y,z=-distance;
         const w=g.width/2,h=g.height/2;
-        const rim=next?0x5cfff7:0x96aaca, metal=orbit?0x455376:0x355268;
+        const rim=next?0x7affed:0x73899e, metal=orbit?0x455376:0x355268;
         const pulse=1+.15*Math.sin(4*t);
         for(const s of [-1,1]){
             b.box(x+s*(w+1.4),y,z,2.8,h*2+5,2.4,metal);
             b.box(x,y+s*(h+1),z,w*2+2,2,2,metal);
-            b.box(x+s*(w+.38),y,z+1.35,.76,h*2+1.5,.45,rim);
-            b.box(x,y+s*(h+.38),z+1.35,w*2,.76,.45,rim);
+            b.box(x+s*(w+.51),y,z+1.35,next?1.04:.55,h*2+1.5,.45,rim);
+            b.box(x,y+s*(h+.51),z+1.35,w*2,next?1.04:.55,.45,rim);
+            if(!next)continue;
             for(const u of [-1,1]){
                 b.box(x+s*(w+2.2),y+u*(h+1.5),z,3.5,3.6,3,orbit?0xe7efff:0xffd384,Math.PI/4);
                 b.box(x+s*(w+2.2),y+u*(h+1.5),z+1.8,2,2,.6,0xf38049,Math.PI/4);
@@ -223,7 +191,7 @@ export class SkywayView {
                 if(!run.broken.has(w) && distance<=w.z+w.d*.5) this.obstacle(w,d,distance,run.time,time);
             }
             const p=d.relic;
-            if(p && p.z>=distance && !run.recovered.has(d.index)){
+            if(p && p.z>=distance && p.z-distance<360 && !run.recovered.has(d.index)){
                 const r=this.signals,depth=distance-p.z;
                 r.box(p.x,p.y,depth,3.5,3.5,3.5,0x742fdd,.785,time*1.7);
                 r.box(p.x,p.y,depth+2,1.8,1.8,.9,0xfbe2ff,.785);
@@ -270,7 +238,7 @@ export class SkywayView {
         }
         for(const g of run.sector.route){
             const d=g.z-distance;
-            if(d<0 || d>810) continue;
+            if(d<0 || d>510) continue;
             this.gate(g,d,g.z>run.portal,g===run.target,time,g.z===run.portal,run.sealed);
         }
         if(time>0 && run.score.flown){

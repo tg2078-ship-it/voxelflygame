@@ -1,3 +1,4 @@
+import { meteor, orbitalSite } from './orbital-works';
 import { rng } from './data';
 import { Blocks } from './voxel-batch';
 import type { District } from './sky-districts';
@@ -38,7 +39,8 @@ class Builder {
         }
     }
     private pagoda(x:number,y:number,z:number,stories:number,size=1){
-        const b=this.b;
+        const b=this.b,close=Math.abs(x)<105;
+        const roof=this.d.kind==='belfry'?0x496698:this.d.kind==='portal'?0x55528b:jade;
         for(let i=0;i<stories;i++){
             const r=14-i*1.65,h=y+i*14*size;
             const box=(u:number,v:number,w:number,a:number,c:number,d:number,color:number)=>
@@ -51,20 +53,56 @@ class Builder {
                 box(j*r*.43,6,r*.72,1.3,10,1.4,clay);
             }
             box(0,10,0,r*2.26,1,r*1.85,gold);
-            for(let j=0;j<4;j++)box(0,11+j,0,2*r+6-j*3,1.2,1.8*r+3-j*3,j===0?ink:jade);
+            for(let j=0;j<4;j++)box(0,11+j,0,2*r+6-j*3,1.2,1.8*r+3-j*3,j===0?ink:roof);
             for(const s of sides) {
-                box(s*(r+2),12,0,2,2,r*1.8+2,jade);
+                box(s*(r+2),12,0,2,2,r*1.8+2,roof);
+                if (close) {
+                    box(s*(r+.75),12.7,0,2,1.1,r*1.72+1,roof);
+                    box(s*(r+2.67),13.31,0,1.1,1.45,r*1.83+2,ink);
+                    box(s*r,8,r*.85,2.13,1.31,2.2,0xffc255);
+                    box(s*r,6.26,r*.85,1.46,.47,1.43,ink);
+                    box(s*r,5.07,r*.85,.44,2.32,.51,gold);
+                    for(const face of sides) {
+                        box(s*r*.79,6,r*.249*face,.51,5.21,3,ink);
+                        box(s*r*.807,6,r*.249*face,.37,4.17,2.32,0xffcc79);
+                        box(s*r*.836,6,r*.249*face,.4,4.23,.32,clay);
+                    }
+                }
                 box(s*(r+2),13.5,r*.9,2,1.5,2,gold);
                 box(s*r,8,r*.85,1.8,3,2,0xff664a);
             }
         }
         const h=y+stories*14*size;
+        if(close){
+            for(let j=0;j<3;j++){
+                const w=(14-j*3.4)*size;
+                b.box(x,h+(j+.54)*size,z,w,1.08*size,w*.86,roof);
+            }
+            for(const s of sides){
+                b.box(x+s*4.42*size,h+3*size,z,1.37*size,4*size,1.24*size,gold);
+                b.box(x+s*4.55*size,h+5.12*size,z,1.63*size,1.67*size,1.39*size,0xf28b52,.79);
+            }
+        }
         b.box(x,h+4*size,z,1.8*size,9*size,1.8*size,gold);
         b.box(x,h+10*size,z,3*size,3*size,3*size,0xffef93,.785);
     }
     private pine(x:number,y:number,z:number,blossom:boolean) {
         const b=this.b,s=.58+this.random()*.87;
         b.box(x,y+4*s,z,2*s,8*s,2*s,0x754849);
+        // Keep the placement RNG independent of crown detail.
+        if(Math.abs(x)<103){
+            const bend=Math.sin(7*x+z)*1.97*s;
+            for(let k=0;k<3;k++){
+                const angle=k*2.391+x;
+                const ux=x+bend+Math.cos(angle)*4.32*s, uz=z+Math.sin(angle)*4.11*s;
+                const v=y+(7+k*1.39)*s;
+                b.beam(x,y+3.41*s,z,ux,v,uz,1.09*s,0x783c41);
+                const width=(blossom?6.41:5.21)*s;
+                b.box(ux,v,uz,width,2.7*s,width*.82,blossom?0xd65477:0x185560);
+                b.box(ux,v+1.74*s,uz,width*.78,1.35*s,width*.69,blossom?0xff9c9a:0x63ae7b);
+            }
+            b.box(x+bend,y+14*s,z,(blossom?5:2.96)*s,2.15*s,4.07*s,blossom?0xffcbc5:0x82c776);
+        }
         for(let i=0;i<4;i++){
             const width=blossom?10-i:11-i*2;
             const u=blossom?Math.sin(i*4)*s*2:0;
@@ -86,7 +124,15 @@ class Builder {
             b.box(s*59,y-18,z,9,36,12,0x954049);
             for(let j=0;j<3;j++) b.box(s*59,y-6-j*11,z,11,1.75,13,plaster);
 
-            for(let j=0;j<12;j++)b.box(s*(3+j*7),y+4,z+6,1,4,1,j%3?plaster:gold);
+            for(let j=0;j<12;j++) {
+                const u=s*(3+j*7);
+                b.box(u,y+4,z+6,1,4,1,j%3?plaster:gold);
+                if (j%3===2) {
+                    b.box(u,y+5.61,z+6,2,1.16,2,ink);
+                    b.box(u,y+7.02,z+6,1.42,1.72,1.41,0xffbf69);
+                    b.box(u,y+8.01,z+6,2.22,.56,2.21,jade);
+                }
+            }
         }
     }
     private kingdom(){
@@ -140,6 +186,15 @@ class Builder {
             const x=curve*18+Math.sin(j*.39)*6,z=j*22+9;
             b.box(x,-21,z,45,9,22,0x31556d);
             b.box(x,-16,z,41,2,22,0x337fa4);
+            const dx=Math.sin(j*2.72)*12;
+            b.box(x+dx,-14.916,z+3,2.41,.102,10,0x58b6c3);
+            b.box(x+dx+3,-14.911,z+.86,.91,.117,5.6,0x8fd5df);
+            if(j%3===2)for(const side of sides){
+                const u=x+side*13;
+                b.box(u,-14.76,z,5,.5,3.76,0x4d9a65);
+                b.box(u,-14.21,z,2,.81,2,0xe97686,.33);
+                b.box(u,-13.76,z,.9,.56,.95,0xffe5af);
+            }
             for(const s of sides) {
                 b.box(x+s*20,-13,z,4,5,22,0x57ac9a);
                 b.box(x+s*18,-14,z,1,1.2,14,0x96e8d8);
@@ -176,28 +231,24 @@ class Builder {
         const dock=['reactor','array','shipyard','drydock','terminus'].includes(kind);
         for(const s of sides){
             const x=s*(56+8*Math.abs(curve)),z=s===side?5:-15;
-            if(dock||kind==='observatory'||s===side) {
-                this.mast(x,height,z,dock?102:69);
-                this.panel(x+s*20,height+18,z,s);
-                this.panel(x+s*20,height-11,z,s);
-                if(dock) this.mast(s*54,14,110,74);
-                if(kind==='observatory'||kind==='array'){
-                    for(let j=0;j<5;j++)b.box(x,height+39+j*2,z,6+j*5,2,6+j*5,ice);
-                    b.box(x,height+50,z,3,11,3,solar);
+            if(kind==='array'||kind==='observatory'||dock && s===side){
+                this.mast(x,height,z,dock?94:68);
+                if(kind==='array' || kind==='observatory'){
+                    this.panel(x+s*20,height+18,z,s);
+                    this.panel(x+s*20,height-11,z,s);
                 }
             }
+            // Far rocks use a private seed so the silhouettes on the first
+            // two depth planes don't move when the pilot changes quality.
             this.random=rng(this.d.seed+s*5173);
-            for(let j=0;j<(this.detail?6:4);j++){
-                const u=s*(90+this.random()*156),v=this.random()*170-76,w=this.random()*185;
-                const r=10+this.random()*26;
-                for(let k=0;k<10;k++) {
-                    const a=k*2.4;
-                    b.box(u+Math.cos(a)*r*.53,v+Math.sin(a)*r*.55,w+k%3*r*.23,
-                        r,r*.9,r,[0x423958,0x615580,0x81638c][k%3],a*.63);
-                }
-                for(let k=0;k<5;k++)b.box(u+k*1.8,v+r*.54,w+r*.78,2,5+this.random()*7,3,k%2?0xa575ff:neon,.22*k);
+            const count=dock?2:this.detail?5:3;
+            for(let j=0;j<count;j++){
+                const u=s*(111+this.random()*138),v=this.random()*166-68,w=this.random()*185;
+                const r=11+this.random()*20;
+                meteor(b,u,v,w,r,this.d.seed+83*j+37*s,this.detail && j<2,kind==='comet');
             }
         }
+        orbitalSite(b,this.d,this.detail);
         // Twin guideways, turbine bays, and amber runway strobes below the pilot.
         for(let j=0;j<10;j++){
             const z=12+j*20;
@@ -207,16 +258,6 @@ class Builder {
                 b.box(x,-14,z,12,2,17,steel);
                 b.box(x-s*5,-12.8,z,1,.75,13,j%3?neon:solar);
                 if(j%3===0) b.box(x,-10,z,7,7,12,0x303857);
-            }
-        }
-        if(dock || kind==='mine'){
-            for(const z of [0,kind==='reactor'?87:37]){
-                for(let j=0;j<40;j++){
-                    const a=j*Math.PI/20,x=Math.cos(a)*52,y=24+Math.sin(a)*47;
-                    b.box(x,y,z,7,8.4,8,j%5===0?solar:steel,a);
-                    b.box(x,y,z+5,5,7,2,navy,a);
-                    b.box(x,y,z+6.2,1.3,5,.7,j%5===0?0xffd28b:neon,a);
-                }
             }
         }
     }
@@ -239,7 +280,7 @@ class Builder {
 }
 
 export class DistrictView {
-    readonly batch=shadedBlocks(2100);
+    readonly batch=shadedBlocks(2640);
     district?:District;
     private high=false;
     private opened=false;
