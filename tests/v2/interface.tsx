@@ -38,7 +38,11 @@ for (const panel of ['hangar','challenges','atlas','collection','livery','record
         check(!dailyHtml.includes('ops-difficulty') && !html.includes('ops-difficulty'), 'Flight mode never offers difficulty switching');
 
     }
-    if (panel === 'challenges') { check(html.includes('미션 변경권') && html.includes('500m'), 'mission change explanation'); check(html.includes('YOUR PILOT JOURNEY') && html.includes('ops-progress-cards'), 'challenge centre has saved career, contract, and achievement overview'); }
+    if (panel === 'challenges') {
+        check(html.includes('목표 변경') && html.includes('500m') && html.includes('변경권을 1장'), 'mission change explanation');
+        check(html.includes('challenge-tabs') && html.includes('진로 미션') && html.includes('업적') && html.includes('도전 목록'), 'career, contract and achievement tabs');
+        check(html.includes('정밀 연계') && html.includes('380m') && html.includes('비행 중 표시'), 'live control link briefing and tracking');
+    }
     if (panel === 'atlas') check(html.includes('게임 장면 준비 중') && html.includes('같은 게임 모델'), 'honest native scene previews');
     if (panel === 'livery') check(html.includes('data-hangar-stage'), 'livery preview keeps the native aircraft visible');
     if (panel === 'settings') check(html.includes('조종사 카드 재발급') && html.includes('그래픽 품질') && html.includes('전체 화면 전환'), 'settings include working graphics and pilot card reissue');

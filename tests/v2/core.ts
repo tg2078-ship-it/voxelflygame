@@ -16,7 +16,7 @@ function run(id: string, patch: Partial<Metrics> = {}, eUsed = false): RunResult
 eq(PATTERNS.length, 168, '168 authored patterns');
 eq(new Set(PATTERNS.map(p => p.id)).size, 168, 'unique authored IDs');
 eq(catalog.size, 431, "403 supplied, 4 traffic, and 24 diorama assets");
-eq(QUESTS.length, 64, '64 quest conditions');
+eq(QUESTS.length, 48, '48 skill challenges');
 eq(CAREER.length, 20, '20 career missions');
 eq(ACHIEVEMENTS.length, 40, '40 achievement tiers');
 eq(baseSpeed(0)*stats(AIRCRAFT[0],1).speed, 46, 'standard starter cruise');
@@ -91,10 +91,10 @@ for (const [label, mutate] of [
     mutate(invalid);
     eq(parseSave(invalid), null, 'backup rejects ' + label);
 }
-const special = QUESTS.find(q => q.id === 'C08')!, quest = { uid: 'W', id: special.id, progress: 0, detail: {}, acceptedAt: 0 };
-const progress = questProgress(quest, run('rain', { weatherCoins: { rain: 20 } }), s);
-eq(progress.progress, 1, 'weather coins first condition');
-eq(questProgress({ ...quest, ...progress }, run('clear', { weatherCoins: { clear: 20 } }), s).progress, 2, 'weather coins second condition');
+const special = QUESTS.find(q => q.id === 'W08')!, quest = { uid: 'W', id: special.id, progress: 0, detail: {}, acceptedAt: 0 };
+const progress = questProgress(quest, run('first', { themes: ['korea:0'] }), s);
+eq(progress.progress, 1, 'first landscape');
+eq(questProgress({ ...quest, ...progress }, run('second', { themes: ['korea:1'] }), s).progress, 2, 'two different landscapes');
 for (let slot = 0; slot < 6; slot++) {
     const q = s.quests[slot], available = rerollCandidates(s, q);
     if (available.length) {

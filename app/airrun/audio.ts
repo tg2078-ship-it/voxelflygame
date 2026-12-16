@@ -196,7 +196,7 @@ export class GameAudio {
             return;
         if (kind === 'coin')
             this.lastCoin = now;
-        const priority=['crash','e-start','field-clear','damage','sky-relay','sky-core'].includes(kind);
+        const priority=['crash','e-start','field-clear','damage','sky-relay','sky-core','precision-link'].includes(kind);
         if(now-(this.lastEvent.get(kind)??-1)<.045)return;
         this.lastEvent.set(kind,now);
         if(priority) this.duckUntil=now+.8;
@@ -226,6 +226,7 @@ export class GameAudio {
             'sleigh-boost':[1175,1760], 'sleigh-bell':[1175,1568],
             'mail-collect':[659,988,1175], 'mail-express':[494,740,988,1175,1480], 'mail-secret':[784,622,988,1568],
             'field-clear':[392,494,587,784], 'field-kit':[494,660,880], 'hazard-clear':[440,660],
+            'precision-link': [554, 830, 1109, 1319, 1661],
             'apex-exit':[494,740,988,1480], 'speed-pass':[587,880,1175],
             apex:[784,988], 'corner-exit':[392,587,880],
             rescue:[165,220,440], 'terrain-warning':[698,698],

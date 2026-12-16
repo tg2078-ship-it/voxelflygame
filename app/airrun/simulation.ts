@@ -8,6 +8,7 @@ import { BankExit } from './bank-exit';
 import { PassageRally } from './passage-rally';
 import { InputRecorder } from './rematch';
 import { FIELD, LIGHTNING, FLIGHT, IMPACT, POINTS, flightReward } from './tuning';
+import { PrecisionLink } from './precision-link';
 import { COURSE_EDITION, FLIGHT_PROFILE, ITINERARY, AIRCRAFT, cruiseSpeed, targetSpeed, stats, themeAt, THEMES, damp, clamp, smooth, mix, hash, emptyMetrics } from './data';
 import { journeyTheme, journeyThemes, JOURNEY_MARKS } from './journey';
 import { RushDrive } from './rush';
@@ -183,6 +184,11 @@ export class FlightSimulation {
     discoveryImages: Record<string, string> = {};
     modelCycle = new Map<ThemeId, Set<string>>();
     discoveredModels = new Set<string>();
+    readonly link = new PrecisionLink();
+    private get canLink() {
+        return this.fieldEnabled && !this.tour && !this.config.mailRoute && !this.training && !this.eRemaining
+            && !this.failed && this.time >= Math.max(this.graceUntil, this.hitCooldown);
+    }
     private ringStreak = 0;
     private bestRingStreak = 0;
     private ringJudgement?: { offset: number; until: number; award: number; speedBonus: number };
@@ -222,21 +228,24 @@ export class FlightSimulation {
     private adventureAward(award: AdventureAward) {
         const extra = award.kind === 'precision' && this.loadout.installed.has('gyro') ? FIELD.precisionAward : 0;
         const earned = this.addBonus(award.points + extra, false);
-        if (award.kind === 'precision') this.notify('정밀 통과 +' + earned, 'PERFECT LINE +' + earned, 'precision');
+        if (award.kind === 'precision') {
+            this.metrics.precisionPasses = (this.metrics.precisionPasses ?? 0) + 1;
+            if (this.canLink) this.link.arm(this.z, this.time);
+            this.notify('정밀 통과 +' + earned, 'PERFECT LINE +' + earned, 'precision');
+        }
         if (award.kind === 'operation') this.notify(award.title, award.titleEn, 'operation-complete');
         return earned;
     }
     private adventureFrame(input: Input, hyper: boolean, previous?: Vec): AdventureFrame {
         const horizon = this.z + Math.max(1200, this.speed * 25);
-        let availablePassages = 0, availableRings = 0, availableCoins = 0;
+        let availablePassages = 0, availableRings = 0;
         for (const encounter of this.encounters)
             for (const route of encounter.route) if (route.z > this.z && route.z < horizon) availablePassages++;
         for (const pickup of this.pickups) if (!pickup.collected && pickup.z > this.z && pickup.z < horizon) {
             if (pickup.kind === 'ring') availableRings++;
-            if (pickup.kind === 'coin') availableCoins++;
         }
         const steering = Math.hypot(input.x, input.y) > .2 && !!previous && Math.abs(input.x * (this.x - previous.x) + input.y * (this.y - previous.y)) > .001;
-        return { time: this.time, distance: this.z, speed: this.speed, altitude: this.y - groundAt(this.x, this.z, this.theme, this.config.seed, this.variant), controlling: steering, boosting: this.boosting, hyper, theme: this.theme, weather: this.weather.kind, availablePassages, availableRings, availableCoins };
+        return { time: this.time, distance: this.z, speed: this.speed, altitude: this.y - groundAt(this.x, this.z, this.theme, this.config.seed, this.variant), controlling: steering, boosting: this.boosting, hyper, theme: this.theme, weather: this.weather.kind, availablePassages, availableRings };
     }
     notify(ko: string, en: string, kind = 'notice') { this.message = ko; this.messageEn = en; this.messageUntil = this.time + 2.1; this.config.onEvent?.(kind, { x: this.x, y: this.y, z: this.z }); }
     /** The planner uses world distance; the flying clock is reserved for scoring. */
@@ -565,7 +574,7 @@ export class FlightSimulation {
             if(event==='impact'){
                 this.shake=.45;
                 this.combo=0;
-                this.adventure.damage();
+                this.link.interrupt(this.z); this.adventure.damage();
                 this.notify('구조물 접촉 · 이번 코어 잠김','CONTACT · CORE OFFLINE','damage');
             }else if(event==='relic'){
                 this.addBonus(ASCENT.relicAward,false);
@@ -604,7 +613,7 @@ export class FlightSimulation {
                     if (!o.small) {
                         this.impact={x:mix(old.x,this.x,hit.t),y:mix(old.y,this.y,hit.t),z:mix(old.z,this.z,hit.t)};
                         if(this.effects.delete('shield')) {
-                            this.metrics.shieldBlocks++;
+                            this.link.interrupt(this.z); this.metrics.shieldBlocks++;
                             this.graceUntil=this.time+IMPACT.grace;
                             this.notify('방패 소진 · 통로로 복귀하세요','SHIELD BROKEN · REJOIN THE LINE','shield');
                             return;
@@ -619,7 +628,7 @@ export class FlightSimulation {
                         if (this.effects.has('shield')) {
                             this.effects.delete('shield');
                             this.shieldExpiredAt = this.z;
-                            this.metrics.shieldBlocks++;
+                            this.link.interrupt(this.z); this.metrics.shieldBlocks++;
                             this.notify('보호막이 충격을 흡수했습니다', 'SHIELD ABSORBED THE HIT', 'shield');
                         }
                         else {
@@ -668,6 +677,7 @@ export class FlightSimulation {
                 }
                 this.ringStreak = central ? this.ringStreak + 1 : 0;
                 this.bestRingStreak = Math.max(this.bestRingStreak, this.ringStreak);
+                this.metrics.centreChain = this.bestRingStreak;
                 const award = central && this.ringStreak % 3 === 0 ? 300 : 0;
                 const speedBonus = p.speedGate && (this.boosting || rushing) ? 250 : 0;
                 this.bonus += award + speedBonus;
@@ -788,7 +798,7 @@ export class FlightSimulation {
                 this.addBonus(FIELD.hazardAward,false);
                 this.notify('위험 구간 통과 +'+FIELD.hazardAward,'HAZARD CLEAR +'+FIELD.hazardAward,'hazard-clear');
             } else if (outcome==='hit') {
-                if (this.effects.delete('shield')) this.metrics.shieldBlocks++;
+                if (this.effects.delete('shield')) { this.link.interrupt(this.z); this.metrics.shieldBlocks++; }
                 else this.damage(FIELD.hazardDamage);
             }
         }
@@ -806,7 +816,7 @@ export class FlightSimulation {
                 if (!activeE && Math.abs(this.vx) < LIGHTNING.lateralEscapeSpeed) {
                     if (this.effects.has('shield')) {
                         this.effects.delete('shield');
-                        this.metrics.shieldBlocks++;
+                        this.link.interrupt(this.z); this.metrics.shieldBlocks++;
                     }
                     else
                         this.damage(LIGHTNING.damage);
@@ -906,7 +916,16 @@ export class FlightSimulation {
             this.metrics.stormNear++;
         this.addBonus(base + (high ? 80 : 0) + (kind === 'near' && this.loadout.installed.has('bearing') ? FIELD.nearAward : 0));
         this.notify(kind === 'near' ? '근접 통과' : '좁은 통과', kind === 'near' ? 'CLOSE CALL' : 'NARROW LINE', 'risk');
-        if (source && !this.eRemaining) this.adventure.event(kind, source);
+        if (source && !this.eRemaining && this.adventure.event(kind, source) && this.canLink) {
+            const award = this.link.cross(this.z, this.time, high);
+            if (award) {
+                this.bonus += award;
+                this.metrics.bonus = this.bonus;
+                this.metrics.links = (this.metrics.links ?? 0) + 1;
+                this.metrics.linkPoints = (this.metrics.linkPoints ?? 0) + award;
+                this.config.onEvent?.('precision-link', { x: this.x, y: this.y, z: this.z });
+            }
+        }
     }
     collect(kind: ItemKind, source?: string, perfect = false) {
         if (kind === 'coin') {
@@ -914,7 +933,7 @@ export class FlightSimulation {
             this.metrics.coins++;
             this.metrics.weatherCoins[this.weather.kind] = (this.metrics.weatherCoins[this.weather.kind] ?? 0) + 1;
             this.config.onEvent?.('coin');
-            if (source && !this.eRemaining) { this.adventure.event('coin', source); this.rushCredit(source, .6); }
+            if (source && !this.eRemaining) { this.rushCredit(source, .6); }
             return;
         }
         if (kind === 'ring') {
@@ -986,7 +1005,7 @@ export class FlightSimulation {
         if(this.hp>1){
             if(!this.metrics.damage) this.metrics.cleanDistance=this.z;
             this.metrics.damage+=this.hp-1; this.damageCount++;
-            this.adventure.damage(); this.rush.damage();
+            this.link.interrupt(this.z); this.adventure.damage(); this.rush.damage();
             this.lastDamageZ=this.z; this.combo=0; this.snowCleanDistance=0;
         }
         this.rally?.reset(); this.corner.reset(); this.post.interrupt();
@@ -1005,7 +1024,7 @@ export class FlightSimulation {
         this.metrics.damage += amount;
         this.damageCount++;
         this.rally?.reset(); this.corner.reset(); this.post.interrupt();
-        this.adventure.damage(); this.rush.damage();
+        this.link.interrupt(this.z); this.adventure.damage(); this.rush.damage();
         this.snowCleanDistance = 0;
         this.lastDamageZ = this.z;
         this.combo = 0;
@@ -1015,7 +1034,7 @@ export class FlightSimulation {
         if (this.hp <= 0)
             this.lethalImpact('기체 내구도 소진', 'AIRFRAME DESTROYED', { x: this.x, y: this.y, z: this.z });
     }
-    fail(ko: string, en: string, at: Vec) { this.adventure?.crash(); this.rush.damage(); this.failed = true; this.reason = ko; this.reasonEn = en; this.impact = at; this.shake = 1; this.config.onEvent?.('crash', at); }
+    fail(ko: string, en: string, at: Vec) { this.link.interrupt(this.z); this.adventure?.crash(); this.rush.damage(); this.failed = true; this.reason = ko; this.reasonEn = en; this.impact = at; this.shake = 1; this.config.onEvent?.('crash', at); }
     observeLandmark(id: string, real: boolean) {
         if (this.config.practice || this.failed || this.completed)
             return;
@@ -1076,6 +1095,7 @@ export class FlightSimulation {
         this.eUsed = true;
 
         this.adventure.hyperStart();
+        this.link.interrupt(this.z);
         this.eRemaining = 15;
         this.eTime = 0;
         this.eStart = { x: this.x, y: this.y };
@@ -1129,6 +1149,7 @@ export class FlightSimulation {
             seconds: this.lightningWarn - this.time,
             evading: Math.abs(this.vx) >= LIGHTNING.lateralEscapeSpeed,
         } : undefined,
+        precisionLink: this.canLink ? this.link.cue(this.z, this.time) : undefined,
         handling: { corner: this.corner.active(this.time) ? 'exit' : this.corner.ready(this.time) ? 'ready' : undefined, warning:this.hazard, rescue:this.time<this.rescueUntil }, regionEntry: !this.sortie && this.sectorEnteredAt>0 && this.time-this.sectorEnteredAt<2.5, coach:this.coach?.hud(this.time), module:this.module ? { id:this.module.id, name:this.module.name,en:this.module.en,strength:this.module.strength,active:this.time<this.moduleUntil,progress:this.module.id==='repair' ? this.repairPasses/2 : 0 } : undefined, relay:this.rally?.hud(this.time, this.z), attitude: { bank:this.roll+this.trickRoll, pitch:this.pitch+this.trickPitch, climb:this.eRemaining ? (sampleTrickPath(this.ePath, Math.min(15,this.eTime+.2),this.z).y-this.y)/.2 : this.vy }, ringPass: this.ringJudgement && this.time < this.ringJudgement.until ? { offset: this.ringJudgement.offset, award: this.ringJudgement.award, speedBonus: this.ringJudgement.speedBonus, streak: this.ringStreak } : undefined, recordLine: this.recordLine, rush: this.rush.hud(), journey: this.journeyHUD(), difficulty: this.difficulty, contract: this.contract?.result(), ghost: ghost && !this.eUsed ? { delta: this.z - ghost.z, score: this.config.rival!.score } : undefined, sortie: this.sortie?.hud(), choice: choice ? choiceHUD(choice, { x: this.x, y: this.y, z: this.z }, ROUTE_CHOICE_BONUS * (this.effects.has('multiplier') ? 2 : 1)) : undefined, adventure: this.adventure.hud(), collection: { found: themeCollection(this.theme, this.config.catalog).filter(meta => this.discoveredModels.has(meta.id)).length, total: themeCollection(this.theme, this.config.catalog).length, latest: this.latestModel }, navigation: next ? { distance: next.z - this.z, dx: next.x - this.x, dy: next.y - this.y, role: next.role, crossing:next.crossing } : undefined, distance: this.z, score: Math.floor(this.z) + this.bonus, bonus: this.bonus, coins: this.coins, combo: this.combo, maxCombo: this.metrics.maxCombo, speed: this.speed * 3.6, hp: Math.max(0, this.hp), maxHp: this.maxHp, altitude: this.y - groundAt(this.x, this.z, this.theme, this.config.seed, this.variant), time: this.time, theme: this.theme, variant: this.variant, weather: this.weather, braking: input.brake && !input.boost, boost: this.boost, eUsed: this.eUsed, eRemaining: this.eRemaining, effects: [...this.effects].map(([kind, remaining]) => ({ kind, remaining })), message: this.message, messageEn: this.messageEn, messageUntil: this.messageUntil, route: this.encounters.find(e => e.start + e.length > this.z)?.title ?? '', routeEn: this.encounters.find(e => e.start + e.length > this.z)?.en ?? '', fps: 0, draws: 0, triangles: 0, metrics: { ...this.metrics } }; }
     result(interrupted = false): RunResult { const distance = Math.floor(this.z), bonus = this.bonus, practice = !!this.config.practice || this.scenic; const mode=this.config.mode ?? 'endless', level=this.config.level, seed=this.config.seed>>>0;
         const trace = !this.config.coach && !this.tour && !practice && !this.eUsed && !interrupted && (this.failed || this.completed) && this.time>=1 && this.controls.complete ? {

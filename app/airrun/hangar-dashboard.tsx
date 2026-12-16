@@ -1,7 +1,7 @@
 'use client';
 import { ECONOMY } from './tuning';
 import { useEffect, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Coins, Compass, Gauge, Lock, Move, Plane, RotateCcw, Shield, Sparkles, Target, Trophy, Wrench, Zap, Keyboard, Timer, Flag } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Coins, Compass, Gauge, Lock, Move, Plane, RotateCcw, Shield, Target, Trophy, Wrench, Zap, Keyboard, Timer, Flag } from 'lucide-react';
 import Image from './model-image';
 import { assetUrl } from './asset-url';
 import { useAirrun } from './state';
@@ -117,10 +117,3 @@ export function HangarDashboard({ state, ko, launching, onLaunch, onPanel, onVie
     </div>{briefingOpen && <PilotBriefing bindings={state.save.settings.keys} ko={ko} launchDisabled={!owned || launching || state.modelBusy || state.phase === 'opening'} onClose={() => setBriefingOpen(false)} onControls={() => { setBriefingOpen(false); onPanel('controls'); }} onLaunch={() => { setBriefingOpen(false); onLaunch(); }}/>}</>;
 }
 function FlagIcon() { return <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M5 21V4m0 0c4-4 8 4 14 0v10c-6 4-10-4-14 0"/></svg>; }
-
-export function ProgressionOverview({ state, ko, onSelect }: { state: State; ko: boolean; onSelect: (tab: string) => void }) {
-    const mission = CAREER[state.save.career], chapter = Math.min(3, Math.floor(state.save.career / 5));
-    const ready = state.save.quests.filter(quest => quest.progress >= (QUESTS.find(item => item.id === quest.id)?.target ?? Infinity)).length;
-    const discovered = new Set(Object.keys(state.save.discoveries).map(key => key.split(':')[0])).size;
-    return <div className="ops-progression-overview"><div className="ops-progression-intro"><span className="ops-kicker">YOUR PILOT JOURNEY</span><h2>{ko ? '비행마다, 더 나은 조종사로.' : 'Every flight takes you further.'}</h2><p>{ko ? '회피를 연결하고, 새로운 풍경을 발견하고, 당신만의 기체를 완성하세요.' : 'Link bold lines, find new worlds, and build an aircraft that feels like yours.'}</p></div><div className="ops-progress-cards"><button onClick={() => onSelect('career')}><span><FlagIcon/>{ko ? '진로 미션' : 'CAREER JOURNEY'}</span><b>{state.save.career}<small> / {CAREER.length}</small></b><strong>{CHAPTERS[chapter][ko ? 0 : 1]}</strong><div className="ops-progress-line"><i style={{ width: state.save.career / CAREER.length * 100 + '%' }}/></div><small>{mission ? ko ? mission.label : mission.en : ko ? '모든 진로 완주' : 'All chapters complete'}</small><ArrowUpRight size={18}/></button><button onClick={() => onSelect('active')}><span><Target size={19}/>{ko ? '활성 도전' : 'ACTIVE CONTRACTS'}</span><b>{ready}<small> {ko ? '보상 대기' : 'READY'}</small></b><strong>{ko ? '당신의 다음 목표' : 'Your next objective'}</strong><div className="ops-progress-line"><i style={{ width: ready / Math.max(1, state.save.quests.length) * 100 + '%' }}/></div><small>{state.save.quests.length} {ko ? '개 미션 추적 가능' : 'CONTRACTS AVAILABLE TO TRACK'}</small><ArrowUpRight size={18}/></button><button onClick={() => onSelect('achievements')}><span><Sparkles size={19}/>{ko ? '조종사 업적' : 'PILOT HONOURS'}</span><b>{state.save.achievements.length}<small> / 40</small></b><strong>{discovered} / 13 {ko ? '세계 발견' : 'WORLDS DISCOVERED'}</strong><div className="ops-progress-line"><i style={{ width: state.save.achievements.length / 40 * 100 + '%' }}/></div><small>{ko ? '이 기록은 오직 당신의 것.' : 'A journey that belongs to you.'}</small><ArrowUpRight size={18}/></button></div></div>;
-}

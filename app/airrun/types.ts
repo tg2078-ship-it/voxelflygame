@@ -76,6 +76,10 @@ export interface PracticeConfig {
     level: number;
 }
 export interface Metrics {
+    precisionPasses?: number;
+    centreChain?: number;
+    links?: number;
+    linkPoints?: number;
     minorHits: number;
     recoveryDistance: number;
     highRisk: number;
@@ -215,6 +219,7 @@ export interface Save {
     settings: Settings;
     quests: Quest[];
     questSerial: number;
+    challengeRevision?: 1;
     tickets: number;
     career: number;
     careerProgress: number;
@@ -261,6 +266,7 @@ export interface Weather {
     snow: boolean;
 }
 export interface HUD {
+    precisionLink?: import('./precision-link').LinkCue;
     solarTime?: number;
     dispatch?: import('./dispatch-run').DispatchHud;
     skyEvent?: import('./sky-events').SkyCue;

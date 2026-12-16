@@ -1,7 +1,7 @@
 import type { ThemeId, WeatherKind } from './types';
 import { MEDAL_GOALS } from './debrief-insight';
 
-export type OperationKind = 'pathfinder' | 'rings' | 'precision' | 'low-line' | 'boost-line' | 'collector' | 'risk-line' | 'clean-route';
+export type OperationKind = 'pathfinder' | 'rings' | 'precision' | 'low-line' | 'boost-pass' | 'risk-line' | 'clean-route';
 export type AdventureEvent = 'route' | 'ring' | 'near' | 'narrow' | 'coin';
 export interface AdventureOperation {
     id: string; kind: OperationKind; title: string; titleEn: string;
@@ -26,7 +26,7 @@ export interface RunDebrief {
 export interface AdventureFrame {
     time: number; distance: number; speed: number; altitude: number;
     controlling: boolean; boosting: boolean; hyper: boolean; theme: ThemeId; weather: WeatherKind;
-    availablePassages: number; availableRings: number; availableCoins: number;
+    availablePassages: number; availableRings: number;
 }
 export interface AdventureAward { kind: 'operation' | 'precision' | 'flow'; points: number; title: string; titleEn: string }
 export function validDebrief(value: unknown): value is RunDebrief {
@@ -51,13 +51,12 @@ const seeded = (seed: number) => {
 };
 const LABELS: Record<OperationKind, [string, string, string, string]> = {
     pathfinder: ['항로 개척', 'PATHFINDER', '전방에 표시된 통과 경로를 연결하세요.', 'Link the marked passages ahead.'],
-    rings: ['링 러너', 'RING RUNNER', '링의 안쪽을 통과하며 비행하세요.', 'Fly through the rings ahead.'],
+    rings: ['링 통과', 'RING RUNNER', '링의 안쪽을 통과하며 비행하세요.', 'Fly through the rings ahead.'],
     precision: ['정밀 비행', 'DEAD CENTRE', '링 또는 통과 경로의 중심을 정확히 통과하세요.', 'Cross the centre of a ring or marked passage.'],
-    'low-line': ['로우 라이더', 'LOW LINE', '지면 위 5–12m의 저공 경로를 이어가세요.', 'Hold a low line 5–12 m above the terrain.'],
-    'boost-line': ['블루 스트릭', 'BLUE STREAK', '가속 상태로 수동 비행 거리를 확보하세요.', 'Boost in manual flight to build your blue streak.'],
-    collector: ['골든 루트', 'GOLDEN ROUTE', '항로의 코인 흐름을 따라 수집하세요.', 'Follow and collect the coin trail.'],
-    'risk-line': ['리스크 메이커', 'RISK MAKER', '근접 또는 좁은 경로 통과를 연결하세요.', 'Connect close calls or narrow passages.'],
-    'clean-route': ['클린 윙', 'CLEAN WINGS', '피격 없이 연속으로 통과 경로를 완주하세요.', 'Clear consecutive passages without taking damage.'],
+    'low-line': ['저공 비행', 'LOW LINE', '지면 위 5–12m의 저공 경로를 이어가세요.', 'Hold a low line 5–12 m above the terrain.'],
+    'boost-pass': ['가속 통과', 'BOOST PASS', '가속하며 링 또는 관문 중심을 통과하세요.', 'Cross a ring or gate dead centre while boosting.'],
+    'risk-line': ['근접 기동', 'RISK MAKER', '근접 또는 좁은 경로 통과를 연결하세요.', 'Connect close calls or narrow passages.'],
+    'clean-route': ['무손상 비행', 'CLEAN WINGS', '피격 없이 연속으로 통과 경로를 완주하세요.', 'Clear consecutive passages without taking damage.'],
 };
 
 /** Run-local goals driven by real gameplay. The clock pauses during Hyper Trick. */
@@ -73,6 +72,7 @@ export class FlightAdventure {
     private controlDistance = 0; private lowDistance = 0; private boostDistance = 0;
     private cleanDistance = 0; private currentCleanDistance = 0; private lowFlowDistance = 0;
     private callout = ''; private calloutEn = ''; private calloutUntil = 0;
+    private boosting = false;
     private hyper = false; private seen = new Set<string>(); private pending: AdventureAward[] = [];
     constructor(private seed: number, private onAward?: (award: AdventureAward) => number | void) { }
     private tier(): 0 | 1 | 2 | 3 { return this.flowValue >= 80 ? 3 : this.flowValue >= 50 ? 2 : this.flowValue >= 20 ? 1 : 0; }
@@ -89,23 +89,25 @@ export class FlightAdventure {
     takeAwards() { const awards = this.pending; this.pending = []; return awards; }
     private start(frame: AdventureFrame) {
         const previous = this.operation?.kind, duration = 26 + Math.floor(seeded(this.seed + this.serial * 7919) * 10);
-        const options: OperationKind[] = ['low-line', 'boost-line'];
+        const options: OperationKind[] = ['low-line'];
         if (frame.availablePassages >= 2) options.push('pathfinder', 'clean-route');
         if (frame.availablePassages + frame.availableRings >= 1) options.push('precision');
         if (frame.availableRings >= 2) options.push('rings');
-        if (frame.availableCoins >= 8) options.push('collector');
+        if (frame.availablePassages + frame.availableRings >= 2) options.push('boost-pass');
         if (this.serial > 1 && frame.availablePassages >= 2) options.push('risk-line');
-        const pool = options.filter(kind => kind !== previous);
+        const pool = options.filter(kind => options.length === 1 || kind !== previous);
         const kind: OperationKind = this.serial === 0 && frame.availablePassages > 0 ? 'pathfinder' : pool[Math.floor(seeded(this.seed + (this.serial + 1) * 3253) * pool.length)];
-        const target = kind === 'pathfinder' ? Math.min(2, frame.availablePassages) : kind === 'clean-route' || kind === 'rings' || kind === 'risk-line' ? 2 : kind === 'precision' ? 1 : kind === 'collector' ? Math.min(12, frame.availableCoins) : Math.round(clamp(frame.speed * (kind === 'low-line' ? 4 : 5), kind === 'low-line' ? 150 : 200, kind === 'low-line' ? 360 : 500) / 10) * 10;
+        const target = kind === 'pathfinder' ? Math.min(2, frame.availablePassages)
+            : kind === 'low-line' ? Math.round(clamp(frame.speed * 4, 150, 360) / 10) * 10
+            : kind === 'precision' || kind === 'boost-pass' ? 1 : 2;
         const [title, titleEn, instruction, instructionEn] = LABELS[kind];
-        this.operation = { id: `OP-${++this.serial}`, kind, title, titleEn, instruction, instructionEn, progress: 0, target, unit: ['low-line', 'boost-line'].includes(kind) ? 'm' : 'count', remaining: duration, duration, reward: 250 + Math.min(12, this.completed) * 60, status: 'active' };
+        this.operation = { id: `OP-${++this.serial}`, kind, title, titleEn, instruction, instructionEn, progress: 0, target, unit: kind === 'low-line' ? 'm' : 'count', remaining: duration, duration, reward: 250 + Math.min(12, this.completed) * 60, status: 'active' };
         this.operationStarted = this.clock;
     }
     advance(frame: AdventureFrame) {
         if (!Number.isFinite(frame.time) || !Number.isFinite(frame.distance) || frame.time < this.lastTime || frame.distance < this.lastDistance || frame.time === this.lastTime && frame.distance > this.lastDistance) return;
         const dt = Math.max(0, frame.time - this.lastTime), dz = Math.max(0, frame.distance - this.lastDistance);
-        this.lastTime = frame.time; this.lastDistance = frame.distance; this.hyper = frame.hyper;
+        this.lastTime = frame.time; this.lastDistance = frame.distance; this.hyper = frame.hyper; this.boosting = frame.boosting;
         if (frame.hyper) { this.breakFlow(); return; }
         this.clock += dt;
         if (!this.operation || this.operation.status !== 'active' && this.clock >= this.statusUntil - 1e-8) this.start(frame);
@@ -126,7 +128,7 @@ export class FlightAdventure {
         if (op.status !== 'active') return;
         op.remaining = Math.max(0, op.duration - (this.clock - this.operationStarted));
         if (op.remaining <= 1e-8) { op.remaining = 0; op.status = 'expired'; this.expired++; this.statusUntil = this.clock + 2; return; }
-        if (op.kind === 'low-line' && low || op.kind === 'boost-line' && frame.boosting) this.progress(dz);
+        if (op.kind === 'low-line' && low) this.progress(dz);
     }
     private flow(kind: AdventureEvent | 'low', value: number, base: number, perfect = false) {
         // Mixing skills builds the multiplier faster. A repeat still earns
@@ -143,13 +145,20 @@ export class FlightAdventure {
         }
     }
     event(kind: AdventureEvent, source: string, perfect = false, flowCredit = true) {
-        if (!this.operation || this.hyper || !source || this.seen.has(`${kind}:${source}`)) return;
+        if (!this.operation || this.hyper || !source || this.seen.has(`${kind}:${source}`)) return false;
         this.seen.add(`${kind}:${source}`);
         if (this.seen.size > 512) this.seen.delete(this.seen.values().next().value!);
         if (kind !== 'coin' && flowCredit) this.flow(kind, { route: 6, ring: 10, near: 15, narrow: 22 }[kind], { route: 40, ring: 150, near: 120, narrow: 300 }[kind], perfect);
         const op = this.operation;
-        if (!op || op.status !== 'active') return;
-        if ((op.kind === 'pathfinder' || op.kind === 'clean-route') && kind === 'route' || op.kind === 'precision' && perfect && (kind === 'ring' || kind === 'route') || op.kind === 'rings' && kind === 'ring' || op.kind === 'collector' && kind === 'coin' || op.kind === 'risk-line' && (kind === 'near' || kind === 'narrow')) this.progress(1);
+        if (op.status === 'active') {
+            const centred = perfect && (kind === 'ring' || kind === 'route');
+            if (((op.kind === 'pathfinder' || op.kind === 'clean-route') && kind === 'route')
+                || (op.kind === 'precision' && centred)
+                || (op.kind === 'boost-pass' && centred && this.boosting)
+                || (op.kind === 'rings' && kind === 'ring')
+                || (op.kind === 'risk-line' && (kind === 'near' || kind === 'narrow'))) this.progress(1);
+        }
+        return true;
     }
     private progress(amount: number) {
         const op = this.operation;

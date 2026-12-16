@@ -1,3 +1,4 @@
+import { LINK_RANGE } from './precision-link';
 import { DispatchCue } from './post-office';
 import { timed } from './dispatch-run';
 import { FieldReadout, LoadoutSelector, UpgradeReceipt } from './field-panel';
@@ -98,6 +99,13 @@ export function FlightDeck({ bindings,rushKey,hud, ko, hyper, onPause, onRush, o
                         <i style={{transform:'scaleX('+clamp(flow.remaining/8,0,1)+')'}}/>
                     </div>}
             </div>}
+        {hud.precisionLink && !hud.eRemaining && <div className={'link-cue' + (hud.precisionLink.points ? ' won' : '')}
+            key={hud.precisionLink.sequence + '-' + hud.precisionLink.points}>
+            <Target aria-hidden="true" size={15}/>
+            <span>{hud.precisionLink.points ? t('정밀 연계', 'LINK') : t('근접 / 좁은 통로', 'SKIM / GAP')}</span>
+            <strong>{hud.precisionLink.points ? '+' + hud.precisionLink.points : Math.ceil(hud.precisionLink.remaining) + 'm'}</strong>
+            <i style={{transform:'scaleX(' + (hud.precisionLink.points ? 1 : hud.precisionLink.remaining/LINK_RANGE) + ')'}}/>
+        </div>}
         {flow && !hud.eRemaining && details && hud.dispatch?.kind!=='free' &&
             <section className={'f6-flow tier-' + flow.tier + (!flow.chain ? ' flow-idle' : '')}>
                 <header><Flame size={15}/><span>{flowLabel}</span></header>

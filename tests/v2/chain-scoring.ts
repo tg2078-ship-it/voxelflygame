@@ -7,7 +7,7 @@ import { freshSave } from '../../app/airrun/data';
 
 const frame = (time:number):AdventureFrame => ({time,distance:time*50,speed:50,altitude:25,
     controlling:true,boosting:false,hyper:false,theme:'coast',weather:'clear',
-    availablePassages:3,availableRings:3,availableCoins:15});
+    availablePassages:3,availableRings:3});
 const mixed=new FlightAdventure(111), repeats=new FlightAdventure(111);
 for(const a of [mixed,repeats]){
     a.advance(frame(0));

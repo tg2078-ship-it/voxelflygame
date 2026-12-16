@@ -10,7 +10,7 @@ import { ECONOMY, flightReward } from './tuning';
 import { create } from 'zustand';
 import { CONTRACTS, contractTargets, validContract, validReplay, type ContractId } from './mastery';
 import { FLIGHT_PROFILE, COURSE_EDITION, AIRCRAFT, DEFAULT_SETTINGS, freshSave, emptyMetrics, stats, baseSpeed, upgradeCost, SKINS, THEMES } from './data';
-import { ensureQuests, applyRun, rerollCandidates, QUESTS, QUEST_REWARDS, makeQuest, CAREER, ACHIEVEMENTS, achievementValue, upgradeEvents } from './progression';
+import { ensureQuests, applyRun, rerollCandidates, QUESTS, QUEST_REWARDS, makeQuest, CAREER, ACHIEVEMENTS, achievementValue, migrateChallenges, savedQuestLimit } from './progression';
 import { parseSave as parseLegacy } from '../game/store';
 import type { RunResult as LegacyRunResult } from '../game/data';
 import type { Save, Settings, Phase, Panel, PracticeConfig, RunResult, HUD, Input, Celebration } from './types';
@@ -149,6 +149,10 @@ export function validateResult(value: unknown): value is RunResult {
     if (v.reward !== expected)
         return false;
     const m = v.metrics as unknown as Record<string, unknown>;
+    for (const key of ['links', 'linkPoints', 'precisionPasses', 'centreChain']) {
+        if (m[key] !== undefined && (!Number.isSafeInteger(m[key]) || Number(m[key]) < 0)) return false;
+    }
+    if ((v.metrics.linkPoints ?? 0) > v.bonus || (v.metrics.centreChain ?? 0) > v.metrics.rings) return false;
     const fields = Object.entries(emptyMetrics()).filter(([, initial]) => typeof initial === 'number').map(([key]) => key);
     if (!fields.every(k => nonnegative(m[k])) || v.metrics.distance !== v.distance || v.metrics.bonus !== v.bonus || v.metrics.coins !== v.coins || !['themes', 'effects', 'weathers', 'landmarks'].every(k => Array.isArray(m[k]) && (m[k] as unknown[]).every(x => typeof x === 'string' && x.length <= 120)) || !isObject(v.metrics.themeTime) || !Object.entries(v.metrics.themeTime).every(([key, n]) => themeKey(key) && nonnegative(n)) || !isObject(v.metrics.weatherCoins) || !Object.values(v.metrics.weatherCoins).every(nonnegative))
         return false;
@@ -273,7 +277,8 @@ export function parseSave(value: unknown): Save | null {
     if(!validControls(se)) return null;
     se.control = 'hold';
     if (se.flightCoach !== undefined && !['on','done','off'].includes(se.flightCoach)) return null;
-    if (!Array.isArray(input.quests) || input.quests.length !== 6 || !input.quests.every((q) => isObject(q) && typeof q.uid === 'string' && QUESTS.some(x => x.id === q.id) && nonnegative(q.progress) && isObject(q.detail) && Object.values(q.detail).every(nonnegative) && q.progress <= QUESTS.find(x => x.id === q.id)!.target && typeof q.acceptedAt === 'number' && Number.isSafeInteger(q.acceptedAt)) || new Set(input.quests.map((q) => q.uid)).size !== 6 || !Number.isInteger(input.questSerial) || input.questSerial < 1 || !Number.isInteger(input.tickets) || input.tickets < 0 || input.tickets > 3 || !Number.isInteger(input.career) || input.career < 0 || input.career > 20 || !nonnegative(input.careerProgress) || !isObject(input.careerDetail))
+    if (input.challengeRevision !== undefined && input.challengeRevision !== 1) return null;
+    if (!Array.isArray(input.quests) || input.quests.length !== 6 || !input.quests.every((q) => isObject(q) && typeof q.uid === 'string' && typeof q.id === 'string' && nonnegative(q.progress) && isObject(q.detail) && Object.values(q.detail).every(nonnegative) && q.progress <= (savedQuestLimit(q.id, input.challengeRevision === undefined) ?? -1) && typeof q.acceptedAt === 'number' && Number.isSafeInteger(q.acceptedAt)) || new Set(input.quests.map((q) => q.uid)).size !== 6 || !Number.isSafeInteger(input.questSerial) || input.questSerial > Number.MAX_SAFE_INTEGER - 100 || input.questSerial < 1 || !Number.isInteger(input.tickets) || input.tickets < 0 || input.tickets > 3 || !Number.isInteger(input.career) || input.career < 0 || input.career > 20 || !nonnegative(input.careerProgress) || !isObject(input.careerDetail))
         return null;
     if (!Array.isArray(input.achievements) || !input.achievements.every((id) => ACHIEVEMENTS.some(a => a.id === id)) || new Set(input.achievements).size !== input.achievements.length || !Array.isArray(input.legacyPaid) || !input.legacyPaid.every(id => typeof id === 'string') || !Array.isArray(input.runs) || input.runs.length > 20 || !input.runs.every(validateResult) || !Array.isArray(input.settled) || !input.settled.every((id) => typeof id === 'string') || new Set(input.settled).size !== input.settled.length || !(input.checkpoint === null || validateResult(input.checkpoint)))
         return null;
@@ -306,7 +311,8 @@ export function parseSave(value: unknown): Save | null {
         if (se.quality === 'balanced') se.quality = 'high';
     }
     if (input.balanceEdition === ECONOMY.edition && input.owned.some(id => input.levels[id] > ECONOMY.levelCap[AIRCRAFT.find(p => p.id === id)!.grade])) return null;
-    return structuredClone(convertTraining({ ...input, settings: se }));
+    const save = migrateChallenges(structuredClone(convertTraining({ ...input, settings: se })));
+    return Number.isSafeInteger(save.coins) ? save : null;
 }
 /** Strict parsing still guards complete imports and score records. Recovery runs
  * only for a recognizable pilot and validates fields against the same schema. */
@@ -322,6 +328,7 @@ export function recoveredFields(fields: string[], language: Settings['language']
 export function recoverPilot(raw: unknown): {save: Save; fields: string[]} | null {
     if (!isObject(raw) || raw.schema !== 3 || !Array.isArray(raw.owned) && !isObject(raw.levels)) return null;
     const base = ensureQuests(freshSave());
+    if (raw.challengeRevision === undefined) delete base.challengeRevision;
     if (raw.balanceEdition === undefined) delete base.balanceEdition;
     else if (Number.isSafeInteger(raw.balanceEdition)) base.balanceEdition = Number(raw.balanceEdition);
     const known = new Set(AIRCRAFT.map(plane => plane.id));
@@ -456,7 +463,12 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
             }
             if (s) {
                 set({ save: s });
-                if (restored) await persistSave(s);
+                const migrated = isObject(raw) && raw.schema === 3 && raw.challengeRevision === undefined;
+                if (restored || migrated) await persistSave(s);
+                if (migrated && !restored && typeof raw.coins === 'number' && s.coins > raw.coins) {
+                    const refund = s.coins - raw.coins;
+                    set({notice: s.settings.language === 'ko' ? '종료된 도전 정산 · +' + refund + ' 코인' : 'Retired challenges · +' + refund + ' coins'});
+                }
                 if (s.checkpoint && !s.settled.includes(s.checkpoint.id) && !s.checkpoint.practice)
                     get().settle({ ...s.checkpoint, interrupted: true, reason: '중단된 비행' });
                 else if (s.checkpoint)
@@ -512,7 +524,7 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
             set({ notice: '코인이 부족합니다. / Not enough coins.' });
             return;
         }
-        mutate(s => upgradeEvents({ ...s, coins: s.coins - cost, levels: { ...s.levels, [p.id]: l + 1 }, upgraded: { ...s.upgraded, [p.id]: true } }));
+        mutate(s => ({ ...s, coins: s.coins - cost, levels: { ...s.levels, [p.id]: l + 1 }, upgraded: { ...s.upgraded, [p.id]: true } }));
         set({ maintenanceAt: performance.now(), celebration: { id: crypto.randomUUID(), kind: 'upgrade', title: p.name, titleEn: p.name, coins: 0, tier: 'CBAS'.indexOf(p.grade) + 1, detail: 'Lv. ' + l + ' → ' + (l + 1) } });
     },
     applySkin: id => {
@@ -628,7 +640,7 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
         if (current.progress < spec.target)
             return;
         mutate(s => { s.coins += QUEST_REWARDS[spec.tier - 1]; s.quests[idx] = makeQuest(s, idx, s.quests.map(q => q.id)); return s; });
-        set({ celebration: { id: crypto.randomUUID(), kind: 'quest', title: spec.label, titleEn: spec.en, coins: QUEST_REWARDS[spec.tier - 1], tier: spec.tier } });
+        set({ tracked: get().tracked === uid ? '' : get().tracked, celebration: { id: crypto.randomUUID(), kind: 'quest', title: spec.label, titleEn: spec.en, coins: QUEST_REWARDS[spec.tier - 1], tier: spec.tier } });
     },
     reroll: uid => {
         if (!inLobby())
@@ -640,6 +652,7 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
         if (s.quests[idx].progress >= spec.target || !rerollCandidates(s, s.quests[idx]).length)
             return;
         mutate(s => { s.tickets--; s.quests[idx] = makeQuest(s, idx, s.quests.map(q => q.id), spec.family, spec.tier); return s; });
+        if (get().tracked === uid) set({tracked: get().save.quests[idx].uid});
     },
     claimCareer: () => {
         if (!inLobby())

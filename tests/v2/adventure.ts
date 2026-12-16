@@ -5,7 +5,7 @@ import { validateResult } from '../../app/airrun/state';
 let checks = 0;
 const check = (value: unknown, label: string) => { assert(value, label); checks++; };
 const equal = (a: unknown, b: unknown, label: string) => { assert.deepEqual(a, b, label); checks++; };
-const frame = (time: number, patch: Partial<AdventureFrame> = {}): AdventureFrame => ({ time, distance: time * 40, speed: 40, altitude: 24, controlling: false, boosting: false, hyper: false, theme: 'coast', weather: 'clear', availablePassages: 3, availableRings: 3, availableCoins: 24, ...patch });
+const frame = (time: number, patch: Partial<AdventureFrame> = {}): AdventureFrame => ({ time, distance: time * 40, speed: 40, altitude: 24, controlling: false, boosting: false, hyper: false, theme: 'coast', weather: 'clear', availablePassages: 3, availableRings: 3, ...patch });
 
 for (let seed = 0; seed < 100; seed++) {
     const a = new FlightAdventure(seed), b = new FlightAdventure(seed);
@@ -64,8 +64,8 @@ check(!validDebrief({ ...flowing.debrief(), flowBonus: NaN }) && !validDebrief({
 
 for (let seed = 0; seed < 100; seed++) {
     const unavailable = new FlightAdventure(seed);
-    unavailable.advance(frame(0, { availablePassages: 0, availableRings: 0, availableCoins: 0 }));
-    check(['low-line', 'boost-line'].includes(unavailable.hud()!.operation.kind), 'a goal requiring absent pickups or passages is never assigned');
+    unavailable.advance(frame(0, { availablePassages: 0, availableRings: 0 }));
+    check(unavailable.hud()!.operation.kind === 'low-line', 'a goal requiring absent pickups or passages is never assigned');
 }
 
 // These checks cross the real simulation's physical planes; menu actions and

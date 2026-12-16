@@ -33,6 +33,9 @@ export function FlightDebrief({ result, ko }: { result: RunResult; ko: boolean }
         </div>
         {!!result.relayClears && <div className="relay-log"><Flag size={15}/>{t('항로 릴레이 완주','Route relays completed')} <b>×{result.relayClears}</b></div>}
         {result.rally && <div className="relay-log"><Timer size={15}/><span>{t('기준 시간 달성', 'ON-PACE FINISHES')} {result.rally.wins}/{result.rally.timed} · {t('최고 구간', 'BEST RELATIVE SPLIT')}</span><b>{(result.rally.best.elapsedMs/1000).toFixed(2)} s / {(result.rally.best.targetMs/1000).toFixed(2)} s</b></div>}
+        {!!result.metrics.links && <div className="relay-log"><Crosshair size={15}/>
+            {t('정밀 연계','Precision links')} ×{result.metrics.links}
+            <b>+{fmt(result.metrics.linkPoints ?? 0)} PTS</b></div>}
         {!!result.bankExits && <div className="relay-log"><TrendingUp size={15}/>{t('코너 탈출 가속', 'CORNER EXITS')} <b>×{result.bankExits}</b></div>}
         <p className="debrief-next-move"><Lightbulb size={16}/>{coach[ko ? 2 : 3]}</p>
         <details className="debrief-analysis">

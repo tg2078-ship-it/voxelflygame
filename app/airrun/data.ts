@@ -2,7 +2,7 @@ import { holidayPaints } from './festivals';
 import { standardKeys } from './pilot-controls';
 import { ECONOMY, FLIGHT } from './tuning';
 import type { Aircraft, Theme, Settings, PracticeConfig, Metrics, Save, ThemeId, WeatherKind } from './types';
-export const VERSION = '21.0.0';
+export const VERSION = '21.1.0';
 export const AIRFRAME_REVISION = 'atelier-4';
 export const COURSE_EDITION = 17;
 export const FLIGHT_PROFILE = 'expert' as const;
@@ -453,7 +453,7 @@ export function themeAt(_seed: number, slot: number) {
     return { theme, variant: theme.id === 'korea' ? Math.floor(index / ITINERARY.length) % 4 : 0 };
 }
 export function emptyMetrics(): Metrics { return { minorHits: 0, recoveryDistance: 0, highRisk: 0, cleanDistance: 0, distance: 0, bonus: 0, coins: 0, rings: 0, crystals: 0, near: 0, narrow: 0, low: 0, boost: 0, maxCombo: 0, damage: 0, repair: 0, shieldBlocks: 0, brakePass: 0, directionPass: 0, riskPaths: 0, safePaths: 0, nightRings: 0, multRings: 0, slowPass: 0, turboNear: 0, bridgePass: 0, roofPass: 0, cityPass: 0, canyonPass: 0, forestNear: 0, coastLow: 0, postShield: 0, postRepair: 0, postE: 0, rainDistance: 0, snowSafe: 0, fogPass: 0, stormNear: 0, dayDistance: 0, nightDistance: 0, weatherCoins: {}, effects: [], weathers: [], themes: [], landmarks: [], themeTime: {}, time: 0 }; }
-export function freshSave(): Save { return { schema: 3, balanceEdition: ECONOMY.edition, nickname: '', coins: 0, owned: ['skyhawk'], levels: { skyhawk: 1 }, selected: 'skyhawk', skins: {}, skinSelected: {}, settings: { ...DEFAULT_SETTINGS }, quests: [], questSerial: 1, tickets: 0, career: 0, careerProgress: 0, careerDetail: {}, achievements: [], legacyPaid: [], landmarks: {}, discoveries: {}, totals: {}, bests: {}, runs: [], settled: [], checkpoint: null, upgraded: {}, validFlights: {}, planeDistance: {} }; }
+export function freshSave(): Save { return { schema: 3, balanceEdition: ECONOMY.edition, nickname: '', coins: 0, owned: ['skyhawk'], levels: { skyhawk: 1 }, selected: 'skyhawk', skins: {}, skinSelected: {}, settings: { ...DEFAULT_SETTINGS }, quests: [], challengeRevision: 1, questSerial: 1, tickets: 0, career: 0, careerProgress: 0, careerDetail: {}, achievements: [], legacyPaid: [], landmarks: {}, discoveries: {}, totals: {}, bests: {}, runs: [], settled: [], checkpoint: null, upgraded: {}, validFlights: {}, planeDistance: {} }; }
 export const fmt = (n: number) => Math.floor(n).toLocaleString('en-US');
 export const distance = (d: number) => d < 1000 ? `${Math.floor(d)} m` : `${(d / 1000).toFixed(2)} km`;
 export const duration = (s: number) => `${Math.floor(s / 60).toString().padStart(2, '0')}:${Math.floor(s % 60).toString().padStart(2, '0')}`;

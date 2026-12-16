@@ -8,6 +8,7 @@ import type { AssetMeta, ItemKind, Vec, Settings } from './types';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { EnvironmentFX } from './environment-fx';
 import { makeRecordLine } from './record-line';
+import { WingSparks } from './wing-sparks';
 import { FlightWake } from './flight-wake';
 import { ParticleTrace } from './particle-trace';
 import type { Placement } from './types';
@@ -72,6 +73,7 @@ export class FlightFX {
     private pulseOrigin: Vec | null = null;
     private pulseOpacity = .55;
     private tail = new T.Vector3();
+    private readonly sparks = new WingSparks();
     private wingLeft = new T.Vector3();
     private wingRight = new T.Vector3();
     private emitterOrigin = new T.Vector3();
@@ -80,7 +82,7 @@ export class FlightFX {
     private readonly field = new FieldEffects();
     constructor(scene: T.Scene, catalog?: Map<string, AssetMeta>) {
         scene.add(this.root);
-        this.root.add(this.recordLine, this.field.root, this.postFx.root);
+        this.root.add(this.sparks.mesh, this.recordLine, this.field.root, this.postFx.root);
         this.environment = new EnvironmentFX(this.root, catalog);
         const specs: [
             ItemKind,
@@ -217,9 +219,10 @@ export class FlightFX {
     event(kind: string, position: Vec | undefined, sim: FlightSimulation | null) {
         if (!sim)
             return;
+        this.sparks.cue(kind, sim.time);
         const p = position ?? { x: sim.x, y: sim.y, z: sim.z };
         const spray = ['sky-core','sky-relay','sky-relic','festival-clear','express-pass','gift','starlight-unlock','lap-split','lap-finish','mail-express','mail-secret','mail-collect','speed-pass','apex-exit','corner-exit'].includes(kind);
-        const success = spray || kind === 'relay' || kind === 'operation-complete' || kind === 'precision' || kind === 'choice' || kind === 'sortie-complete';
+        const success = spray || kind === 'relay' || kind === 'operation-complete' || kind === 'choice' || kind === 'sortie-complete';
         if (['crash', 'damage', 'repair', 'shield', 'risk', 'e-start', 'ring', 'crystal'].includes(kind) || success) {
             const reduced = sim.config.settings.reducedMotion;
             const count = Math.ceil((kind === 'crash' ? 110 : kind === 'e-start' ? 64 : kind === 'damage' ? 30 : kind === 'operation-complete' ? 24 : 16) * (reduced ? .35 : 1));
@@ -344,11 +347,13 @@ export class FlightFX {
         const origin = this.emitterOrigin.set(emitter.x, emitter.y, 0);
         const wingX=sled?1.63:sim.plane.span*.46,wingY=sled?-1.2:.8,wingZ=sled?3.42:1.4;
         const left = this.wingLeft.set(-wingX, wingY, wingZ).applyQuaternion(q).add(origin), right = this.wingRight.set(wingX, wingY, wingZ).applyQuaternion(q).add(origin);
-        this.trailHistory = this.wake.update(left, right, emitter.z, this.time, sim.boost > .12 || sim.eRemaining > 0 || sim.corner.active(sim.time));
+        this.sparks.update(sim.time, left, right, q, localZ, reduced);
+        const linkGlow = reduced ? 0 : Math.max(0, 1 - (sim.time - sim.link.finishedAt) / .95);
+        this.trailHistory = this.wake.update(left, right, emitter.z, this.time, linkGlow > 0 || sim.boost > .12 || sim.eRemaining > 0 || sim.corner.active(sim.time));
         for (let side = 0; side < 2; side++) {
             const mesh = this.trails[side], pos = mesh.geometry.getAttribute('position'), uv = mesh.geometry.getAttribute('uv'), count = this.trailHistory.length;
             for (let i = 0; i < count; i++) {
-                const h = this.trailHistory[i], p = side === 0 ? h.left : h.right, age = clamp((this.time - h.time) / 3, 0, 1), width = (sim.eRemaining > 0 ? .65 : .36) * (1 - age);
+                const h = this.trailHistory[i], p = side === 0 ? h.left : h.right, age = clamp((this.time - h.time) / 3, 0, 1), width = (sim.eRemaining > 0 ? .65 : .36 + .31 * linkGlow) * (1 - age);
                 pos.setXYZ(i * 2, p.x - width, p.y, sim.z - h.z + p.z);
                 pos.setXYZ(i * 2 + 1, p.x + width, p.y, sim.z - h.z + p.z);
                 uv.setXY(i * 2, age, 0);
@@ -358,8 +363,8 @@ export class FlightFX {
             uv.needsUpdate = true;
             mesh.geometry.setDrawRange(0, Math.max(0, count - 1) * 6);
             mesh.visible = count > 1;
-            (mesh.material as T.ShaderMaterial).uniforms.uDisplay.value = sim.eRemaining > 0 ? 1 : sim.config.cometWake ? .95 : sled || sim.post.express ? .82 : 0;
-            (mesh.material as T.ShaderMaterial).uniforms.uStrength.value = sim.eRemaining > 0 ? 1.1 : .25 + sim.boost * .4;
+            (mesh.material as T.ShaderMaterial).uniforms.uDisplay.value = sim.eRemaining > 0 || linkGlow > 0 ? 1 : sim.config.cometWake ? .95 : sled || sim.post.express ? .82 : 0;
+            (mesh.material as T.ShaderMaterial).uniforms.uStrength.value = sim.eRemaining > 0 ? 1.1 : .25 + sim.boost * .4 + .58 * linkGlow;
         }
         let n = 0;
         for (const p of this.particles) {

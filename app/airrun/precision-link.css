@@ -1,0 +1,107 @@
+.airrun .challenge-tabs {
+    display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; margin:14px 0;
+}
+.airrun .challenge-tabs button {
+    display:flex; align-items:center; justify-content:center; gap:7px; border-radius:6px;
+    padding:11px 3px; min-height:42px; font-size:14px; font-weight:600; color:#c4d7de;
+    background:#142d3b; border:1px solid #36505f; transition:color .2s,background .2s;
+}
+.challenge-tabs button b { font:600 12px ui-monospace,monospace; color:#9edccc; }
+.airrun .challenge-tabs button[aria-pressed=true] { background:#234b4d; color:white; border-color:#76e4c8; box-shadow:inset 0 -2px #78f4cd; }
+.airrun .challenge-tabs button:hover { background:#265662; }
+.airrun .link-brief {
+    display:flex; align-items:center; gap:14px; border-radius:7px; padding:13px 16px; margin-bottom:11px;
+    background:linear-gradient(100deg,#164748,#183642 72%); color:#97f8d7; border:1px solid #397171;
+}
+.link-brief svg,.link-brief strong { flex-shrink:0; }
+.airrun .link-brief b { font-size:15px; }
+.airrun .link-brief p,.airrun .change-help p { margin:3px 0 0; color:#d8ebe9; line-height:1.55; font-size:13px; word-break:keep-all; }
+.link-brief strong { margin-left:auto; text-align:right; color:#ffda90; font-size:18px; font-variant-numeric:tabular-nums; }
+.link-brief small { display:block; font-size:12px; }
+.airrun .change-help { margin:8px 0; color:#b7d0d5; font-size:13px; }
+.change-help summary { cursor:pointer; width:fit-content; margin-left:auto; padding:7px 0; }
+.change-help p { padding:0 0 8px; }
+.skill-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(253px,100%),1fr)); gap:12px; }
+.skill-cards article {
+    display:flex; flex-direction:column; gap:12px; border-radius:9px; position:relative;
+    padding:17px; background:linear-gradient(135deg,#193647,#142c39); border:1px solid #335363;
+    animation:airrun-card-enter .32s cubic-bezier(.23,.83,.34,1.08) both;
+}
+.skill-cards article:nth-child(2n) { animation-delay:.045s; }
+.skill-cards article:nth-child(3n) { animation-delay:.085s; }
+.skill-cards .ready { border-color:#e6c886; background:linear-gradient(140deg,#4c4938,#233539 84%); }
+.skill-cards .tracking { border-color:#87e6d2; background:linear-gradient(140deg,#1a4748,#16313e); }
+.skill-cards header,.skill-cards footer,.skill-meter,.skill-cards header b { display:flex; align-items:center; gap:9px; }
+.skill-cards header { justify-content:space-between; color:#9de6df; font-size:13px; font-weight:600; }
+.skill-cards header b { color:#ffda92; gap:5px; font-variant-numeric:tabular-nums; }
+.airrun .skill-cards h3 { margin:0; font-size:16px; line-height:1.4; font-weight:600; word-break:keep-all; }
+.skill-meter { margin-top:auto; color:#c1d8df; font-variant-numeric:tabular-nums; }
+.skill-meter small { font-size:12px; }
+.skill-meter progress { flex:1; appearance:none; min-width:0; width:0; height:5px; border:none; background:#081b26; }
+.skill-meter progress::-webkit-progress-bar { background:#081b26; }
+.skill-meter progress::-webkit-progress-value { background:#79dfc6; }
+.skill-meter progress::-moz-progress-bar { background:#79dfc6; }
+.skill-cards .ready progress::-webkit-progress-value { background:#ffda92; }
+.skill-cards footer button:first-child { flex:1; }
+.skill-cards footer button[aria-pressed=true] { color:#9effe3; border-color:#5aaf9a; }
+.airrun .skill-cards footer button { min-height:40px; }
+.airrun .link-cue {
+    position:relative; isolation:isolate; display:flex; align-items:center; gap:7px; overflow:hidden;
+    color:#aeffe6; background:var(--deck-panel,#0a222df2); font:600 12px/1.35 system-ui;
+    padding:8px 10px 10px; border-radius:5px; white-space:nowrap;
+    animation:airrun-card-enter .24s ease-out; font-variant-numeric:tabular-nums;
+}
+.link-cue strong { color:#fff; font-size:14px; }
+.link-cue i { position:absolute; inset:auto 0 0; height:3px; transform-origin:left center; background:currentColor; transition:transform .11s linear; }
+.airrun .link-cue.won { color:#ffe0a2; background:#423727f5; animation:airrun-confirm .5s cubic-bezier(.18,.8,.25,1); }
+.link-cue.won:after { content:""; position:absolute; inset:0; background:linear-gradient(105deg,transparent 25%,#ffeaad55,transparent 75%); animation:airrun-glint .65s ease-out both; }
+@keyframes airrun-card-enter { from { opacity:0; transform:translateY(7px) } }
+@keyframes airrun-confirm { 0% { transform:scale(.91) } 33% { transform:scale(1.07) } 72% { transform:scale(.985) } }
+@keyframes airrun-glint { from {transform:translateX(-100%)} to {transform:translateX(112%)} }
+@media(max-width:1000px) {
+    .challenge-tabs button svg { display:none; }
+    .airrun .challenge-tabs button { font-size:13px; }
+}
+@media(max-width:740px) {
+    .airrun .challenge-tabs button { flex-direction:column; gap:4px; padding:7px 1px; font-size:12px; }
+    .challenge-tabs button b { font-size:11px; }
+    .airrun .link-brief { padding:10px; gap:10px; }
+    .link-brief svg { display:none; }
+    .skill-cards article { padding:12px; }
+}
+@media(max-height:520px),(max-width:680px) {
+    .airrun .link-cue { font-size:10px; padding:5px 6px 7px; gap:4px; }
+    .link-cue svg { display:none; }
+    .link-cue strong { font-size:12px; }
+}
+.airrun.reduced-motion :is(.skill-cards article,.link-cue,.link-cue i,.challenge-tabs button) { animation:none; transition:none; }
+.airrun.reduced-motion .link-cue.won:after { display:none; }
+
+.airrun .safe-cockpit .dispatch-ring-pass { flex-wrap:wrap; row-gap:3px; white-space:normal; }
+.airrun .safe-cockpit .dispatch-ring-pass > * { white-space:nowrap; }
+.airrun .airport-panel.challenges .panel-heading { padding-bottom:12px; }
+.airrun .challenge-notes { display:flex; gap:10px; flex-wrap:wrap; }
+.airrun .challenge-notes > * { flex:1 1 350px; min-width:0; margin:0; }
+@media(min-width:1100px) {
+    .skill-cards { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media(min-width:760px) and (max-height:740px) {
+    .airrun .airport-panel.challenges { padding:15px 20px; top:68px; bottom:12px; }
+    .airrun .challenges .panel-heading .eyebrow { display:none; }
+    .airrun .challenges .panel-heading h1 { font-size:23px; margin:0; }
+    .airrun .challenge-tabs { margin:8px 0; }
+    .airrun .challenge-tabs button { min-height:38px; padding:6px; }
+    .airrun .challenge-notes > * { flex-basis:275px; gap:8px; padding:8px 11px; }
+    .airrun .challenge-notes .link-brief svg { display:none; }
+    .challenge-notes .link-brief p { font-size:12px; }
+    .airrun .challenge-notes .festival-award { min-width:74px; }
+    .airrun .change-help { margin:0; }
+    .airrun .skill-cards article { gap:8px; padding:11px; }
+    .skill-cards { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+    .airrun .skill-cards h3 { font-size:14px; }
+}
+@media(max-width:600px) {
+    .airrun .airport-panel.challenges { top:70px; }
+    .airrun .challenges .panel-heading .eyebrow { display:none; }
+    .airrun .challenges .panel-heading h1 { font-size:22px; margin:0; }
+}
