@@ -1,3 +1,4 @@
+import { festivalAt, type Festival } from './festivals';
 import { EXPRESS } from './aurora-express';
 import { SkyDirector } from './sky-events';
 import { DispatchRun, CIRCUIT_LIMIT, type Special, type PersonalLap } from './dispatch-run';
@@ -196,7 +197,16 @@ export class FlightSimulation {
     readonly corner = new BankExit();
     latestModel = '';
     surveyMilestones = new Map<ThemeId, number>();
+    readonly festivalDay?: string;
+    readonly festival?: Festival;
     constructor(config: RunConfig) { this.config = config;
+        // Freeze the UTC calendar on takeoff. Midnight cannot swap the
+        // objective or livery in the middle of a run.
+        if(!config.mailRoute && !config.practice && !config.coach && !config.dispatch && (config.mode??'endless')==='endless'){
+            const now=new Date();
+            this.festival=festivalAt(now);
+            if(this.festival)this.festivalDay=now.toISOString().slice(0,10);
+        }
         if(config.dispatch) this.dispatch=new DispatchRun(config.dispatch, config.winterStage,config.lap,config.seed);
         this.sortie = config.mode === 'sortie' ? new SortieDirector() : undefined; this.difficulty = config.mode === 'daily' || this.dispatch?.marked ? FLIGHT_PROFILE : config.profile ?? FLIGHT_PROFILE; this.plane = AIRCRAFT.find(p => p.id === config.plane) ?? AIRCRAFT[0]; this.performance = stats(this.plane, config.level); this.performance.speed *= DIFFICULTIES[this.difficulty].speedMultiplier; this.hp = this.maxHp = this.performance.hp; this.speed = cruiseSpeed(0, this.performance.speed); this.tour = config.mailRoute && !config.practice && !this.sortie ? postalTour(config.mailRoute) : undefined;
         this.theme = config.practice?.theme ?? this.tour?.[0].id ?? 'coast'; this.variant = config.practice?.variant ?? 0; this.discoveredModels.add(this.plane.model);
@@ -1126,6 +1136,6 @@ export class FlightSimulation {
             sensitivity:this.config.settings.sensitivity, score:distance+bonus, distance, seconds:this.time, frames:this.controls.frames,
             inputStream:this.controls.encode(), replay:this.recorder.result(this.time,this,this.roll),
         } : undefined;
-        return { dispatch:this.dispatch?.report(distance, this.dispatch.clock && this.completed && this.dispatch.finished ? this.recorder.result(this.time,this,this.roll) : undefined),
+        return { ...(this.festivalDay?{festivalDay:this.festivalDay}:{}), dispatch:this.dispatch?.report(distance, this.dispatch.clock && this.completed && this.dispatch.finished ? this.recorder.result(this.time,this,this.roll) : undefined),
             mailRoute:this.tour?.[0].id, postAlbum:this.post.album(), ...(this.fieldChallenge.stamps.size ? {fieldStamps:[...this.fieldChallenge.stamps]} : {}), trace, seed, level, relayClears:this.rally?.clears ?? 0, rally:this.rally?.result(), bankExits:this.corner.exits, bestRingStreak: this.bestRingStreak, rush: { ...this.rush.result(), distance: Math.min(distance, this.rush.result().distance) }, courseEdition: COURSE_EDITION, difficulty: this.difficulty, ...(this.sortie ? { seed: this.config.seed >>> 0, level: this.config.level, contract: this.contract?.result(), ...(this.completed && !this.eUsed && !interrupted ? { replay: trace?.replay ?? this.recorder.result(this.time,this,this.roll) } : {}) } : {}), ...(this.sortie ? { sortie: { ...this.sortie.result(), operations: this.adventure.debrief().operationsCompleted, perfectPasses: this.adventure.debrief().perfectPasses } } : {}), mode: this.config.mode ?? 'endless', ...(this.config.dailyKey ? { dailyKey: this.config.dailyKey } : {}), debrief: this.adventure.debrief(), id: this.config.id, date: new Date().toISOString(), planeId: this.plane.id, distance, bonus, score: distance + bonus, coins: this.coins, reward: practice ? 0 : flightReward(distance,bonus,this.coins), maxCombo: this.metrics.maxCombo, eUsed: this.eUsed, practice, interrupted, reason: this.reason || '비행 종료', reasonEn: this.reasonEn || 'FLIGHT ENDED', metrics: structuredClone({ ...this.metrics, distance, bonus }), discoveryImages: { ...this.discoveryImages }, discoveredModels: [...this.discoveredModels] }; }
 }

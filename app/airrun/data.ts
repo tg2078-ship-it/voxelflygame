@@ -1,3 +1,4 @@
+import { holidayPaints } from './festivals';
 import { standardKeys } from './pilot-controls';
 import { ECONOMY, FLIGHT } from './tuning';
 import type { Aircraft, Theme, Settings, PracticeConfig, Metrics, Save, ThemeId, WeatherKind } from './types';
@@ -406,7 +407,7 @@ export const KOREA_VARIANTS_EN = ['River skyline', 'Palace & hanok', 'Mountain v
 export const DEFAULT_SETTINGS: Settings = { difficulty: FLIGHT_PROFILE, control: 'hold', quality: 'high', resolutionScale: 1.25, volume: .75, music: .45, sfx: .8, engine:.8, ambient:.8, fov:60, cameraResponse:1, invertPitch:false, keys:standardKeys, sensitivity: 1, reducedMotion: false, skipTakeoff: false, leftHanded: false, language: 'ko', targetFPS: 60, adaptiveResolution: false };
 export const DEFAULT_PRACTICE: PracticeConfig = { theme: 'coast', variant: 0, night: false, weather: 'clear', plane: 'skyhawk', level: 1 };
 export const SKINS = [{ id: 'default', name: '오리지널', en: 'ORIGINAL', price: 0, color: '#e8e7df', accent: '#c63d32' }, { id: 'ocean', name: '오션 블루', en: 'OCEAN BLUE', price: 600, color: '#e7eef0', accent: '#138ac7' }, { id: 'sunrise', name: '선라이즈 오렌지', en: 'SUNRISE ORANGE', price: 600, color: '#f2d0a2', accent: '#ed672f' }, { id: 'midnight', name: '미드나이트 블랙', en: 'MIDNIGHT BLACK', price: 800, color: '#283343', accent: '#d3b873' },
-    { id: 'courier', name: '오로라 윙', en: 'AURORA WING', price: 0, color: '#24545c', accent: '#84ffe1' }];
+    { id: 'courier', name: '오로라 윙', en: 'AURORA WING', price: 0, color: '#24545c', accent: '#84ffe1' }, ...holidayPaints];
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const smooth = (t: number) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };

@@ -104,7 +104,7 @@ export class AirrunRenderer {
     gearRetraction = 0;
     private needsPresentation = false;
     private meter?: FlightMeter;
-    private heldBackdrop?:'post'|'report';
+    private heldBackdrop?: 'post' | 'report' | 'challenges' | 'records' | 'controls';
     lastQuality = '';
     takeoffTime = 0;
     crashTime = 0;
@@ -802,6 +802,20 @@ export class AirrunRenderer {
             color.needsUpdate = true;
         });
     }
+    // Text panels and the dispatch card animate in the DOM. Render their
+    // background once and repaint on resize. The atlas still needs its preview
+    // queue, and the paint shop and settings require a live aircraft.
+    private reuseBackdrop(s: ReturnType<typeof useAirrun.getState>) {
+        const panel = s.panel;
+        const next = s.phase === 'results' && s.result?.mailRoute ? 'report'
+            : s.phase === 'hangar' && !s.modelBusy && !this.modelLoading &&
+                (panel === 'post' || panel === 'challenges' || panel === 'records' || panel === 'controls')
+                ? panel : undefined;
+        if (next && this.heldBackdrop === next && !this.needsPresentation) return true;
+        if (this.heldBackdrop !== next) this.needsPresentation = true;
+        this.heldBackdrop = next;
+        return false;
+    }
     frame(ms: number) {
         if (this.disposed)
             return;
@@ -854,13 +868,7 @@ export class AirrunRenderer {
         } else {
             this.resumeDeadline = 0;
         }
-        // The dispatch card has its own 2D rig. Preserve the last composited
-        // 3D frame while reading it, and always repaint after a viewport change.
-        const backdrop=s.phase==='results' && s.result?.mailRoute ? 'report'
-            : s.phase==='hangar' && s.panel==='post' && !s.modelBusy ? 'post' : undefined;
-        if(backdrop && this.heldBackdrop===backdrop && !this.needsPresentation) return;
-        this.heldBackdrop=backdrop;
-        if(backdrop) this.needsPresentation=true;
+        if (this.reuseBackdrop(s)) return;
         // Fresh departure uses an opaque screen while workers and the GPU warm up.
         if (s.phase === 'preflight' && !this.streamResume) return;
         const live = ['flying', 'takeoff', 'crashing'].includes(s.phase), sim = this.sim;
@@ -1006,7 +1014,7 @@ export class AirrunRenderer {
                 this.hangarCamera(dt, s.phase);
             this.livery();
         }
-        this.airport?.shadow.update(this.silhouette, this.planeRoot.position,
+        this.airport?.shadow?.update(this.silhouette, this.planeRoot.position,
             !running && this.planeRoot.visible && !showSleigh);
         const inLobby = s.phase === 'hangar' && !this.modelLoading;
         if (inLobby) this.syncLobbyPreviews(s, ms);

@@ -1,3 +1,4 @@
+import { settleFestival } from './festivals';
 import { mergeAlbum, weeklyDelivery, postalWeek } from './air-post';
 import {sameFlight} from './rematch';
 import { AIRCRAFT, WORLD_IMAGE_REVISION, hash } from './data';
@@ -157,6 +158,7 @@ export function applyRun(s: Save, r: RunResult): Save {
         const finishes = next.skins[r.planeId] ?? [];
         if (!finishes.includes('courier')) next.skins[r.planeId] = [...finishes, 'courier'];
     }
+    settleFestival(next,r);
     next.coins += r.reward;
     next.checkpoint = null;
     next.settled = [...s.settled, r.id];

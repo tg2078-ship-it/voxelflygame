@@ -1,3 +1,4 @@
+import { festivalFor, flightFestival, ownsFinish, validAlbumData } from './festivals';
 import { validControls } from './pilot-controls';
 import { departure, circuitSeed, timed, validDispatch, validLog, inSeason, type Special } from './dispatch-run';
 import { hangarEntryPhase } from './flight-presentation';
@@ -155,6 +156,7 @@ export function validateResult(value: unknown): value is RunResult {
         return false;
     if (v.formation !== undefined && (v.mode !== 'endless' || v.practice || !validFormation(v.formation, v.debrief?.manualSeconds ?? 0) ||
         v.formation.points + (v.debrief?.operationBonus ?? 0) + (v.debrief?.precisionBonus ?? 0) + (v.debrief?.flowBonus ?? 0) > v.bonus)) return false;
+    if (v.festivalDay!==undefined && !flightFestival(v)) return false;
     if (!validDispatch(v)) return false;
     if (v.postAlbum !== undefined && (v.mode!=='endless' || v.practice || !validAlbum(v.postAlbum)
         || v.distance < 420 || v.bonus < 160*v.postAlbum.letters.length + 400*v.postAlbum.gold.length)) return false;
@@ -281,6 +283,7 @@ export function parseSave(value: unknown): Save | null {
     if (input.weeklyPost!==undefined && !validWeekly(input.weeklyPost)) return null;
     if (input.logbook!==undefined && !validLog(input.logbook)) return null;
     if (input.postAlbum !== undefined && !validAlbum(input.postAlbum)) return null;
+    if (input.festivalAlbum !== undefined && !validAlbumData(input.festivalAlbum)) return null;
     if (input.fieldStamps !== undefined && !validStamps(input.fieldStamps)) return null;
     if (input.modelDiscoveries !== undefined && (!Array.isArray(input.modelDiscoveries) || input.modelDiscoveries.length > 1000 || !input.modelDiscoveries.every(id => typeof id === 'string' && /^[a-z0-9_]{1,120}$/.test(id)))) return null;
     if(input.personalFlights !== undefined && (!isObject(input.personalFlights) || !Object.entries(input.personalFlights).every(([key,t])=>validTrace(t) && key===t.mode && AIRCRAFT.some(p=>p.id===t.plane)))) return null;
@@ -293,10 +296,10 @@ export function parseSave(value: unknown): Save | null {
     if (!Object.values(input.careerDetail).every(nonnegative) || !Object.values(input.upgraded).every(v => typeof v === 'boolean') || !Object.values(input.validFlights).every(nonnegative) || !Object.values(input.planeDistance).every(nonnegative) || !Object.values(input.totals).every(nonnegative) || !Object.values(input.bests).every((b) => isObject(b) && ['distance', 'score', 'combo'].every(k => nonnegative(b[k]))) || !Object.values(input.discoveries).every((d) => isObject(d) && (d.image === undefined || imageData(d.image)) && typeof d.date === 'string' && Number.isFinite(Date.parse(d.date)) && nonnegative(d.seconds) && nonnegative(d.flights)))
         return null;
     for (const [id, skins] of Object.entries(input.skins))
-        if (!AIRCRAFT.some(p => p.id === id) || !Array.isArray(skins) || !skins.every(k => SKINS.some(s => s.id === k)))
+        if (!AIRCRAFT.some(p => p.id === id) || !Array.isArray(skins) || !skins.every(k => SKINS.some(s => s.id === k) && !festivalFor(k)))
             return null;
     for (const [id, skin] of Object.entries(input.skinSelected))
-        if (!AIRCRAFT.some(p => p.id === id) || !SKINS.some(s => s.id === skin) || (skin !== 'default' && !input.skins[id]?.includes(skin)))
+        if (!AIRCRAFT.some(p => p.id === id) || !SKINS.some(s => s.id === skin) || !ownsFinish(input,id,skin))
             return null;
     if (legacyDisplay) {
         se.adaptiveResolution = false;
@@ -339,7 +342,7 @@ export function recoverPilot(raw: unknown): {save: Save; fields: string[]} | nul
         candidate[key] = value;
         return true;
     };
-    for (const key of [...Object.keys(base), 'modelDiscoveries', 'fieldStamps', 'postAlbum', 'logbook', 'weeklyPost', 'dailyRecords', 'personalFlights', 'legacyDailyRecords', 'legacyPersonalFlights']) {
+    for (const key of ['festivalAlbum', ...Object.keys(base), 'modelDiscoveries', 'fieldStamps', 'postAlbum', 'logbook', 'weeklyPost', 'dailyRecords', 'personalFlights', 'legacyDailyRecords', 'legacyPersonalFlights']) {
         if (['schema','balanceEdition','owned','levels','selected','nickname','coins'].includes(key) || raw[key] === undefined) continue;
         const value = raw[key];
         if (keep(key, value)) continue;
@@ -518,8 +521,8 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
         const s = get().save, p = s.selected, skin = SKINS.find(k => k.id === id);
         if (!skin || !s.owned.includes(p))
             return;
-        const owned = id === 'default' || s.skins[p]?.includes(id);
-        if (!owned && id === 'courier') return;
+        const owned = ownsFinish(s,p,id);
+        if (!owned && (id === 'courier' || festivalFor(id))) return;
         if (!owned && s.coins < skin.price) {
             set({ notice: '코인이 부족합니다. / Not enough coins.' });
             return;
@@ -605,7 +608,11 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
             : !tagged.mailRoute && !tagged.practice && (tagged.mode === 'sortie' ? tagged.score > (previous?.score ?? 0) : tagged.distance > (previous?.distance ?? 0));
         const result = { ...tagged, newBest };
         mutate(s => applyRun(s, result));
-        set({ result, phase: 'results', resumeCountdown: 0 });
+        const event = flightFestival(result);
+        const unlocked = event && s.festivalAlbum?.[event.id] !== event.goal && get().save.festivalAlbum?.[event.id] === event.goal;
+        set({ result, phase: 'results', resumeCountdown: 0, ...(unlocked ? {celebration:{
+            id:crypto.randomUUID(),kind:'festival' as const,festivalId:event.id,title:event.name,titleEn:event.en,coins:0,tier:4
+        }} : {}) });
     },
     checkpoint: r => {
         if (!r.practice && !get().save.settled.includes(r.id))

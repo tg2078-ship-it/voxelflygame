@@ -1,0 +1,32 @@
+.airrun .festival-entry {
+    display:grid;
+    grid-template-columns:auto 1fr auto;
+    align-items:center;
+    gap:14px;
+    background:linear-gradient(125deg,color-mix(in srgb,var(--paper) 60%,#112936),#102b35 72%);
+    border:1px solid #d5edf333;
+    border-left:3px solid var(--foil);
+    padding:12px 16px;
+    color:#f5f8f3;
+    border-radius:6px;
+    margin:6px 0 14px;
+    font-size:13px;
+    text-align:left;
+    line-height:1.5;
+}
+.airrun .festival-entry .festival-badge {width:42px;height:42px;filter:drop-shadow(1px 3px #04151c59)}
+.airrun .festival-entry p, .airrun .season-paint-note p {margin:4px 0 0;font-size:12px;line-height:1.45;color:#d2e3e6}
+.airrun .season-paint-note {font-size:12px;margin:12px 0;color:#ffeab8}
+.airrun .festival-entry small {display:inline-block;font-size:10px;margin-left:10px;font-variant-numeric:tabular-nums;color:#bcd8df}
+.airrun .festival-award {min-width:115px;display:grid;gap:2px;font-size:11px;justify-items:end}
+.airrun .festival-award b {color:var(--foil);font-size:12px}
+.airrun .festival-award progress {width:100%;height:6px;accent-color:var(--foil)}
+.airrun .festival-entry.on-receipt {padding:8px 12px;gap:10px;margin:10px 0}
+.airrun .reward-medallion svg.festival-badge {position:relative;inset:auto;width:55px;height:55px;fill:unset;stroke:none;animation:none}
+.airrun .reward-medallion svg.festival-badge path {stroke:none}
+@media(max-width:600px){
+    .airrun .festival-entry {padding:9px 10px;gap:9px;font-size:12px}
+    .airrun .festival-entry small {margin:3px 0 0;display:block}
+    .airrun .festival-entry .festival-badge {width:27px;height:27px}
+    .airrun .festival-award {min-width:68px;max-width:100px}
+}

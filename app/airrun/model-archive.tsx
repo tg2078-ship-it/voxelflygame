@@ -112,6 +112,11 @@ export function ModelArchive({
     const pages = Math.max(1, Math.ceil(filtered.length / 12)),
         current = Math.min(page, pages - 1),
         visible = filtered.slice(current * 12, (current + 1) * 12);
+    const nativeCount = all.filter(model => model.moving).length;
+    const animatedCount = all.filter(hasPlayback).length;
+    const motionSummary = ko
+        ? `기본 애니메이션 ${nativeCount}종 · 별도 연출 ${animatedCount-nativeCount}종`
+        : `${nativeCount} with native animation · ${animatedCount-nativeCount} with added motion`;
     const choose = (value: string) => {
         setCategory(value);
         setPage(0);
@@ -133,8 +138,8 @@ export function ModelArchive({
                         {all.length}
                         <small>{ko ? '전체 모델' : 'MODELS'}</small>
                     </strong>
-                    <strong>
-                        {all.filter(hasPlayback).length}
+                    <strong title={motionSummary} aria-description={motionSummary}>
+                        {animatedCount}
                         <small>{ko ? '움직이는 모델' : 'ANIMATED'}</small>
                     </strong>
                     <strong>

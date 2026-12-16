@@ -71,6 +71,7 @@ check(save.modelDiscoveries?.includes('hero_airfield_hangar') && parseSave(JSON.
 check(!validateResult({ ...result, discoveredModels: ['<script>'] }), 'malformed discovery identifiers are rejected');
 check(applyRun(save, result).coins === save.coins, 'repeated settlement cannot pay twice');
 const archive = renderToStaticMarkup(<ModelArchive catalog={catalog} save={save} ko onAircraft={() => {}}/>);
+check(archive.includes('301<small>움직이는 모델') && archive.includes('기본 애니메이션 274종 · 별도 연출 27종'), 'archive counts native and procedural movement once per model');
 check(archive.includes('431') && archive.includes('274') && archive.includes('Edition12') && archive.includes('교통·운송') && archive.includes('특수 풍경'), 'archive combines the Edition12 inventory with 24 diorama and four traffic models');
 check(archive.includes('Edition12 실제 게임 모델 렌더') && archive.includes('움직이는 모델만'), 'preview provenance and animation filter are visible');
 const hud = renderToStaticMarkup(<FlightDeck hud={sim.hud({ x: 0, y: 0, boost: false, brake: false })} ko hyper={<button>E</button>} onPause={() => {}}/>);

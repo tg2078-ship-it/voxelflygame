@@ -126,6 +126,7 @@ export interface Metrics {
     time: number;
 }
 export interface RunResult {
+    festivalDay?: string;
     dispatch?: import('./dispatch-run').DispatchReport;
     postAlbum?: import('./air-post').PostAlbum;
     fieldStamps?: string[];
@@ -227,6 +228,7 @@ export interface Save {
     discoveries: Record<string, Discovery>;
     weeklyPost?: import('./air-post').WeeklyPost;
     logbook?: import('./dispatch-run').PilotLog;
+    festivalAlbum?: import('./festivals').FestivalAlbum;
     postAlbum?: import('./air-post').PostAlbum;
     fieldStamps?: string[];
     modelDiscoveries?: string[];
@@ -460,7 +462,8 @@ export interface AssetMeta {
 }
 export interface Celebration {
     id: string;
-    kind: 'quest' | 'career' | 'achievement' | 'aircraft' | 'upgrade';
+    kind: 'quest' | 'career' | 'achievement' | 'aircraft' | 'upgrade' | 'festival';
+    festivalId?: import('./festivals').Festival['id'];
     title: string;
     titleEn: string;
     coins: number;

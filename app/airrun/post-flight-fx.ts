@@ -1,3 +1,4 @@
+import { flyby } from './festival-flyby';
 import { REGIONAL_FLIGHTS } from './sky-events';
 import { Skyline } from './skyline';
 import { ExpressView } from './express-view';
@@ -23,7 +24,7 @@ export class PostFlightFX {
     private village?:WinterVillage;
     private railway?:ExpressView;
     private traffic = new Blocks(192);
-    private parade=new Blocks(144);
+    private parade=new Blocks(208).shaded();
     private stamp = new Blocks(48);
     constructor() {
         this.root.add(this.traffic.mesh,this.stamp.mesh,this.parade.mesh);
@@ -149,6 +150,7 @@ export class PostFlightFX {
                 }
             }
         }
+        if(sim.festival) flyby(this.parade, sim.festival, sim.z, seed, t);
         this.parade.commit();
         this.stamp.mesh.count=0;
         if((sim.fieldEnabled || sim.dispatch?.marked) && !sim.training && !sim.eRemaining) {

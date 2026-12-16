@@ -1,3 +1,4 @@
+import { festivalFor } from './festivals';
 import { assetUrl } from './asset-url';
 import type { Settings } from './types';
 import type { FlightSimulation } from './simulation';
@@ -231,12 +232,13 @@ export class GameAudio {
             'record-pass': [523, 659, 784, 1046],
  'rush-ready': [659, 988, 1318], rush: [196, 392, 784, 1568], coin: [1046, 1568], crystal: [1318, 1975], ring: [784, 1175, 1568], repair: [523, 659, 784], shield: [440, 880], risk: [330, 660], theme: [523, 784, 1046], discover: [659, 880, 1318], 'sortie-complete': [392, 523, 659, 784, 1046, 1318, 1568], 'sortie-stage': [523, 784, 1046], choice: [784, 1175, 1568], 'operation-complete': [392, 587, 784, 988, 1175, 1568], precision: [1175, 1568, 2349], 'e-start': [110, 220, 440, 880], 'e-end': [880, 659, 523], damage: [80, 51], crash: [47, 32], pass: [587], ui: [740, 988], approval: [523, 659, 784, 1046], reward: [523, 659, 784, 1046, 1318, 1568], upgrade: [392, 523, 659, 784, 1046], notice: [] };
         const bell=kind.startsWith('sleigh-');
-        const notes = pitches[kind] ?? [];
+        const event = kind.startsWith('season-') ? festivalFor(kind.slice(7)) : undefined;
+        const notes = event ? [...event.notes] : pitches[kind] ?? [];
         if(bell) notes[0]=[587,740,880,988,784,880,740,494][this.bellIndex++%8];
         for (let i = 0; i < notes.length; i++) {
             const o = c.createOscillator(), g = c.createGain();
             o.type = ['crash', 'damage'].includes(kind) ? 'sawtooth' : kind === 'e-start' ? 'triangle' : 'sine';
-            const start = now + i * (kind==='starlight-unlock'?.12:.055), duration = bell ? .46 : kind === 'e-start' ? .7 : kind === 'crash' ? .8 : .23;
+            const start = now + i * (event || kind==='starlight-unlock'?.12:.055), duration = bell ? .46 : kind === 'e-start' ? .7 : kind === 'crash' ? .8 : .23;
             o.frequency.setValueAtTime(notes[i], start);
             o.frequency.exponentialRampToValueAtTime(notes[i] * (kind === 'crash' ? .25 : 1.003), start + duration);
             g.gain.setValueAtTime(0, start);

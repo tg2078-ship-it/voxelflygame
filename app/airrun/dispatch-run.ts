@@ -1,3 +1,4 @@
+import { calendarIncludes, winterDates } from './festivals';
 import { planDistricts } from './sky-districts';
 import { ASCENT, Skyway, createSkyway, type AscentScore, type AscentHud } from './ascent';
 import { AuroraExpress, EXPRESS, type ExpressHud } from './aurora-express';
@@ -8,12 +9,10 @@ import type { Encounter, RoutePoint, RunResult, Save, ThemeId, Weather } from '.
 
 export type Special = 'ascent' | 'trial' | 'race' | 'free' | 'winter' | 'sleigh';
 export const SEASONS = {
-    winter: { title: 'Operation Starlight', region: 'ice', opens:1201, closes:106, prize:'sleigh' },
+    winter: { title: 'Operation Starlight', region: 'ice', opens:winterDates.opens, closes:winterDates.closes, prize:'sleigh' },
 } as const;
 export function inSeason(date=new Date(), id:keyof typeof SEASONS='winter') {
-    const {opens, closes}=SEASONS[id];
-    const day=(date.getUTCMonth()+1)*100+date.getUTCDate();
-    return opens>closes ? day>=opens || day<=closes : day>=opens && day<=closes;
+    return calendarIncludes(date,SEASONS[id]);
 }
 export function timed(kind?:Special) { return kind==='trial' || kind==='race'; }
 // Each mode owns its departure. Cleared legs remain in the log, and the

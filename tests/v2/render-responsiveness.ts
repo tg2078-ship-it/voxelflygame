@@ -81,6 +81,25 @@ for (let i = 0; i < 8; i++) await Promise.resolve();
 check(lateDisposals === 1, 'Late cancelled native instance is disposed exactly once');
 lateStudio.dispose(); lateLibrary.dispose();
 
+{
+    const view = Object.create(AirrunRenderer.prototype);
+    const lobby = { ...useAirrun.getState(), phase: 'hangar', modelBusy: false };
+    for (const panel of ['post', 'records', 'controls', 'challenges']) {
+        const s = { ...lobby, panel };
+        check(!view.reuseBackdrop(s) && view.needsPresentation, panel + ' presents a first frame');
+        view.needsPresentation = false;
+        check(view.reuseBackdrop(s), panel + ' reuses the composited backdrop');
+        view.needsPresentation = true;
+        check(!view.reuseBackdrop(s), 'A resized canvas always receives a fresh frame');
+        view.needsPresentation = false;
+    }
+    check(!view.reuseBackdrop({ ...lobby, panel: 'challenges', modelBusy: true }), 'Model changes invalidate the held frame');
+    for (const panel of ['hangar', 'settings', 'livery', 'atlas', 'collection']) {
+        view.reuseBackdrop({ ...lobby, panel });
+        check(!view.reuseBackdrop({ ...lobby, panel }), panel + ' keeps inspection and live preview updates');
+    }
+}
+
 const oldDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
 const oldRAF = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
 let raf = 0, renders = 0, loadingChecks = 0;
