@@ -81,6 +81,14 @@
       "side inlets",
       "mirror",
       "single exhaust"
+    ],
+    "nozzles": [
+      [
+        0,
+        0.1132,
+        5.992,
+        0.2608
+      ]
     ]
   },
   "f16_fighting_falcon": {
@@ -93,6 +101,14 @@
       "shoulders",
       "mirror",
       "single exhaust"
+    ],
+    "nozzles": [
+      [
+        0,
+        0.0204,
+        7.47,
+        0.3702
+      ]
     ]
   },
   "bush_stol_tundra": {
@@ -177,6 +193,25 @@
       "twin exhaust",
       "intake",
       "fin"
+    ],
+    "wingtip": [
+      6.5157,
+      1.68,
+      3.985
+    ],
+    "nozzles": [
+      [
+        -0.1863,
+        1.7509,
+        6.7644,
+        0.207
+      ],
+      [
+        0.1863,
+        1.7509,
+        6.7644,
+        0.207
+      ]
     ]
   },
   "forward_swept_test_jet": {
@@ -189,6 +224,25 @@
       "twin exhaust",
       "strakes",
       "mirror"
+    ],
+    "wingtip": [
+      5.8491,
+      1.68,
+      -2.378
+    ],
+    "nozzles": [
+      [
+        -0.1863,
+        1.7509,
+        6.2492,
+        0.207
+      ],
+      [
+        0.1863,
+        1.7509,
+        6.2492,
+        0.207
+      ]
     ]
   },
   "autogyro_patrol": {

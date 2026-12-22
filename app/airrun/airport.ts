@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { AirfieldDetail } from './airfield-detail';
 import { ApronShadow } from './apron-shadow';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ModelLibrary, type ModelInstance } from './assets';
@@ -7,6 +8,7 @@ import { DEPARTURE, HANGAR_ENTRY_SECONDS } from './flight-presentation';
 export class AirportView {
     root = new T.Group();
     readonly shadow = new ApronShadow();
+    readonly detail = new AirfieldDetail();
     private doorTime = HANGAR_ENTRY_SECONDS;
     private thresholdSignal: T.MeshStandardMaterial;
     get entryProgress() { return this.doorTime / HANGAR_ENTRY_SECONDS; }
@@ -19,6 +21,7 @@ export class AirportView {
     private textures = new Set<T.Texture>();
     constructor(scene: T.Scene, public library: ModelLibrary) {
         scene.add(this.root);
+        this.root.add(this.detail.root);
         const make = (color: string, roughness = .7, metalness = .1, emission?: string) => {
             const m = new T.MeshStandardMaterial({ color, roughness, metalness, emissive: emission ?? '#000000', emissiveIntensity: emission ? 2.6 : 0 });
             this.materials.add(m);
@@ -205,7 +208,7 @@ export class AirportView {
         sign.position.set(0, 18.8, -34.65);
         this.root.add(sign);
         const rear = this.sign('AIRRUN   •   ENGINEERING DIVISION', 1024, 128, 24);
-        rear.position.set(0, 9, 33.91);
+        rear.position.set(0, 14.6, 33.09);
         rear.rotation.y = Math.PI;
         this.root.add(rear);
         const mark = this.sign('01   /   AIRFRAME INSPECTION', 1024, 128, 12);
@@ -270,7 +273,7 @@ export class AirportView {
             number,
             number
         ][] = [
-            ['airport_control_tower', -34, .22, -59, .8, .5], ['airport_windsock_gimbal', -32, .26, -110, 1, 0], ['cargo_warehouse', 57, .22, 22, 1.3, 0], ['service_stair_module', 27, .37, 10, .8, 0], ['radar_station', 85, .22, -110, 1.1, 0], ['cargo_container', -32, .37, 24, .8, 0]
+            ['airport_control_tower', -34, .22, -59, .8, .5], ['airport_windsock_gimbal', -32, .26, -110, 1, 0], ['cargo_warehouse', 57, .22, 22, 1.3, 0], ['service_stair_module', 27, .37, 10, .8, 0], ['radar_station', 52, .265, -99, .84, 0], ['cargo_container', -32, .37, 24, .8, 0]
         ];
         await Promise.allSettled(placements.map(async ([id, x, y, z, scale, yaw]) => {
             const instance = await this.library.instance(id, 2);
@@ -303,7 +306,8 @@ export class AirportView {
         for (const light of this.lights)
             light.intensity = light instanceof T.SpotLight ? 85 + 105 * reveal : 11 + 19 * reveal;
     }
-    update(dt: number) {
+    update(dt: number, reduced = false) {
+        this.detail.update(dt, reduced);
         if (this.doorTime < HANGAR_ENTRY_SECONDS) {
             this.doorTime = Math.min(HANGAR_ENTRY_SECONDS, this.doorTime + dt);
             this.positionDoors();
@@ -311,6 +315,7 @@ export class AirportView {
         for (const instance of this.instances) instance.mixer.update(dt);
     }
     dispose() {
+        this.detail.dispose();
         this.shadow.dispose();
         this.disposed = true;
         this.root.traverse(n => { if (n instanceof T.InstancedMesh)

@@ -1,0 +1,142 @@
+/* Keep the controls on the edge of the inspection bay, clear of the model. */
+.classic-bay .classic-hangar .ops-stage-footer .inspection-controls {
+    gap: 3px;
+    border: 1px solid #9bc4c541;
+    background: linear-gradient(165deg, #1a3645f5, #0b1e29f5);
+    padding: 3px;
+    border-radius: 7px;
+    box-shadow: 0 5px 20px #06172240;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+.classic-bay .classic-hangar .ops-stage-footer .inspection-controls button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    min-width: clamp(36px, 2.8vw, 52px);
+    color: #daecec;
+    font-size: clamp(11px, .74vw, 14px);
+    font-weight: 600;
+    background: transparent;
+    border-color: transparent;
+    white-space: nowrap;
+    transition: background .16s, color .16s, transform .16s;
+}
+.classic-bay .classic-hangar .ops-stage-footer .inspection-controls .control-test {
+    position: relative;
+    gap: 6px;
+    min-width: 88px;
+    color: #ffe1a2;
+    border-color: #f1ca8555;
+    background: #d8ad5710;
+}
+.classic-bay .classic-hangar .ops-stage-footer .inspection-controls button:hover {background: #325163}
+.classic-bay .classic-hangar .ops-stage-footer .inspection-controls [aria-pressed=true] {
+    background: #9fe4d8;
+    color: #102634;
+}
+.classic-bay .classic-hangar .ops-stage-footer .inspection-controls .control-test[aria-pressed=true] {
+    background: #ffdb97;
+    color: #192734;
+}
+.control-test i {
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: #985800;
+    transform-origin: left;
+    animation: test-progress linear both;
+}
+@keyframes test-progress {from {transform:scaleX(0)} to {transform:scaleX(1)}}
+@keyframes title-settle {from {opacity:0; transform:translateX(-10px)} to {opacity:1; transform:none}}
+@keyframes instrument-shift {from {opacity:.55; transform:translateY(3px)} to {opacity:1; transform:none}}
+@media (prefers-reduced-motion: no-preference) {
+    .airrun:not(.reduced-motion) .airframe-title {animation: title-settle .32s cubic-bezier(.16,.78,.2,1)}
+    .airrun:not(.reduced-motion) .speed-window>span {animation: instrument-shift .18s ease-out}
+    .airrun:not(.reduced-motion) .speed-tape b {transition:transform .11s linear}
+    .airrun:not(.reduced-motion) .aircraft-selector .aircraft-photo {transition:transform .34s cubic-bezier(.2,.78,.24,1)}
+    .airrun:not(.reduced-motion) .aircraft-selector button:hover .aircraft-photo {transform:scale(1.055)}
+}
+.classic-bay .aircraft-selector button.selected {outline:2px solid #9fe4d8;outline-offset:-2px}
+.classic-bay .aircraft-selector button.selected .fleet-card-copy {background:#1b403f}
+@media (min-width:1900px) and (min-height:900px) {
+    .classic-bay .classic-hangar .ops-stage-footer .inspection-controls button {min-height:44px}
+    .classic-bay .classic-hangar .ops-stage-footer .inspection-controls .control-test {min-width:116px}
+    .classic-bay .classic-hangar .ops-model-actions>button {width:54px;height:54px}
+    .classic-bay .classic-hangar .ops-stage-footer > span {font-size:14px}
+}
+@media (max-width:980px), (max-height:580px) {
+    .classic-bay .classic-hangar .ops-stage-footer .inspection-controls {padding:0;gap:1px;border:0}
+    .classic-bay .classic-hangar .ops-stage-footer .inspection-controls button {min-width:36px;padding-inline:5px}
+    .classic-bay .classic-hangar .ops-stage-footer .inspection-controls .control-test {min-width:44px}
+    .control-test span {display:none}
+}
+
+/* One stable speed window, including compact layouts where throttle is hidden. */
+.safe-cockpit .f6-instruments {--speed-color:#a8e5d7}
+.safe-cockpit .f6-instruments.boosting {--speed-color:#76dfff}
+.safe-cockpit .f6-instruments.braking {--speed-color:#ffc879}
+.safe-cockpit .f6-instruments.hyper {--speed-color:#b6acff}
+.safe-cockpit .speed-window {position:relative;white-space:nowrap}
+.safe-cockpit .f6-instruments .speed-window>span {color:var(--speed-color);font-weight:700}
+.safe-cockpit .f6-instruments:not(.cruise) .speed-window strong {color:var(--speed-color)}
+.safe-cockpit .speed-tape {
+    display:block;
+    position:absolute;
+    inset:auto 0 -2px;
+    height:3px;
+    background:#a0bfca3b;
+    mask-image:repeating-linear-gradient(to right,#000 0 4px,transparent 4px 5px);
+}
+.safe-cockpit .speed-tape b {display:block;height:100%;background:var(--speed-color);transform-origin:left}
+.airrun .safe-cockpit .hud-instruments:has(.boosting) {border-color:#74def9a3;box-shadow:0 0 15px #49bfff40}
+.airrun .safe-cockpit .hud-instruments:has(.braking) {border-color:#f0bf7faa}
+.airrun .safe-cockpit .hud-instruments:has(.hyper) {border-color:#bdb2ff}
+@media (max-height:490px) {
+    .safe-cockpit .speed-tape {height:2px}
+}
+
+.classic-bay .airframe-title {
+    background:linear-gradient(95deg,#0c1d29c9,#0c1d298a 62%,transparent);
+    padding:4px 32px 6px 10px;
+    margin:-4px 0 0 -10px;
+    border-radius:4px;
+    text-shadow:0 2px 5px #05151c;
+    pointer-events:none;
+}
+.classic-bay .airport-nav>button {word-break:keep-all}
+.classic-bay .ops-right-stack {scrollbar-width:thin;scrollbar-color:#73a199 #0e2532}
+@media (max-width:740px) and (orientation:portrait) {
+    .classic-bay .classic-hangar .ops-stage-footer {left:0;right:0}
+    .classic-bay .classic-hangar .ops-stage-footer>span {display:none}
+    .classic-bay .classic-hangar .ops-stage-footer .inspection-controls {
+        display:grid;
+        grid-template-columns:repeat(8,minmax(0,1fr));
+        width:100%;
+        gap:0;
+        overflow:visible;
+    }
+    .classic-bay .classic-hangar .ops-stage-footer .inspection-controls button,
+    .classic-bay .classic-hangar .ops-stage-footer .inspection-controls .control-test {
+        min-width:0;
+        min-height:40px;
+        padding-inline:1px;
+    }
+    .classic-bay .classic-hangar .ops-launch-dock {
+        background:#102631;
+        box-shadow:0 20px 0 6px #102631;
+    }
+    .classic-bay .airframe-title {padding-right:5px}
+}
+
+/* An ultrawide bay has room to frame the aircraft between the title and
+   the console. Give the fit calculation that space above the wings. */
+@media (min-width:1600px) and (min-height:700px) and (min-aspect-ratio:2/1) {
+    .classic-bay .classic-hangar .ops-model-stage.hangar-stage {top:12px}
+    .classic-bay .classic-hangar .ops-bay-label {top:110px}
+    .classic-bay .classic-hangar .ops-showcase-heading {z-index:3;pointer-events:none}
+    .classic-bay .classic-hangar .ops-model-actions {top:54px}
+    .classic-bay .classic-hangar .ops-showcase-heading h1 {font-size:clamp(30px,2vw,46px)}
+}

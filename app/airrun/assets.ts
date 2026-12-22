@@ -530,12 +530,12 @@ function linkHinges(instance: ModelInstance) {
     return links;
 }
 
-export function poseAircraft(instance: ModelInstance, time: number, x: number, y: number, parked = false, gear = 0, brake = 0, boost = 0) {
+export function poseAircraft(instance: ModelInstance, time: number, x: number, y: number, parked = false, gear = 0, brake = 0, boost = 0, spool = 0) {
     const hinges = splitHinges.get(instance) ?? linkHinges(instance);
     for (const [name, action] of instance.actions) {
         let position: number;
         if (name.includes('spin')) {
-            action.timeScale = parked ? .15 : 1 + boost * .45 - brake * .17;
+            action.timeScale = parked ? .15 + spool * 1.6 : 1 + boost * .45 - brake * .17;
             continue;
         }
         if (name.includes('retract')) position = gear;

@@ -21,6 +21,7 @@ export function FlightDeck({ bindings,rushKey,hud, ko, hyper, onPause, onRush, o
     const integrity = sky ? (sky.flown%5>sky.cleared ? .5 : 1) : clamp(hud.hp / Math.max(1, hud.maxHp), 0, 1), adventure = hud.adventure;
     const operation = adventure?.operation, flow = adventure?.flow, sortie = hud.sortie;
     const speedPercent = clamp(Math.round(hud.speed / (FLIGHT.burstLimit * 3.6) * 100), 0, 100);
+    const thrustMode = hud.braking ? 'braking' : hud.eRemaining > 0 ? 'hyper' : hud.boost > .1 ? 'boosting' : 'cruise';
     const regionClock = hud.regionCruiseTime ?? hud.time;
     const period = hud.regionSeconds ?? 180;
     const leftInRegion = period - Math.floor(regionClock % period);
@@ -115,7 +116,11 @@ export function FlightDeck({ bindings,rushKey,hud, ko, hyper, onPause, onRush, o
             </section>}
         </div>
         <div className="hud-instruments">
-        <section className={'f6-instruments ' + (hud.boost > .1 ? 'boosting' : '')}>{hud.attitude && <div className="bank-instrument"><div className="bank-dial" aria-hidden="true"><i style={{transform:`rotate(${-hud.attitude.bank}rad) translateY(${clamp(hud.attitude.pitch*16,-8,8)}px)`}}/><b/></div><div><span>{t('승강률','VERTICAL SPEED')}</span><strong>{hud.attitude.climb>0?'+':''}{hud.attitude.climb.toFixed(1)}<small>M/S</small></strong></div></div>}<div><span>AIRSPEED</span><strong>{Math.round(hud.speed)}<small>KM/H</small></strong></div><i/><div><span>{sky?t('중계소','RELAYS'):t('지면 고도', 'TERRAIN ALT')}</span><strong>{sky?hud.dispatch?.stage:Math.max(0, Math.round(hud.altitude))}<small>{sky?'/ 4':'M AGL'}</small></strong></div><i/><div className="f6-throttle"><span>{hud.boost > .1 && !hud.braking ? <><Zap size={10}/>HYPER BOOST</> : hud.braking ? t('감속', 'BRAKE') : t('순항', 'CRUISE')}</span><strong>{speedPercent}<small>% MAX</small></strong><div><b style={{ width: speedPercent + '%' }}/></div></div></section>
+        <section className={'f6-instruments ' + thrustMode}>{hud.attitude && <div className="bank-instrument"><div className="bank-dial" aria-hidden="true"><i style={{transform:`rotate(${-hud.attitude.bank}rad) translateY(${clamp(hud.attitude.pitch*16,-8,8)}px)`}}/><b/></div><div><span>{t('승강률','VERTICAL SPEED')}</span><strong>{hud.attitude.climb>0?'+':''}{hud.attitude.climb.toFixed(1)}<small>M/S</small></strong></div></div>}<div className="speed-window">
+            <span key={thrustMode}>{thrustMode === 'braking' ? t('감속', 'BRAKE') : thrustMode === 'hyper' ? 'HYPER' : thrustMode === 'boosting' ? t('부스트', 'BOOST') : 'AIRSPEED'}</span>
+            <strong>{Math.round(hud.speed)}<small>KM/H</small></strong>
+            <i className="speed-tape" aria-hidden="true"><b style={{transform: 'scaleX(' + speedPercent / 100 + ')'}}/></i>
+        </div><i/><div><span>{sky?t('중계소','RELAYS'):t('지면 고도', 'TERRAIN ALT')}</span><strong>{sky?hud.dispatch?.stage:Math.max(0, Math.round(hud.altitude))}<small>{sky?'/ 4':'M AGL'}</small></strong></div><i/><div className="f6-throttle"><span>{hud.boost > .1 && !hud.braking ? <><Zap size={10}/>HYPER BOOST</> : hud.braking ? t('감속', 'BRAKE') : t('순항', 'CRUISE')}</span><strong>{speedPercent}<small>% MAX</small></strong><div><b style={{ width: speedPercent + '%' }}/></div></div></section>
         {hud.handling && (hud.handling.warning || hud.handling.rescue || hud.handling.corner) && <div className={'maneuver-strip '+(hud.handling.warning?'warning':'')} aria-label={t('기동 상태','Manoeuvres')}>
             {hud.handling.corner && !(hud.handling.rescue || hud.handling.warning) && <strong className="apex-indicator">{hud.handling.corner === 'ready' ? (t('감속 해제 → 재가속', 'RELEASE BRAKE')) : t('코너 탈출 가속', 'CORNER EXIT BOOST')}</strong>}
             {(hud.handling.rescue || hud.handling.warning) && <strong>{hud.handling.rescue?t('비상 복구 · 회피','RECOVERY · PULL CLEAR'):t('충돌 접근 · 회피','TERRAIN · PULL CLEAR')}</strong>}

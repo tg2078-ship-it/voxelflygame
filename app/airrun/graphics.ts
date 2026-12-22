@@ -68,6 +68,13 @@ export function resolutionFloor(settings: Settings, deviceRatio: number) {
 export function renderPixelRatio(settings: Settings, deviceRatio: number) {
     return Math.min(Math.max(1, deviceRatio), GRAPHICS[settings.quality].maxDPR) * (settings.resolutionScale ?? 1.25);
 }
+/** Bound the physical HDR surface, including offscreen post-processing buffers.
+ * A 4K retina panel at 150% could otherwise allocate over 74 million pixels
+ * per pass. Keep the requested scale separate so shrinking restores detail. */
+export function safeRenderRatio(width: number, height: number, requested: number, samples: number, maxSide: number) {
+    const pixels = samples >= 4 ? 2560 * 2048 : 3840 * 2160;
+    return Math.min(requested, maxSide / Math.max(width, height), Math.sqrt(pixels / (width * height)));
+}
 /** Half-float MSAA support differs by GPU; never request an unreported format. */
 export function supportedSamples(requested: number, supported: readonly number[]) {
     return Math.max(0, ...supported.filter(n => Number.isInteger(n) && n > 0 && n <= requested));

@@ -412,6 +412,7 @@ interface GameState {
     pausedPhase: 'flying' | 'takeoff';
     eRequest: number;
     maintenanceAt: number;
+    controlCheckAt?: number;
     tracked: string;
     skinPreview: string | null;
     backupPreview: Save | null;
@@ -493,13 +494,13 @@ export const useAirrun = create<GameState>((set, get) => ({ phase: 'loading', pa
             set({phase:hangarEntryPhase(save.settings.reducedMotion)});
     }, setPanel: panel => {
         if (inLobby())
-            set({ panel, skinPreview: null });
+            set({ panel, skinPreview: null, controlCheckAt: undefined });
     },
     select: id => {
         if (!inLobby() || !AIRCRAFT.some(p => p.id === id))
             return;
         mutate(s => ({ ...s, selected: id }));
-        set({ skinPreview: null, modelError: '' });
+        set({ skinPreview: null, modelError: '', controlCheckAt: undefined });
     },
     purchase: () => {
         if (!inLobby())

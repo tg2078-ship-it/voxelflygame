@@ -40,7 +40,7 @@ const glyphs=['111101101101111','010110010010111','111001111100111','11100111100
 const vector=(x,y,z)=>new T.Vector3(x,y,z);
 globalThis.FileReader=class { readAsArrayBuffer(blob){blob.arrayBuffer().then(data=>{this.result=data;this.onloadend?.()});} };
 
-function buildParts(design,surface,fine){
+function buildParts(design,surface,fine,stations){
     const [id,,accent,keyline,,number,,equipment]=design;
     const {min,max,size}=surface, [span,height,length]=size;
     const u=Math.min(1.55,Math.max(.65,length/10)), root=new T.Group();
@@ -108,6 +108,19 @@ function buildParts(design,surface,fine){
         for(const sign of twin?[-1,1]:[0]){
             const r=Math.min(height*.1,h.width*(twin?.42:.81)), x=sign*r*.9, end=Math.min(max[2]-.09,h.z+.36*u);
             const center=vector(x,y,end);
+            if(fine) {
+                stations.nozzles??=[];
+                stations.nozzles.push([x,y,end,r].map(v=>+v.toFixed(4)));
+                // Concentric stepped ceramic liner, dark throat and six amber
+                // igniter blocks. Keep the centre free for the running plume.
+                for(let i=0;i<24;i++){
+                    const a=i*Math.PI/12,c=Math.cos(a),s=Math.sin(a);
+                    const tile=(rho,w,z,col)=>box(shift(center,c*r*rho/u,s*r*rho/u,z),w*r/u,w*r/u,.032,col);
+                    tile(.84,.208,.014,i%3?'#687685':'#b5c6c8');
+                    tile(.62,.144,.029,i%4?'#394554':'#ffa555');
+                }
+                rod(shift(center,0,0,.019),shift(center,0,0,.061),r/u*.31,hardware,'metal',r/u*.13);
+            }
             rod(vector(x,y,h.z-.45*u),center,r/u*1.05,hardware,'metal',r/u);
             rod(center,shift(center,0,0,.018),r/u*.75,rubber);
             const n=fine?16:8;
@@ -142,6 +155,11 @@ function buildParts(design,surface,fine){
         if(best.length<4)return null;
         const mid=best[Math.floor(best.length*.48)];
         return {x,...mid,chord:best.at(-1).z-best[0].z};
+    }
+    if(fine && equipment.includes('twin exhaust')){
+        const tip=wingLine(.96)??wingLine(.91);
+        if(!tip)throw Error('Missing wing station on '+id);
+        stations.wingtip=[tip.x,tip.y,tip.z].map(v=>+v.toFixed(4));
     }
     function cockpitWindows() {
         const eye=surface.eye;
@@ -225,12 +243,13 @@ const directory='public/flight-fleet';await mkdir(directory,{recursive:true});co
 for(const spec of designs){
     const [id,body,accent,trim,pattern,number,beam,kits]=spec;
     const meta=catalog.find(m=>m.id===id), surface=await fitShell(meta,beam);
+    const stations={};
     for(const fine of [true,false]){
-        const scene=buildParts(spec,surface,fine);
+        const scene=buildParts(spec,surface,fine,stations);
         const glb=await new GLTFExporter().parseAsync(scene,{binary:true});
         await writeFile(directory+'/'+id+(fine?'':'-far')+'.glb.gz',gzipSync(Buffer.from(glb),{level:9}));
     }
-    manifest[id]={body,accent,trim,pattern,number,kits};
+    manifest[id]={body,accent,trim,pattern,number,kits,...stations};
     console.log(id,kits.join(', '));
 }
 await writeFile('app/airrun/fleet-manifest.json',JSON.stringify(manifest,null,2)+'\n');

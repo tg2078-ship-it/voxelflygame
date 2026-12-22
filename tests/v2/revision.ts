@@ -25,6 +25,13 @@ Object.defineProperty(globalThis, 'document', { configurable:true, writable:true
 const library = new ModelLibrary(); await library.init(() => {});
 const scene = new T.Scene(), airport = new AirportView(scene, library);
 const floor = new T.Box3().setFromObject(airport.root);
+for (const batch of [airport.detail.apron,airport.detail.coast,airport.detail.lamps]) {
+    check(batch.mesh.count > 0 && batch.mesh.instanceMatrix.array.every(Number.isFinite), 'grounded apron geometry');
+}
+airport.update(.1,true);
+const steady = airport.detail.lamps.mesh.instanceMatrix.version;
+airport.update(.2,true);
+check(airport.detail.lamps.mesh.instanceMatrix.version === steady, 'reduced motion keeps runway markers still');
 check(floor.min.y <= 0 && floor.max.y >= 21, 'complete grounded hangar structure');
 check(airport.lights.filter(l => l instanceof T.SpotLight && l.castShadow).length === 2, 'contact shadow lights');
 airport.update(1);

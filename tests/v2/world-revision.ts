@@ -137,7 +137,7 @@ Object.assign(renderer, {
     disposed: false, initialized: true, lastFrame: 1000, lastRun: 'world', lastPhase: 'preflight', lastERequest: 0,
     accumulator: 0, lastHUD: 9999, frames: 0, fpsStart: 1000, sim, streamResume: true, renderPose: readFlightPose(sim), previousPose: readFlightPose(sim),
     flightOffset: DEPARTURE.flightOffset,
-    camera: new T.PerspectiveCamera(), planeRoot: new T.Group(), airport: { root: new T.Group() },
+    camera: new T.PerspectiveCamera(), planeRoot: new T.Group(), airport: { root: new T.Group(), detail: { coast: { mesh: new T.Group() } } },
     world: { root: new T.Group(), update: () => {}, flightBlocker: () => undefined, modelPlacements: [] }, fx: { root: new T.Group(), update: () => {} },
     plane: null, insignia: null, studio: null, audio: { update: () => {} }, library: { byId: catalog, ready: () => true, peek: () => ({}) },
     completeLoading: () => {}, applyQuality: () => {}, livery: () => {}, render: () => {},
@@ -156,6 +156,7 @@ for (const phase of ['paused', 'results'] as Phase[]) {
 }
 sim.z = 100; sim.time = 100; renderer.renderPose = renderer.previousPose = readFlightPose(sim);
 useAirrun.setState({ phase: 'flying' }); renderer.lastPhase = 'flying'; renderer.frame(1000);
+check(!renderer.airport!.detail.coast.mesh.visible, 'hangar headlands cannot cover the first live gates');
 check(renderer.airport!.root.visible && renderer.airport!.root.position.z === 100, 'departure geometry is retired by distance, never by a two-second timer');
 check(renderer.world!.root.position.z === DEPARTURE.flightOffset, 'departure and flight share a constant world frame');
 

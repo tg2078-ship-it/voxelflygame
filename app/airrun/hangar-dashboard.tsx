@@ -1,7 +1,8 @@
 'use client';
+import { CHECK_SECONDS } from './control-check';
 import { ECONOMY } from './tuning';
 import { useEffect, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Coins, Compass, Gauge, Lock, Move, Plane, RotateCcw, Shield, Target, Trophy, Wrench, Zap, Keyboard, Timer, Flag } from 'lucide-react';
+import { Activity, ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Coins, Compass, Gauge, Lock, Move, Plane, RotateCcw, Shield, Target, Trophy, Wrench, Zap, Keyboard, Timer, Flag } from 'lucide-react';
 import Image from './model-image';
 import { assetUrl } from './asset-url';
 import { useAirrun } from './state';
@@ -32,6 +33,19 @@ export function HangarDashboard({ state, ko, launching, onLaunch, onPanel, onVie
     const plane = AIRCRAFT.find(item => item.id === state.save.selected)!;
     const level = state.save.levels[plane.id] ?? 1, owned = state.save.owned.includes(plane.id);
     const [fleetOpen, setFleetOpen] = useState(false);
+    const [view, setView] = useState<View | null>(null);
+    const move = (target: View) => { setView(target); onView(target); };
+    const testing = state.controlCheckAt !== undefined;
+    useEffect(() => {
+        if (state.controlCheckAt === undefined) return;
+        const timer = setTimeout(() => useAirrun.setState({ controlCheckAt: undefined }),
+            Math.max(0, state.controlCheckAt + CHECK_SECONDS*1000 - performance.now()));
+        return () => clearTimeout(timer);
+    }, [state.controlCheckAt]);
+    const testControls = () => {
+        if (!testing && !state.save.settings.reducedMotion) move('rear');
+        useAirrun.setState({ controlCheckAt: testing ? undefined : performance.now() });
+    };
     const cap = ECONOMY.levelCap[plane.grade];
     const current = stats(plane, level), next = stats(plane, Math.min(cap, level + 1));
     const mission = CAREER[state.save.career], chapter = Math.min(CHAPTERS.length - 1, Math.floor(state.save.career / 5));
@@ -66,11 +80,17 @@ export function HangarDashboard({ state, ko, launching, onLaunch, onPanel, onVie
         { label: t('내구도', 'AIRFRAME'), value: current.hp, delta: next.hp - current.hp, max: 320, icon: Shield, unit: 'HP' },
     ];
     return <><div className={'ops-dashboard classic-hangar' + (fleetOpen ? ' compact-fleet-open' : '')}>
-        <div className="ops-showcase"><div className="ops-showcase-heading"><div><span className="ops-kicker"><i/> AIRCRAFT COLLECTION / {String(selectedIndex + 1).padStart(2, '0')}</span><h1>{plane.name}</h1><p>{ko ? plane.kind : plane.kindEn}<span> / </span>{ko ? plane.role : plane.roleEn}</p></div><span className={'ops-grade grade-' + plane.grade}>{plane.grade}<small>{t('등급', 'CLASS')}</small></span></div>
-        <div className="ops-model-stage hangar-stage" data-hangar-stage aria-label={t('실제 기체 모델. 드래그해 회전하고 휠 또는 두 손가락으로 확대합니다.', 'Actual aircraft model. Drag to orbit, scroll or pinch to zoom.')}>
+        <div className="ops-showcase"><div className="ops-showcase-heading"><div key={plane.id} className="airframe-title"><span className="ops-kicker"><i/> AIRCRAFT COLLECTION / {String(selectedIndex + 1).padStart(2, '0')}</span><h1>{plane.name}</h1><p>{ko ? plane.kind : plane.kindEn}<span> / </span>{ko ? plane.role : plane.roleEn}</p></div><span className={'ops-grade grade-' + plane.grade}>{plane.grade}<small>{t('등급', 'CLASS')}</small></span></div>
+        <div className="ops-model-stage hangar-stage" onPointerDownCapture={e => { if (!(e.target as Element).closest('button')) setView(null); }} data-hangar-stage aria-label={t('실제 기체 모델. 드래그해 회전하고 휠 또는 두 손가락으로 확대합니다.', 'Actual aircraft model. Drag to orbit, scroll or pinch to zoom.')}>
             <div className="ops-bay-label"><span>BAY 01</span><small><i className={state.modelError ? 'error' : state.modelBusy ? 'pending' : ''}/>{state.modelBusy ? t('기체 준비 중', 'PREPARING AIRFRAME') : state.modelError ? t('기체 점검 필요', 'INSPECTION REQUIRED') : owned ? t('비행 준비 완료', 'CLEARED FOR DEPARTURE') : t('기체 해금 가능', 'AVAILABLE TO UNLOCK')}</small></div>
             <div className="ops-model-actions"><button aria-label={t('이전 기체', 'Previous aircraft')} disabled={singlePreview} onClick={() => changePlane(-1)}><ChevronLeft size={22}/></button><button aria-label={t('다음 기체', 'Next aircraft')} disabled={singlePreview} onClick={() => changePlane(1)}><ChevronRight size={22}/></button></div>
-            <div className="ops-stage-footer"><span><Move size={14}/>{t('드래그해 둘러보기', 'DRAG TO EXPLORE')}</span><div className="inspection-controls">{(['front', 'side', 'rear', 'top'] as const).map((view, i) => <button key={view} onClick={() => onView(view)}>{t(['정면', '측면', '후면', '윗면'][i], view.toUpperCase())}</button>)}<button aria-label={t('기체 확대', 'Zoom in')} onClick={() => onZoom(-.08)}>＋</button><button aria-label={t('기체 축소', 'Zoom out')} onClick={() => onZoom(.08)}>−</button><button aria-label={t('시점 초기화', 'Reset aircraft view')} onClick={() => onView('reset')}><RotateCcw size={14}/></button></div></div>
+            <div className="ops-stage-footer"><span><Move size={14}/>{t('드래그해 둘러보기', 'DRAG TO EXPLORE')}</span><div className="inspection-controls" role="group" aria-label={t('기체 살펴보기', 'Inspect aircraft')}>
+                <button className="control-test" type="button" aria-pressed={testing} disabled={state.modelBusy || !!state.modelError || launching}
+                    onClick={testControls} aria-label={t('기체 작동 시험', 'Control check')} title={t('기체의 움직이는 부품 확인', 'Check moving parts')}>
+                    <Activity size={15}/><span>{testing ? t('정지', 'STOP') : t('작동 시험', 'TEST')}</span>
+                    {testing && <i aria-hidden="true" style={{animationDuration: CHECK_SECONDS+'s'}}/>}
+                </button>
+                {(['front', 'side', 'rear', 'top'] as const).map((angle, i) => <button key={angle} aria-pressed={view === angle} onClick={() => move(angle)}>{t(['정면', '측면', '후면', '윗면'][i], angle.toUpperCase())}</button>)}<button aria-label={t('기체 확대', 'Zoom in')} onClick={() => onZoom(-.08)}>＋</button><button aria-label={t('기체 축소', 'Zoom out')} onClick={() => onZoom(.08)}>−</button><button aria-label={t('시점 초기화', 'Reset aircraft view')} onClick={() => move('reset')}><RotateCcw size={14}/></button></div></div>
         </div>
         </div><div className="ops-right-stack"><div className="ops-console-tabs" aria-label={t('운항 콘솔', 'Operations console')}><button className={consoleTab === 'flight' ? 'selected' : ''} aria-pressed={consoleTab === 'flight'} onClick={() => setConsoleTab('flight')}><Compass size={15}/>{t('출격 계획', 'FLIGHT PLAN')}</button><button className={consoleTab === 'airframe' ? 'selected' : ''} aria-pressed={consoleTab === 'airframe'} onClick={() => setConsoleTab('airframe')}><Wrench size={15}/>{t('기체 정비', 'AIRFRAME')}<small>LV. {level}</small></button></div><aside hidden={consoleTab !== 'airframe'} className="ops-flight-console">
             <section className="ops-airframe-card aircraft-spec"><div className="ops-console-heading"><span className="ops-kicker">AIRFRAME PERFORMANCE</span><span>{owned ? 'LV. ' + level : t('미해금', 'LOCKED')}<small> / {cap}</small></span></div>

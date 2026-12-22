@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import { AirrunRenderer } from '../../app/airrun/renderer';
 import { DEFAULT_SETTINGS } from '../../app/airrun/data';
-import { renderPixelRatio, resolutionFloor } from '../../app/airrun/graphics';
+import { InspectionOrbit } from '../../app/airrun/inspection';
+import { renderPixelRatio, resolutionFloor, safeRenderRatio } from '../../app/airrun/graphics';
 import { useAirrun } from '../../app/airrun/state';
 import { createSim } from './fixtures';
 
@@ -19,6 +20,39 @@ for (const quality of ['balanced', 'high', 'ultra'] as const) {
         assert.equal(renderPixelRatio(settings, dpr), renderPixelRatio({ ...settings, adaptiveResolution: false }, dpr));
     }
 }
+
+// Never allocate a 3x supersampled retina 4K target, even with adaptive
+// resolution disabled. Normal display settings return after resizing.
+assert.equal(safeRenderRatio(1920,1080,1.5,4,8192), 1.5);
+assert.equal(safeRenderRatio(3840,2160,3,0,8192), 1);
+assert(safeRenderRatio(3840,2160,3,4,8192) < 1);
+assert(safeRenderRatio(8192,256,2,0,4096) <= .5);
+
+function arcAt(rate: number) {
+    const orbit = new InspectionOrbit();
+    orbit.select('front');
+    orbit.advance(1,false,true);
+    orbit.select('rear');
+    for (let i = 0; i < rate / 2; i++) orbit.advance(1/rate,false,false);
+    return orbit;
+}
+const cameraArc = arcAt(30);
+assert(cameraArc.yaw > Math.PI / 2 && cameraArc.yaw < Math.PI);
+assert(Math.abs(cameraArc.yaw - arcAt(120).yaw) < 1e-8);
+cameraArc.grab();
+const atGrab = cameraArc.yaw;
+cameraArc.advance(.3,true,false);
+assert.equal(cameraArc.yaw, atGrab, 'pointer interrupts a moving preset');
+cameraArc.yaw = Math.PI*2-.08;
+cameraArc.select('front');
+cameraArc.advance(.18,false,false);
+assert(cameraArc.yaw > Math.PI*2-.08, 'use the short arc through north');
+cameraArc.advance(.01,false,true);
+assert(Math.abs(Math.sin(cameraArc.yaw)) < 1e-8, 'reduced motion finishes any pending arc');
+cameraArc.pinch(.1);
+assert.equal(cameraArc.zoom, .78);
+cameraArc.approach(4);
+assert.equal(cameraArc.advance(.02,false,true), 1.22);
 
 // Resizing WebGL empties its back buffer. Both directions must present
 // the newly sized image in the same display frame.

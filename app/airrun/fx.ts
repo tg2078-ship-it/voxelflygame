@@ -2,6 +2,7 @@ import { PostFlightFX } from './post-flight-fx';
 import { FieldEffects } from './field-effects';
 import * as T from 'three';
 import { GRAPHICS } from './graphics';
+import { flightMounts } from './flight-mounts';
 import { hash, clamp } from './data';
 import type { FlightSimulation } from './simulation';
 import type { AssetMeta, ItemKind, Vec, Settings } from './types';
@@ -60,6 +61,10 @@ export class FlightFX {
     shield: T.Mesh;
     shieldWire: T.Mesh;
     exhaust: T.Mesh;
+    private twin: T.Mesh;
+    private mounts?: ReturnType<typeof flightMounts>;
+    private mountModel = '';
+    private ignition = 0;
     exhaustMaterial: T.ShaderMaterial;
     smoke: T.Points;
     smokeTrace = new ParticleTrace(.07, 3.5, 128);
@@ -80,7 +85,7 @@ export class FlightFX {
     private exhaustRotation = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2);
     environment: EnvironmentFX;
     private readonly field = new FieldEffects();
-    constructor(scene: T.Scene, catalog?: Map<string, AssetMeta>) {
+    constructor(scene: T.Scene, private readonly catalog?: Map<string, AssetMeta>) {
         scene.add(this.root);
         this.root.add(this.sparks.mesh, this.recordLine, this.field.root, this.postFx.root);
         this.environment = new EnvironmentFX(this.root, catalog);
@@ -190,19 +195,24 @@ export class FlightFX {
         this.shieldWire = new T.Mesh(new T.IcosahedronGeometry(1.005, 1), new T.MeshBasicMaterial({ color: '#6bdeef', wireframe: true, transparent: true, opacity: .24, blending: T.AdditiveBlending, depthWrite: false }));
         this.root.add(this.shield, this.shieldWire);
         this.exhaustMaterial = new T.ShaderMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide,
-            uniforms: { uTime: { value: 0 }, uBlue: { value: 1 }, uThrust: { value: 0 }, uReduced: { value: 0 } },
+            uniforms: { uTime: { value: 0 }, uBlue: { value: 1 }, uOpacity: { value: 0 }, uThrust: { value: 0 }, uReduced: { value: 0 } },
             vertexShader: `varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-            fragmentShader: `varying vec2 vUv;uniform float uTime,uBlue,uThrust,uReduced;
+            fragmentShader: `varying vec2 vUv;uniform float uTime,uBlue,uThrust,uReduced,uOpacity;
                 void main(){float clock=uTime*(1.-uReduced);float axial=vUv.y;
                 float taper=1.-smoothstep(.48,1.,axial);
-                float bands=pow(.5+.5*cos(axial*34.-clock*19.),5.);
+                float cell=floor(axial*24.)/24.;
+                float bands=pow(clamp(.5+.5*cos(cell*34.-clock*19.),0.,1.),5.);
+                float diamonds=1.-smoothstep(.10,.48,abs(fract(cell*4.-.25)-.5));
                 float flutter=.93+.07*sin(clock*47.+axial*21.);
                 vec3 cold=mix(vec3(.75,1.,1.3),vec3(.055,.38,1.1),smoothstep(.08,.88,axial));
                 vec3 hot=mix(vec3(1.5,.91,.38),vec3(1.1,.18,.015),axial);
                 vec3 color=mix(hot,cold,uBlue)*(1.+bands*(.22+uThrust*.24));
-                gl_FragColor=vec4(color,taper*(.44+bands*.16)*flutter);}` });
+                color+=vec3(.26,.39,.44)*diamonds*uThrust;
+                gl_FragColor=vec4(color,uOpacity*taper*(.42+bands*.16)*flutter);}` });
         this.exhaust = new T.Mesh(new T.ConeGeometry(.52, 5, 8, 1, true), this.exhaustMaterial);
-        this.root.add(this.exhaust);
+        this.twin = this.exhaust.clone();
+        this.twin.visible = false;
+        this.root.add(this.exhaust, this.twin);
         const smokeGeometry = new T.BufferGeometry();
         smokeGeometry.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(128 * 3), 3));
         smokeGeometry.setAttribute('aLife', new T.Float32BufferAttribute(new Float32Array(128), 1));
@@ -310,15 +320,40 @@ export class FlightFX {
         this.shieldWire.quaternion.copy(plane.quaternion);
         (this.shieldWire.material as T.MeshBasicMaterial).opacity = .2 + Math.sin(sim.time * 4) * .06;
         const sled=!!sim.dispatch?.sleigh;
-        this.exhaust.visible = !sled && (sim.boost > .08 || sim.eRemaining > 0 || !!sim.plane.jet && sim.speed > 65);
-        const tail = this.tail.set(0, .15, sim.plane.length * .50 + 1.5).applyQuaternion(plane.quaternion);
-        this.exhaust.position.set(emitter.x + tail.x, emitter.y + tail.y, localZ + tail.z);
-        this.exhaust.quaternion.copy(plane.quaternion).multiply(this.exhaustRotation);
-        const reduced = sim.config.settings.reducedMotion;
-        this.exhaust.scale.setScalar(sim.eRemaining > 0 ? 1.1 + (reduced ? 0 : Math.sin(sim.time * 43) * .08) : .55 + sim.boost * .42);
+        if (sim.plane.model !== this.mountModel) {
+            this.mountModel = sim.plane.model;
+            const meta = this.catalog?.get(this.mountModel);
+            this.mounts = meta && flightMounts(meta);
+            this.ignition = 0;
+        }
+        const jets = this.mounts?.jets, reduced = sim.config.settings.reducedMotion;
+        const power = sim.eRemaining > 0 ? 1 : sim.boost;
+        const throttle = Math.max(power, sim.plane.jet ? T.MathUtils.smoothstep(sim.speed, 48, 75) * .6 : 0);
+        this.ignition = reduced ? throttle : T.MathUtils.damp(this.ignition, throttle, throttle > this.ignition ? 15 : 7, dt);
+        this.exhaust.visible = !sled && this.ignition > .012;
+        this.twin.visible = this.exhaust.visible && jets?.length === 2;
+        const tail = this.tail;
+        for (let i = 0; i < (jets?.length ?? 1); i++) {
+            const nozzle = jets?.[i], plume = i ? this.twin : this.exhaust;
+            const length = .22 + .42*this.ignition + .46*power;
+            const width = nozzle ? nozzle.r * (1.18 + .48*power) : .55 + .42*power;
+            plume.scale.set(width, length, width);
+            // The cone is centred on its axis. Move the centre half a plume
+            // length aft so the base stays on the nozzle as the engine spools.
+            if (nozzle) tail.set(nozzle.x, nozzle.y, nozzle.z + 2.5*length);
+            else tail.set(0, .15, sim.plane.length * .50 + 1.5);
+            tail.applyQuaternion(plane.quaternion);
+            plume.position.set(emitter.x + tail.x, emitter.y + tail.y, localZ + tail.z);
+            plume.quaternion.copy(plane.quaternion).multiply(this.exhaustRotation);
+        }
+        if (this.twin.visible) {
+            tail.lerpVectors(this.exhaust.position, this.twin.position, .5);
+            tail.set(tail.x - emitter.x, tail.y - emitter.y, tail.z - localZ);
+        }
         this.exhaustMaterial.uniforms.uTime.value = motionTime;
-        this.exhaustMaterial.uniforms.uBlue.value = +(sim.eRemaining > 0 || sim.boost > .08);
-        this.exhaustMaterial.uniforms.uThrust.value = sim.boost;
+        this.exhaustMaterial.uniforms.uBlue.value = T.MathUtils.smoothstep(power, 0, .45);
+        this.exhaustMaterial.uniforms.uOpacity.value = T.MathUtils.smoothstep(this.ignition, 0, .48);
+        this.exhaustMaterial.uniforms.uThrust.value = power;
         this.exhaustMaterial.uniforms.uReduced.value = +reduced;
         const damaged = sim.hp / sim.maxHp < .65 || sim.failed;
         this.smokeTrace.update({ x: emitter.x, y: emitter.y, z: emitter.z - 3 }, this.time, damaged);
@@ -345,7 +380,10 @@ export class FlightFX {
         this.vapour.visible = !sled && vapourCount > 0;
         const q = plane.quaternion;
         const origin = this.emitterOrigin.set(emitter.x, emitter.y, 0);
-        const wingX=sled?1.63:sim.plane.span*.46,wingY=sled?-1.2:.8,wingZ=sled?3.42:1.4;
+        const wing = this.mounts?.wing;
+        const wingX = sled ? 1.63 : wing?.x ?? sim.plane.span*.46;
+        const wingY = sled ? -1.2 : wing?.y ?? .8;
+        const wingZ = sled ? 3.42 : wing?.z ?? 1.4;
         const left = this.wingLeft.set(-wingX, wingY, wingZ).applyQuaternion(q).add(origin), right = this.wingRight.set(wingX, wingY, wingZ).applyQuaternion(q).add(origin);
         this.sparks.update(sim.time, left, right, q, localZ, reduced);
         const linkGlow = reduced ? 0 : Math.max(0, 1 - (sim.time - sim.link.finishedAt) / .95);

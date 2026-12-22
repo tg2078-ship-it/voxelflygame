@@ -10,6 +10,7 @@ import { equipmentPath, setAirframeFinish } from '../../app/airrun/airframe-fini
 import { finPaint } from '../../app/airrun/fin-paint';
 import fleet from '../../app/airrun/fleet-manifest.json';
 import { inspectionPoints } from '../../app/airrun/inspection';
+import { flightMounts } from '../../app/airrun/flight-mounts';
 import { PositionLights } from '../../app/airrun/position-lights';
 import { catalog } from './fixtures';
 
@@ -41,6 +42,17 @@ assert(originalPanels>0);
 let levels=0, rigs=0, painted=0;
 for(const plane of AIRCRAFT){
     const meta=catalog.get(plane.model)!;
+    const {wing,jets} = flightMounts(meta);
+    if (!['gyro','coaxial','rescue'].includes(plane.id)) {
+        assert(wing && wing.x > plane.span * .36 && wing.x < plane.span * .52, plane.id);
+        const y = wing.y + (meta.bounds.min[1]+meta.bounds.max[1])/2;
+        assert(y >= meta.bounds.min[1] && y <= meta.bounds.max[1]);
+    }
+    if (plane.jet) {
+        assert(jets && jets.length === (['delta','swept'].includes(plane.id) ? 2 : 1));
+        assert(jets.every(j => j.z > 0 && j.z <= meta.bounds.max[2] && j.r > .1));
+        assert(Math.abs(jets.reduce((sum,j) => sum+j.x,0)) < .001);
+    } else assert.equal(jets, undefined);
     for(const lod of [0,2] as const){
         const kit=equipmentPath(plane.model,lod)!;
         assert.equal(assetUrl(kit,'/voxelflygame/'),'/voxelflygame'+kit);

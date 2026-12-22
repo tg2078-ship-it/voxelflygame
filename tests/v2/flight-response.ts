@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { CHECK_SECONDS, controlCheck } from '../../app/airrun/control-check';
 import { FlightMotion } from '../../app/airrun/flight-motion';
 import { BankExit } from '../../app/airrun/bank-exit';
 import { COURSE_EDITION, AIRCRAFT } from '../../app/airrun/data';
@@ -26,6 +27,17 @@ response.cue('rescue',2,true);
 assert.equal(response.advance(.02,true),.02);
 const reduced = response.sample(.1,2,1,1,1,true,true);
 for (const key of ['pitch','wing','cameraBank','lateral','pull','fov'] as const) assert.equal(reduced[key],0);
+
+const braking = new FlightMotion().sample(.2,.2,0,0,0,false,false,true);
+assert(braking.pull < 0 && braking.fov < 0 && braking.pitch > 0);
+assert.equal(new FlightMotion().sample(.2,.2,0,1,.5,false,true,true).yaw,0);
+const checking = Array.from({length: 600}, (_,i) => controlCheck(i/100,false));
+for (const axis of ['x','y'] as const) {
+    assert.equal(Math.max(...checking.map(p=>p[axis])), 1);
+    assert.equal(Math.min(...checking.map(p=>p[axis])), -1);
+}
+for (const t of [-1,0,CHECK_SECONDS,7]) assert.deepEqual(controlCheck(t,false),{x:0,y:0,spool:0,brake:0});
+assert(controlCheck(2,true).spool < controlCheck(2,false).spool);
 
 for (const delay of [.05,.50,.6,1.59,1.61]) {
     const exit = new BankExit();

@@ -33,8 +33,8 @@ import { cloudField } from './terrain';
 import { connectedPad, flightKey, PadControls } from './pilot-controls';
 import { useAirrun, input, releaseInput } from './state';
 import { FLIGHT_PROFILE, COURSE_EDITION, AIRCRAFT, THEMES, SKINS, WORLD_IMAGE_REVISION, smooth, damp, mix, clamp, hash } from './data';
-import { GRAPHICS, compatibleModelLOD, renderPixelRatio, resolutionFloor, supportedSamples } from './graphics';
-import { inspectionPoints, inspectionFit } from './inspection';
+import { GRAPHICS, compatibleModelLOD, renderPixelRatio, resolutionFloor, safeRenderRatio, supportedSamples } from './graphics';
+import { InspectionOrbit, inspectionPoints, inspectionFit, type InspectionView } from './inspection';
 import { lightAt } from './weather';
 import { skyHorizonColor, sunLightColor } from './atmosphere';
 import { flightFraming } from './flight-framing';
@@ -53,6 +53,7 @@ function previewVisible(element: HTMLElement) {
     }
     return previewIntersects(rect, clip);
 }
+import { controlCheck } from './control-check';
 import { FlightMotion } from './flight-motion';
 import { DEPARTURE, hangarEntryPhase, takeoffDistance, readFlightPose, interpolateFlightPose, presentsFlight, airportVisible, type FlightPose } from './flight-presentation';
 import type { Phase, Settings, ThemeId } from './types';
@@ -117,6 +118,8 @@ export class AirrunRenderer {
     fpsStart = 0;
     fps = 0;
     pixelScale = 1;
+    private surfaceLimit: number;
+    private ratioCeiling = Infinity;
     fpsLowTime = 0;
     frameTimes: number[] = [];
     held = new Set<string>();
@@ -185,7 +188,8 @@ export class AirrunRenderer {
     lastPreviewWork = -Infinity;
     lastRenderMilliseconds = 0;
     silhouette: T.Vector3[] = [];
-    orbit = { yaw: .72, pitch: .25, zoom: 1, yawVelocity: 0, pitchVelocity: 0 };
+    orbit = new InspectionOrbit();
+    private silhouetteCenter = new T.Vector3(0, 1.8, 0);
     dragPoints = new Map<number, {
         x: number;
         y: number;
@@ -212,7 +216,8 @@ export class AirrunRenderer {
         // The composer owns MSAA/SMAA. Multisampling its final full-screen blit
         // again adds cost without improving the rendered scene's edges.
         this.renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false });
-        this.renderer.setPixelRatio(renderPixelRatio(useAirrun.getState().save.settings, window.devicePixelRatio));
+        const gl = this.renderer.getContext();
+        this.surfaceLimit = Math.min(this.renderer.capabilities.maxTextureSize, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
         this.renderer.outputColorSpace = T.SRGBColorSpace;
         this.renderer.toneMapping = T.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = .98;
@@ -380,6 +385,7 @@ export class AirrunRenderer {
             if (!stageAt(e.target) || useAirrun.getState().phase !== 'hangar' || e.pointerType === 'mouse' && e.button !== 0)
                 return;
             e.preventDefault();
+            this.orbit.grab();
             this.dragPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
             (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
             if (this.dragPoints.size === 2) {
@@ -397,7 +403,7 @@ export class AirrunRenderer {
             if (this.dragPoints.size >= 2) {
                 const [a, b] = [...this.dragPoints.values()], distance = Math.hypot(a.x - b.x, a.y - b.y);
                 if (this.pinch > 0)
-                    this.orbit.zoom = clamp(this.orbit.zoom * this.pinch / Math.max(1, distance), .78, 1.22);
+                    this.orbit.pinch(this.pinch / Math.max(1, distance));
                 this.pinch = distance;
             }
             else {
@@ -410,7 +416,7 @@ export class AirrunRenderer {
         const pointerUp = (e: PointerEvent) => { this.dragPoints.delete(e.pointerId); if (e.type === 'pointercancel') this.orbit.yawVelocity = this.orbit.pitchVelocity = 0; if (this.dragPoints.size < 2)
             this.pinch = 0; };
         const wheel = (e: WheelEvent) => { this.previewQuietUntil = performance.now() + 220; if (!stageAt(e.target))
-            return; e.preventDefault(); this.orbit.zoom = clamp(this.orbit.zoom * Math.exp(e.deltaY * .001), .78, 1.22); };
+            return; e.preventDefault(); this.orbit.approach(0, Math.exp(e.deltaY * .001)); };
         window.addEventListener('pointerdown', pointerDown, { passive: false });
         window.addEventListener('pointermove', pointerMove);
         window.addEventListener('pointerup', pointerUp);
@@ -437,6 +443,12 @@ export class AirrunRenderer {
             return;
         this.needsPresentation = true;
         const w = this.renderer.domElement.clientWidth || innerWidth, h = this.renderer.domElement.clientHeight || innerHeight;
+        this.ratioCeiling = safeRenderRatio(w, h, Infinity, this.composer.renderTarget1.samples, this.surfaceLimit ?? 8192);
+        const actual = Math.min(this.pixelScale, this.ratioCeiling);
+        if (actual !== this.renderer.getPixelRatio()) {
+            this.renderer.setPixelRatio(actual);
+            this.composer.setPixelRatio(actual);
+        }
         this.renderer.setSize(w, h, false);
         this.composer.setSize(w, h);
         this.camera.aspect = w / h;
@@ -472,13 +484,8 @@ export class AirrunRenderer {
         }
         this.studio.retainRequests(wanted);
     }
-    setView(view: 'front' | 'side' | 'rear' | 'top' | 'reset') {
-        this.orbit.yaw = view === 'side' ? Math.PI / 2 : view === 'rear' ? Math.PI : view === 'front' ? 0 : .72;
-        this.orbit.pitch = view === 'top' ? .60 : .25;
-        this.orbit.zoom = 1;
-        this.orbit.yawVelocity = this.orbit.pitchVelocity = 0;
-    }
-    zoom(amount: number) { this.orbit.zoom = clamp(this.orbit.zoom + amount, .78, 1.22); }
+    setView(view: InspectionView) { this.orbit.select(view); }
+    zoom(amount: number) { this.orbit.approach(amount); }
     selectPlane(id: string, force = false): Promise<void> {
         const s=useAirrun.getState();
         const compact=!!this.sim && s.phase!=='hangar' && s.save.settings.quality==='balanced';
@@ -527,6 +534,9 @@ export class AirrunRenderer {
             this.planeRoot.add(instance.root);
             parkAircraft(instance);
             this.silhouette = inspectionPoints(instance.root);
+            this.silhouetteCenter = new T.Box3().setFromPoints(this.silhouette).getCenter(new T.Vector3());
+            this.lobbyFit = null;
+            if (useAirrun.getState().phase === 'hangar') this.orbit.enter();
             this.lamps=new PositionLights(instance.model,instance.meta,this.silhouette);
             this.insignia = new ChapterInsignia(instance);
             this.lastSkin = '';
@@ -754,8 +764,6 @@ export class AirrunRenderer {
         }
         this.lastCloud = -1;
         this.pixelScale = renderPixelRatio(s, devicePixelRatio);
-        this.renderer.setPixelRatio(this.pixelScale);
-        this.composer.setPixelRatio(this.pixelScale);
         this.resize();
         this.fpsLowTime = this.fpsGoodTime = 0;
     }
@@ -838,6 +846,7 @@ export class AirrunRenderer {
         if (s.runId && s.runId !== this.lastRun && s.phase === 'preflight')
             this.newRun();
         if (s.phase !== this.lastPhase) {
+            if (s.phase !== 'hangar' && s.controlCheckAt !== undefined) useAirrun.setState({ controlCheckAt: undefined });
             if (s.phase === 'paused') this.meter?.suspend();
             else if (s.phase !== 'flying') this.meter?.reset();
             if (s.phase !== 'paused') this.restorePhoto();
@@ -960,6 +969,7 @@ export class AirrunRenderer {
         if(this.sleigh) this.sleigh.root.visible=showSleigh;
         if (this.airport) {
             this.airport.root.visible = !(running && sim?.config.mailRoute) && airportVisible(s.phase, this.streamResume, sim?.z ?? 0, s.pausedPhase);
+            this.airport.detail.coast.mesh.visible = !running && !takingOff;
             this.airport.root.position.z = running && sim ? (pose?.z ?? sim.z) : 0;
         }
         if (this.world) {
@@ -1012,9 +1022,9 @@ export class AirrunRenderer {
                 // Give each door pose a frame, even when the first shader compilation stalls.
                 const elapsed = Math.min(.30, Math.max(0, (ms - this.entryFrameAt) / 1000));
                 this.entryFrameAt = ms;
-                this.airport.update(elapsed);
+                this.airport.update(elapsed, s.save.settings.reducedMotion);
                 if (this.airport.entryProgress >= 1 || s.save.settings.reducedMotion) s.openHangar();
-            } else this.airport?.update(s.phase === 'paused' ? 0 : dt);
+            } else this.airport?.update(s.phase === 'paused' ? 0 : dt, s.save.settings.reducedMotion);
             if (s.phase !== 'paused')
                 this.hangarCamera(dt, s.phase);
             this.livery();
@@ -1032,9 +1042,11 @@ export class AirrunRenderer {
             const controls = pad.mix(input, s.save.settings.invertPitch);
             this.gearRetraction = damp(this.gearRetraction, running || takingOff && this.takeoffTime > 2.7 ? 1 : 0, 1.8, poseTime);
             this.brakeDeflection = damp(this.brakeDeflection, running && controls.brake && !controls.boost ? 1 : 0, 8, poseTime);
+            const check = s.phase === 'hangar' && s.controlCheckAt !== undefined
+                ? controlCheck((ms - s.controlCheckAt) * .001, s.save.settings.reducedMotion) : undefined;
             poseAircraft(this.plane, poseTime * (live ? sim?.effects.has('slow') ? .65 : 1 : .45),
-                running ? this.surfaceX : 0, running ? this.surfaceY : 0, !running && !takingOff,
-                this.gearRetraction, this.brakeDeflection, sim?.boost ?? 0);
+                running ? this.surfaceX : check?.x ?? 0, running ? this.surfaceY : check?.y ?? 0, !running && !takingOff,
+                this.gearRetraction, check?.brake ?? this.brakeDeflection, sim?.boost ?? 0, check?.spool);
         }
         const maintenanceAge = (performance.now() - s.maintenanceAt) / 1000;
         if (this.plane)
@@ -1098,22 +1110,16 @@ export class AirrunRenderer {
             this.camera.updateProjectionMatrix();
             return;
         }
-        if (!this.dragPoints.size && !useAirrun.getState().save.settings.reducedMotion) {
-            this.orbit.yaw += this.orbit.yawVelocity * dt;
-            this.orbit.pitch = clamp(this.orbit.pitch + this.orbit.pitchVelocity * dt, .1, .6);
-        }
-        this.orbit.yawVelocity = damp(this.orbit.yawVelocity, 0, 9, dt);
-        this.orbit.pitchVelocity = damp(this.orbit.pitchVelocity, 0, 9, dt);
+        const zoom = this.orbit.advance(dt, this.dragPoints.size > 0, useAirrun.getState().save.settings.reducedMotion);
         const width = this.renderer.domElement.clientWidth, height = this.renderer.domElement.clientHeight;
         // Thousands of silhouette points need refitting only after the camera,
         // aircraft or viewport changes, not on every idle animation frame.
         const fitKey = [this.planeId, this.silhouette.length, width, height, rect.width, rect.height,
-            this.orbit.yaw.toFixed(5), this.orbit.pitch.toFixed(5), this.orbit.zoom, baseY].join(':');
-        const firstView = !this.lobbyFit;
+            this.orbit.yaw.toFixed(5), this.orbit.pitch.toFixed(5), zoom, baseY].join(':');
         if (!this.lobbyFit || this.lobbyFit.key !== fitKey) {
-            const center = this.silhouette.length ? new T.Box3().setFromPoints(this.silhouette).getCenter(new T.Vector3()) : new T.Vector3(0, 1.8, 0);
+            const center = this.silhouetteCenter;
             const direction = new T.Vector3(Math.sin(this.orbit.yaw) * Math.cos(this.orbit.pitch), Math.sin(this.orbit.pitch), -Math.cos(this.orbit.yaw) * Math.cos(this.orbit.pitch));
-            this.lobbyFit = { key: fitKey, fit: inspectionFit(this.silhouette, center, direction, width / height, rect.height / height * .80, rect.width / width * .88, baseY, this.orbit.zoom) };
+            this.lobbyFit = { key: fitKey, fit: inspectionFit(this.silhouette, center, direction, width / height, rect.height / height * .80, rect.width / width * .88, baseY, zoom) };
         }
         const { target, center: worldCenter, fov } = this.lobbyFit.fit;
         const progress = phase === 'opening' ? this.airport?.entryProgress ?? 1 : 1;
@@ -1127,9 +1133,9 @@ export class AirrunRenderer {
             this.camera.lookAt(focus);
             this.camera.fov = mix(54,fov,settle);
         } else {
-            this.camera.position.lerp(target, firstView ? 1 : 1 - Math.exp(-dt * 7));
+            this.camera.position.copy(target);
             this.camera.lookAt(worldCenter);
-            this.camera.fov = firstView ? fov : damp(this.camera.fov, fov, 5, dt);
+            this.camera.fov = fov;
         }
         this.camera.updateProjectionMatrix();
     }
@@ -1140,10 +1146,10 @@ export class AirrunRenderer {
         const axes=(this.pad??=new PadControls()).mix(input,sim.config.settings.invertPitch);
         const manual = !sim.eRemaining && phase === 'flying';
         const motion = (this.response ??= new FlightMotion()).sample(phase === 'paused' || this.response.holding ? 0 : dt,
-            sim.time, pose.roll, manual ? axes.x : 0, manual ? axes.y : 0, sim.boosting, reduced);
+            sim.time, pose.roll, manual ? axes.x : 0, manual ? axes.y : 0, sim.boosting, reduced, manual && axes.brake && !axes.boost);
         this.surfaceX = motion.aileron;
         this.surfaceY = motion.elevator;
-        this.planeRoot.rotation.set(pose.pitch + pose.trickPitch + motion.pitch, pose.yaw + pose.trickYaw,
+        this.planeRoot.rotation.set(pose.pitch + pose.trickPitch + motion.pitch, pose.yaw + pose.trickYaw + motion.yaw,
             pose.roll + pose.trickRoll + motion.wing, 'YXZ');
         const frame = flightFraming(sim.plane.span, sim.plane.length);
         const portrait = this.camera.aspect < .86;
@@ -1155,6 +1161,7 @@ export class AirrunRenderer {
             look.y-=1.35;
         }
         offset.x += motion.lateral;
+        offset.y += motion.lift;
         offset.z += motion.pull;
         if (sim.eRemaining > 0 && !reduced) {
             const t = sim.eTime;
@@ -1307,20 +1314,16 @@ export class AirrunRenderer {
             this.frames = 0;
             if (settings.adaptiveResolution && flying) {
                 this.fpsLowTime = this.fps < targetFPS * .78 ? this.fpsLowTime + 1 : Math.max(0, this.fpsLowTime - 1);
-                const floor = resolutionFloor(settings, devicePixelRatio);
-                if (this.fpsLowTime >= 3 && this.pixelScale > floor) {
-                    this.pixelScale = Math.max(floor, this.pixelScale - .12);
-                    this.renderer.setPixelRatio(this.pixelScale);
-                    this.composer.setPixelRatio(this.pixelScale);
+                const max = Math.min(renderPixelRatio(settings, devicePixelRatio), this.ratioCeiling ?? Infinity);
+                const floor = Math.min(max * .8, resolutionFloor(settings, devicePixelRatio));
+                if (this.fpsLowTime >= 3 && Math.min(max, this.pixelScale) > floor) {
+                    this.pixelScale = Math.max(floor, Math.min(max, this.pixelScale) - .12);
                     this.resize();
                     this.fpsLowTime = 0;
                 }
                 this.fpsGoodTime = this.fps > targetFPS * .93 ? this.fpsGoodTime + 1 : 0;
-                const max = renderPixelRatio(settings, devicePixelRatio);
                 if (this.fpsGoodTime >= 12 && this.pixelScale < max) {
                     this.pixelScale = Math.min(max, this.pixelScale + .08);
-                    this.renderer.setPixelRatio(this.pixelScale);
-                    this.composer.setPixelRatio(this.pixelScale);
                     this.resize();
                     this.fpsGoodTime = 0;
                 }
