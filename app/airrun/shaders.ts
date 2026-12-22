@@ -14,7 +14,7 @@ export function createSky() {
             uniform vec3 uSky,uSun;
             float hash(vec3 p){return fract(sin(dot(p,vec3(13.9898,78.233,45.164)))*43758.5453);}
             void main(){
-                vec3 d=normalize(vDirection);float h=max(0.,d.y);
+                vec3 d=normalize(vDirection);float h=clamp(d.y,0.,1.);
                 vec3 golden=mix(${glslColor(ATMOSPHERE.sunset)},${glslColor(ATMOSPHERE.dawn)},uDawn);
                 vec3 horizon=mix(${glslColor(ATMOSPHERE.horizon)},golden,uWarm*.84);
                 horizon=mix(horizon,${glslColor(ATMOSPHERE.overcast)},uCloud*.48);
@@ -116,7 +116,7 @@ export function createWater() {
                 float dy=cos(w1)*.13*.034-cos(w2)*.065*.061+cos(w3)*(.012+uRain*.015)*.21;
                 vec3 normal=normalize(vec3(-dx*5.5,1.,dy*5.5));
                 vec3 eye=normalize(uCamera-vWorld),sun=normalize(uSun);
-                float fres=pow(1.-max(0.,eye.y),4.);
+                float fres=pow(1.-clamp(eye.y,0.,1.),4.);
                 vec3 reflected=mix(vec3(.12,.32,.51),uFog,.52);
                 col=mix(col,reflected,fres*.37);
                 float reflection=max(0.,dot(reflect(-sun,normal),eye));
@@ -164,27 +164,61 @@ export function createWater() {
     return { mesh, uniforms, material };
 }
 
+// A non-finite half-float can otherwise propagate through every horizontal
+// and vertical bloom mip. Reject it *before* filtering, even when its blend
+// weight would be zero (NaN * 0 is still NaN). Keep real highlights in HDR.
+const hdrSample = `
+    bool invalidLight(vec3 c) { return any(isnan(c)) || any(isinf(c)); }
+    vec3 boundedLight(vec3 c) { return clamp(c, vec3(0.), vec3(32.)); }
+`;
+
+export const BloomPrefilter = `
+    uniform sampler2D tDiffuse;
+    uniform float luminosityThreshold, smoothWidth;
+    varying vec2 vUv;
+    ${hdrSample}
+    void main() {
+        vec3 light = texture2D(tDiffuse, vUv).rgb;
+        if (invalidLight(light)) { gl_FragColor = vec4(0.); return; }
+        light = boundedLight(light);
+        float weight = smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, luminance(light));
+        gl_FragColor = vec4(light * weight, weight);
+    }`;
+
 export const GradeShader = {
     uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uSpeed: { value: 0 }, uBoost: { value: 0 }, uDamage: { value: 0 }, uE: { value: 0 }, uReduced: { value: 0 }, uRain: { value: 0 } },
     vertexShader: `varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `
         varying vec2 vUv;uniform sampler2D tDiffuse;
         uniform float uTime,uSpeed,uDamage,uE,uReduced,uRain,uBoost;
+        ${hdrSample}
+        vec3 sceneColor(vec2 coord) {
+            vec3 c = texture2D(tDiffuse,coord).rgb;
+            // The unblurred source is still in the composer. Repair isolated
+            // invalid samples locally, including the balanced path without bloom.
+            if (invalidLight(c)) {
+                vec2 stepUV = 3. / vec2(textureSize(tDiffuse,0));
+                c = textureLod(tDiffuse,coord + vec2(stepUV.x,0.),0.).rgb;
+                if (invalidLight(c)) c = textureLod(tDiffuse,coord - vec2(0.,stepUV.y),0.).rgb;
+                if (invalidLight(c)) return vec3(.12);
+            }
+            return boundedLight(c);
+        }
         void main(){
             vec2 p=vUv-.5;float r=length(p),motion=1.-uReduced;
             float drive=max(uE,uBoost*.72);
             float aberr=drive*.00032*motion;
-            vec3 c=texture2D(tDiffuse,vUv).rgb;
+            vec3 c=sceneColor(vUv);
             if(aberr>0.) {
-                c.r=texture2D(tDiffuse,vUv+p*aberr).r;
-                c.b=texture2D(tDiffuse,vUv-p*aberr).b;
+                c.r=sceneColor(vUv+p*aberr).r;
+                c.b=sceneColor(vUv-p*aberr).b;
             }
             #ifdef AIRRUN_COMPOSITE
                 vec2 texel=.68/vec2(textureSize(tDiffuse,0));
-                vec3 n=texture2D(tDiffuse,vUv+vec2(0.,texel.y)).rgb;
-                vec3 s=texture2D(tDiffuse,vUv-vec2(0.,texel.y)).rgb;
-                vec3 e=texture2D(tDiffuse,vUv+vec2(texel.x,0.)).rgb;
-                vec3 w=texture2D(tDiffuse,vUv-vec2(texel.x,0.)).rgb;
+                vec3 n=sceneColor(vUv+vec2(0.,texel.y));
+                vec3 s=sceneColor(vUv-vec2(0.,texel.y));
+                vec3 e=sceneColor(vUv+vec2(texel.x,0.));
+                vec3 w=sceneColor(vUv-vec2(texel.x,0.));
                 const vec3 weight=vec3(.2126,.7152,.0722);
                 float h=abs(dot(n-s,weight)),v=abs(dot(e-w,weight));
                 // Smooth diagonal stairsteps along their edge. Preserve fine
@@ -200,7 +234,7 @@ export const GradeShader = {
             c*=mix(.91,1.,vignette);
             c=mix(c,vec3(.75,.065,.03),uDamage*(1.-vignette)*.28*(1.-uReduced*.85));
             c+=vec3(.012,.075,.145)*drive*(1.-vignette);
-            float streak=pow(max(0.,sin(atan(p.y,p.x)*56.+uTime*9.)),42.)*smoothstep(.33,.68,r)*uBoost*motion;
+            float streak=pow(max(0.,sin(atan(p.y,p.x==0. ? 1.e-7 : p.x)*56.+uTime*9.)),42.)*smoothstep(.33,.68,r)*uBoost*motion;
             c+=vec3(.023,.10,.21)*streak;
             gl_FragColor=vec4(max(c,vec3(0.)),1.);
             #ifdef AIRRUN_COMPOSITE

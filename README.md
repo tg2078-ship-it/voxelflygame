@@ -1,4 +1,4 @@
-# VOXEL AIRRUN 21.1.0
+# VOXEL AIRRUN 21.1.1
 
 [GitHub Pages에 공개된 버전](https://tg2078-ship-it.github.io/voxelflygame/) · [21.0 화면과 검증 기록](docs/validation/atelier21.ko.md)
 

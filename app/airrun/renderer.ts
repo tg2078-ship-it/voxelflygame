@@ -28,7 +28,7 @@ import { GameAudio } from './audio';
 import { obstacleContact } from './collision';
 import { FlightSimulation } from './simulation';
 import { TrickPlanner } from './trick-planner';
-import { createSky, createWater, GradeShader } from './shaders';
+import { BloomPrefilter, createSky, createWater, GradeShader } from './shaders';
 import { cloudField } from './terrain';
 import { connectedPad, flightKey, PadControls } from './pilot-controls';
 import { useAirrun, input, releaseInput } from './state';
@@ -247,10 +247,15 @@ export class AirrunRenderer {
         this.composer = new EffectComposer(this.renderer);
         this.composer.addPass(new RenderPass(this.scene, this.camera));
         this.ao = new GTAOPass(this.scene, this.camera, 512, 512);
+        // Degenerate normals and grazing angles can leave GTAO's acos/sqrt
+        // domain on some GPUs. Invalid occlusion means no shadow, not black.
+        this.ao.gtaoMaterial.defines.FRAGMENT_OUTPUT = 'vec4(vec3(isnan(ao) || isinf(ao) ? 1. : ao), 1.)';
+        this.ao.pdMaterial.defines.FRAGMENT_OUTPUT = 'vec4(any(isnan(denoised)) || any(isinf(denoised)) ? vec3(1.) : denoised, 1.)';
         this.ao.output = GTAOPass.OUTPUT.Default;
         this.ao.blendIntensity = .38;
         this.composer.addPass(this.ao);
         this.bloom = new UnrealBloomPass(new T.Vector2(640, 360), .10, .30, 2.4);
+        this.bloom.materialHighPassFilter.fragmentShader = BloomPrefilter;
         this.composer.addPass(this.bloom);
         this.grade = new ShaderPass(GradeShader);
         this.composer.addPass(this.grade);
