@@ -9,7 +9,7 @@ import { catalog, createSim } from './fixtures';
 const seed = 713;
 let total = 0, adjacent = 0;
 for (const { id } of THEMES) {
-    const sim = createSim({ seed, practice: { theme: id, variant: 0 } });
+    const sim = createSim({ seed, practice: { theme: id, variant: 0, night: false, weather: 'clear', plane: 'skyhawk', level: 1 } });
     sim.generate(9000);
     const reach = AIRSPACE.halfWidth + sim.plane.span / 2;
     const line: string[] = [];
