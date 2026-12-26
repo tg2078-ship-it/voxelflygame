@@ -1,3 +1,4 @@
+import type { AircraftSweep } from './aircraft-sweep';
 import { clamp, rng } from './data';
 import type { Beacon } from './ascent';
 import type { Vec } from './types';
@@ -66,7 +67,14 @@ export function wallX(wall:Solid,time:number) {
 }
 // Slab intersection in the moving block's reference frame. This also catches
 // grazing a corner between frames without a diagonally oversized hit box.
-export function strikes(wall:Solid,from:Vec,to:Vec,time:number,dt:number,wing:number) {
+export function strikes(wall:Solid,from:Vec,to:Vec,time:number,dt:number,wing:number | AircraftSweep) {
+    if (typeof wing !== 'number') {
+        const x = wallX(wall, time);
+        return wing.crossesBox(from, to, {
+            min: { x: x - wall.w/2, y: wall.y - wall.h/2, z: wall.z - wall.d/2 },
+            max: { x: x + wall.w/2, y: wall.y + wall.h/2, z: wall.z + wall.d/2 },
+        }, x - wallX(wall, time - dt));
+    }
     if (from.z>wall.z+wall.d/2 || to.z<wall.z-wall.d/2) return false;
     let enter=0, exit=1;
     function axis(a:number,b:number,extent:number){

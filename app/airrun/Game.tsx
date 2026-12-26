@@ -41,7 +41,7 @@ const effectLabels: Record<string, [
 ]> = { shield: ['보호막', 'SHIELD'], multiplier: ['점수 ×2', 'SCORE ×2'], slow: ['슬로우', 'SLOW TIME'], turbo: ['터보', 'TURBO'], repair: ['수리', 'REPAIR'] };
 function Logo({ small = false }: {
     small?: boolean;
-}) { return <div className={'brand ' + (small ? 'small' : '')}><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 29 16 10 20 17 24 10 35 29 20 24Z" fill="currentColor"/><path d="m20 6 3 19-3 9-3-9Z" fill="currentColor"/></svg><div><strong>AIRRUN<span>™</span></strong>{!small && <p>EXPEDITION / FLIGHT OPERATIONS</p>}</div></div>; }
+}) { return <div className={'brand ' + (small ? 'small' : '')}><svg viewBox="0 0 52 40" aria-hidden="true" className="airrun-emblem"><path fill="currentColor" d="M1 11h24l-5 5H6zm7 8h9l-5 5zm4 13L39 5h11L39 34l-6-5 5-13-17 17z"/><path fill="#f6f3e8" d="m26 30 6-6-1 9z"/></svg><div><strong>AIRRUN<span>™</span></strong>{!small && <p>EXPEDITION / FLIGHT OPERATIONS</p>}</div></div>; }
 function Progress({ value, target }: {
     value: number;
     target: number;

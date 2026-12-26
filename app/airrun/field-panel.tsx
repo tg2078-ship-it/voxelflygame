@@ -44,7 +44,7 @@ export function FieldReadout({hud, ko}: {hud:HUD; ko:boolean}) {
                     ? p.climb>0 ? [ArrowUp,'상승','Climb'] as const : [ArrowDown,'하강','Descend'] as const
                     : Math.abs(p.side)<4 ? [CircleDot,'직진','Ahead'] as const
                     : p.side<0 ? [ArrowUpLeft,'좌선회','Left'] as const : [ArrowUpRight,'우선회','Right'] as const;
-                return <li key={i}><Icon size={14} aria-hidden="true"/>{ko?label:en}</li>;
+                return <li key={i + en}><Icon size={14} aria-hidden="true"/>{ko?label:en}</li>;
             })}
         </ol>}
     </div>;

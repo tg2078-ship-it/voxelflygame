@@ -1,3 +1,4 @@
+import { gateHold } from './turn-clearance';
 import { AIRSPACE } from './graphics';
 import { FLIGHT } from './tuning';
 import { targetSpeed, clamp, damp, mix, smooth } from './data';
@@ -36,9 +37,12 @@ export function routePosition(routes: RoutePoint[], z: number, start: Vec): {
     x: number;
     y: number;
 } {
-    const knots = [{ ...start, z: start.z - 1 }, ...routes.filter(r => r.z > start.z - 60).flatMap(r => [
-            { x: r.x, y: r.y, z: r.z - 60 }, { x: r.x, y: r.y, z: r.z + 60 }
-        ])].sort((a, b) => a.z - b.z);
+    const knots = [{ ...start, z: start.z - 1 }, ...routes.flatMap((r, i) => {
+        if (r.z <= start.z - 60) return [];
+        const approach = i > 0 ? gateHold(routes[i - 1], r) : 60;
+        const exit = routes[i + 1] ? gateHold(r, routes[i + 1]) : 60;
+        return [{ x: r.x, y: r.y, z: r.z - approach }, { x: r.x, y: r.y, z: r.z + exit }];
+    })].sort((a, b) => a.z - b.z);
     for (let i = 1; i < knots.length; i++)
         if (z <= knots[i].z) {
             const a = knots[i - 1], b = knots[i];

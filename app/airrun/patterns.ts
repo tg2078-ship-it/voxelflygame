@@ -1,3 +1,4 @@
+import { gateHold } from './turn-clearance';
 import { courseGeography } from './course-geography';
 import { districtLayout, regionalSites } from './district-layout';
 import { featureAt } from './field-course';
@@ -186,7 +187,32 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         placed.group = group;
         return placed;
     };
+    // Rank only local silhouettes. A recently used model costs more than a
+    // distant echo. Keep alternatives in the list for lots with tight bounds.
+    const variety = (models: readonly (string | undefined)[], z: number, salt: number) => {
+        const scores = new Map<string, number>();
+        for (const id of models) {
+            if (id && !scores.has(id) && catalog.byId.has(id))
+                scores.set(id, hash(seed + z * 13 + salt * 37 + scores.size * 853));
+        }
+        for (const item of placements) {
+            const old = scores.get(item.model);
+            if (old === undefined) continue;
+            const distance = Math.abs(item.z - z);
+            scores.set(item.model, old + .16 + Math.max(0, 1 - distance / 240) ** 2 * 6);
+        }
+        return Array.from(scores.keys()).sort((a, b) => scores.get(a)! - scores.get(b)!);
+    };
+    const silhouettes = [...(terrain?.edges ?? []), family.spire, family.wall];
     const hero = (model: string, x: number, z: number, width: number, height: number, depth: number, role: string, yaw = 0) => {
+        if (terrain && ['course flank', 'outer flank', 'wall', 'spire'].includes(role)) {
+            const deck = variety([model, ...silhouettes], z, serial);
+            // Preserve sufficient vertical relief in narrow frontage slots.
+            model = deck.find(id => {
+                const [w, h, d] = catalog.byId.get(id)!.bounds.size;
+                return h * Math.min(width / w, depth / d) >= Math.min(28, height * .55);
+            }) ?? model;
+        }
         const m = catalog.byId.get(model)!;
         const scale = Math.min(width / m.bounds.size[0], height / m.bounds.size[1], depth / m.bounds.size[2]);
         return rooted(model, x, z, scale, role, yaw);
@@ -195,7 +221,7 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         const model = family.mover, m = catalog.byId.get(model)!;
         const flying = /drone|bird|blimp/.test(model), boat = isWatercraft(model);
         if (flying) {
-            const scale = /drone/.test(model) ? 1.5 : 1;
+            const scale = Math.max(/drone/.test(model) ? 1.5 : 1, 8 / Math.max(...m.bounds.size));
             put(model, x, y, z, scale, scale, scale, 'moving', 0, true, { axis: 'x', amplitude: 7, frequency: .28, phase });
         }
         else if (boat) {
@@ -203,10 +229,9 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
             put(model, -24, WATER_LEVEL, z, 1.2, 1.2, 1.2, 'moving', 0, false, { axis: 'z', amplitude: 22, frequency: .18, phase });
         }
         else {
-            const placed = rooted(model, x, z, 1.15, 'moving');
+            const placed = rooted(model, x, z, Math.max(1.15, 8 / Math.max(...m.bounds.size)), 'moving');
             if (/tractor|snowcat/.test(model)) placed.move = { axis: 'z', amplitude: 15, frequency: .22, phase };
             // Windmills, turbines and cable cars play their authored pivot animations in place.
-            void m;
         }
     };
     // On technical routes, put an occasional visible divider on the outside
@@ -319,11 +344,12 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
             const light = family.small, meta = catalog.byId.get(light)!, flying = /drone|bird/.test(light);
             if (flying) {
                 const m = meta.motionBounds ?? meta.bounds;
-                const reach = Math.max(Math.abs(m.min[0]), Math.abs(m.max[0])) * 1.05 + 4 + span * .34 + 2;
-                put(light, x - Math.sign(x || 1) * reach, riskY + 2, z + 52, 1.05, 1.05, 1.05, 'light hazard', 0, true, { axis: 'x', amplitude: 4, frequency: .6, phase: rand() * 6 });
+                const scale = Math.max(1.05, 8 / Math.max(...meta.bounds.size));
+                const reach = Math.max(Math.abs(m.min[0]), Math.abs(m.max[0])) * scale + 4 + span * .5 + 2;
+                put(light, x - Math.sign(x || 1) * reach, riskY + 2, z + 52, scale, scale, scale, 'light hazard', 0, true, { axis: 'x', amplitude: 4, frequency: .6, phase: rand() * 6 });
             }
             else {
-                const scale = Math.min(6 / meta.bounds.size[0], 14 / meta.bounds.size[1]);
+                const scale = Math.min(9 / meta.bounds.size[0], 16 / meta.bounds.size[1]);
                 const planted = rooted(light, -x, z + 55, scale, 'light hazard', 0, false); planted.small = true;
             }
         }
@@ -372,10 +398,15 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
     // The route is authored first. District plots and their moving traffic must leave its swept envelope open.
     district = true;
     const knots = [{ x: from.x, y: from.y, z: start }, ...route.flatMap((r, index) => {
-        const approach = Math.min(60, (r.z - (route[index - 1]?.z ?? start)) * .32);
-        const exit = Math.min(60, ((route[index + 1]?.z ?? start + length) - r.z) * .32);
+        const approach = gateHold(route[index - 1] ?? { ...from, z: start }, r);
+        const exit = gateHold(r, route[index + 1] ?? { ...r, z: start + length });
         return [{ x: r.x, y: r.y, z: r.z - approach }, { x: r.x, y: r.y, z: r.z + exit }];
     }), { x: route.at(-1)!.x, y: route.at(-1)!.y, z: start + length }];
+    // Leave a straight approach for a pilot finishing a turn later than the
+    // guide. Check both polylines, including the hand-off at a sector seam.
+    const lateLine = [knots[0], ...route.flatMap(r => [
+        { x: r.x, y: r.y, z: r.z - 60 }, { x: r.x, y: r.y, z: r.z + 60 },
+    ])];
     const corridorClear = (placement: Placement) => {
         const meta = catalog.byId.get(placement.model)!, m = { bounds: meta.motionBounds ?? meta.bounds };
         const box = transformBox(m.bounds.min.map((v, i) => (v + m.bounds.max[i]) / 2), m.bounds.size,
@@ -384,7 +415,12 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
             box.min[placement.move.axis] -= placement.move.amplitude;
             box.max[placement.move.axis] += placement.move.amplitude;
         }
-        return knots.slice(1).every((to, i) => !sweepAABB(knots[i], to, box, { x: span * .34 + (placement.role === 'course divider' ? 6 : 2.4), y: 5.5, z: 12 }));
+        const clearance = { x: Math.max(span * .5 + .8, span * .34 + (placement.role === 'course divider' ? 6 : 2.4)), y: 5.5, z: 12 };
+        for (const line of [knots, lateLine]) for (let i = 1; i < line.length; i++) {
+            if (line[i].z + clearance.z < box.min.z || line[i - 1].z - clearance.z > box.max.z) continue;
+            if (sweepAABB(line[i - 1], line[i], box, clearance)) return false;
+        }
+        return true;
     };
     // Decorative slalom flanks must leave the entire bend open, including the
     // space after a route marker where the pilot starts changing direction.
@@ -408,6 +444,10 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         options: { move?: Placement['move']; base?: number; collision?: boolean } = {}) => {
         const meta = catalog.byId.get(model);
         if (!meta) return undefined;
+        // Scale props before rooting and occupancy checks, including rotated
+        // furnishings. Width-limited landmarks and bridge openings stay fixed.
+        if (role === 'moving' || role === 'village square' || role === 'furnishing' || role === 'quay cargo')
+            scale = Math.max(scale, 8.5 / Math.max(...meta.bounds.size));
         if (terrain && signature.test(model) && placements.some(other =>
             other.model === model && Math.abs(other.z-z)<185)) return undefined;
         const begin = placements.length;
@@ -431,9 +471,9 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         // Sample the wing envelope along each leg, including the transition
         // between two districts. A roof far below the pilot does not count
         // towards the density target. Reserve these lots before small props.
-        const edges = terrain.edges;
+        const edges = [...terrain.edges, ...place.working, ...place.buildings];
         const gap = terrain.hard ? 82 : p.generation?.pressure?.rhythm === 'rest' ? 134 : 108;
-        const margin = span * .34 + (terrain.hard ? 3.8 : 5.2);
+        const margin = Math.max(span * .5 + 1.6, span * .34 + (terrain.hard ? 3.8 : 5.2));
         const startClear = serial === 1 ? start + FIELD.approach.introClear : start + 24;
         const at = (z: number) => {
             const next = knots.findIndex(k => k.z >= z);
@@ -444,10 +484,9 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         };
         let last = '';
         const raise = (z:number, sign:number, tall:boolean, salt:number) => {
-            const first = Math.floor(hash(salt+43)*edges.length);
-            for (let n=0;n<edges.length;n++) {
-                const id = edges[(first+n)%edges.length];
-                if (id === last && n+1 < edges.length) continue;
+            const ranked = variety(edges, z, salt);
+            for (const [n, id] of ranked.entries()) {
+                if (id === last && n+1 < ranked.length) continue;
                 const m = catalog.byId.get(id);
                 if (!m) continue;
                 const box = m.motionBounds ?? m.bounds;
@@ -509,7 +548,7 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         river: 'rocky_ridge', landmark: 'rocky_ridge', aurora: 'jagged_ice_spire',
         volcano: 'sea_stacks', waterfall: 'waterfall_cliff',
     };
-    const shoulderDeck = [pillarModels[k], family.wall, family.spire];
+    const shoulderDeck = [pillarModels[k], ...silhouettes];
     // Give a pronounced turn a recognisable inside edge. Wide, low objects
     // alone can be overflown indefinitely at cruise altitude.
     const technical = p.generation?.difficulty==='standard' || p.generation?.difficulty==='expert';
@@ -542,7 +581,7 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
             // Keep inhabited capes to one lighthouse per district.
             const roll = hash(seed + point.z * .37 + side * 311);
             if (side * point.x < 0 && roll < .35) continue;
-            const id = shoulderDeck[Math.floor(roll * shoulderDeck.length)];
+            const id = variety(shoulderDeck, point.z, side)[0];
             const pillar = catalog.byId.get(id === 'lighthouse' ? pillarModels[k] : id);
             if (!pillar) continue;
             const scale = Math.min((34 + pressure * 10 + roll * 14) / pillar.bounds.size[1], 58 / pillar.bounds.size[0], 44 / pillar.bounds.size[2]);
@@ -566,7 +605,9 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
             const begin=prev; prev=gate;
             if (gate.role==='orientation' || gate.z-begin.z<spec.minLeg) continue;
             const noise=hash(seed+serial*941+index*709);
-            const stations=hard || (technical && noise<spec.secondChance) ? [.31,.72] : [.53];
+            const skew = hash(seed + index * 179 + serial * 653);
+            const stations=hard || (technical && noise<spec.secondChance)
+                ? [.21 + skew * .2, .62 + hash(gate.z + seed) * .2] : [.35 + skew * .33];
             for (const [j,station] of stations.entries()) {
                 const t=station+(noise-.5)*.12, z=mix(begin.z,gate.z,t);
                 const u=clamp((z-begin.z-60)/Math.max(1,gate.z-begin.z-120),0,1);
@@ -575,11 +616,11 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
                 const flankModels = k === 'waterfall'
                     ? [family.spire, 'lookout_tower', 'pine_tree_single', 'rocky_ridge']
                     : [family.spire, pillarModels[k], family.wall];
-                const deck = below ? [family.roof, place.working[0], family.wall] : flankModels;
+                const deck = variety(below ? [family.roof, ...place.working, ...place.buildings, family.wall] : [...flankModels, ...silhouettes], z, index + j);
                 const firstSide=Math.abs(cx)>spec.sideBias ? (cx>0?-1:1) : (hash(seed+z*.47)>.5?1:-1);
                 for (let attempt=0;attempt<spec.trials;attempt++) {
                     const side=attempt===1?-firstSide:firstSide;
-                    const model=deck[(index+j+attempt)%deck.length], meta=catalog.byId.get(model);
+                    const model=deck[attempt % deck.length], meta=catalog.byId.get(model);
                     if (!meta) continue;
                     const size = meta.bounds.size;
                     const flank = cx + side * (span * .34 + margin + attempt);
@@ -671,8 +712,9 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         const frontage = 25.5 + rand() * 4;
         const count = (city || layout === 1 ? 3 : 2) + Math.floor(rand() * 3);
         for (let n = 0; n < count; n++) {
-            const model = place.buildings[Math.floor(rand() * place.buildings.length)];
+            const lot = rand();
             const z = Math.min(start + length - 24, centre + (layout === 1 ? Math.floor(n / 2) * 32 : n * (19 + rand() * 19)));
+            const model = variety(place.buildings, z, lot)[0];
             const x = side * (frontage + (layout === 1 ? (n % 2) * 8 : layout === 3 ? n * 2 : rand() * 9));
             placeBuilding(model, x, z, 14 + rand() * 7, 20 + rand() * 11, city ? 40 + rand() * 24 : 21 + rand() * 13, 'district', (side < 0 ? Math.PI : 0) + (rand() - .5) * .16);
         }
@@ -710,7 +752,7 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
         for (let i = 0; homes < 12 && i < 96; i++) {
             const side = coastal || rand() > .5 ? 1 : -1;
             const z = start + 24 + ((i * .61803398875 + hash(seed)) % 1) * (length - 48);
-            const model = place.buildings[Math.floor(rand() * place.buildings.length)];
+            const model = variety(place.buildings, z, rand())[0];
             if (placeBuilding(model, side * (25 + rand() * 12), z, 13 + rand()*4, 16 + rand()*5, city ? 38 : 22, 'district', side < 0 ? Math.PI : 0)) homes++;
         }
     }
@@ -800,7 +842,7 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
             const cx = mix(a.x, b.x, clamp((z - a.z) / Math.max(1, b.z - a.z), 0, 1));
             const outside = cx > 0 ? -1 : 1;
             for (const direction of [outside, -outside]) {
-                for (const id of models) {
+                for (const id of variety(models, z, direction)) {
                     const meta = id && catalog.byId.get(id);
                     if (!meta) continue;
                     const size = meta.bounds.size;
@@ -828,6 +870,15 @@ export function buildEncounter(p: Pattern, start: number, seed: number, catalog:
                 if (!fillAt(station) && !fillAt(station + shift)) fillAt(station - shift);
             }
         }
+    }
+    // A setback measured at the lot centre can leave a roof, crane or
+    // pier in reach of a banked wing. Use the full animated world bounds.
+    const reach = AIRSPACE.halfWidth + span * .5;
+    for (const item of placements) {
+        if (item.collision || item.role === 'rail') continue;
+        const { min, max } = boxFor(item);
+        if (min.x <= reach && max.x >= -reach && min.y <= AIRSPACE.ceiling + span * .5 && max.y >= 0)
+            item.collision = true;
     }
     return { entry: { x: from.x, y: from.y }, id: p.id, title: p.name, en: p.en, theme: k, variant, start, length, route, placements, pickups, passed: new Set() };
 }

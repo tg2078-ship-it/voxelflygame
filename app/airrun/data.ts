@@ -2,9 +2,9 @@ import { holidayPaints } from './festivals';
 import { standardKeys } from './pilot-controls';
 import { ECONOMY, FLIGHT } from './tuning';
 import type { Aircraft, Theme, Settings, PracticeConfig, Metrics, Save, ThemeId, WeatherKind } from './types';
-export const VERSION = '21.2.0';
+export const VERSION = '22.0.0';
 export const AIRFRAME_REVISION = 'atelier-5';
-export const COURSE_EDITION = 17;
+export const COURSE_EDITION = 18;
 export const FLIGHT_PROFILE = 'expert' as const;
 export const WORLD_IMAGE_REVISION = 'v21-flightworks';
 export const AIRCRAFT: Aircraft[] = [

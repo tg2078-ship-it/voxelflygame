@@ -1,3 +1,7 @@
+import { AircraftSweep } from '../../app/airrun/aircraft-sweep';
+import { AIRCRAFT } from '../../app/airrun/data';
+import { strikes } from '../../app/airrun/sky-districts';
+import shapes from '../../app/airrun/airframe-contact.json';
 import assert from 'node:assert/strict';
 import { createSim, controls, catalog } from './fixtures';
 import { obstacleContact } from '../../app/airrun/collision';
@@ -65,11 +69,43 @@ equal(clean.bonus, 240, 'A genuinely clear close call retains its base reward');
 clean.step(1 / 60, controls());
 equal(clean.metrics.near, 1, 'The same physical close call pays only once');
 
+// The high wing should catch a post, but leave space underneath it.
+// With a banked right wing only the upper post is in its swept path.
+for (const [x, y, roll, contact] of [
+    [5.3, 24.85, 0, true], [-5.3, 24.85, 0, true], [5.3, 23.3, 0, false],
+    [4.1, 27.1, .48, true], [4.1, 24, .48, false],
+] as const) {
+    const sim = flight(), post = obstacle(1, 100.7, false, x);
+    post.position.y = y;
+    sim.roll = roll;
+    sim.obstacles = [post];
+    sim.rescueUsed = true;
+    sim.step(1 / 60, controls());
+    equal(sim.failed, contact, `Wing sweep at ${x}, ${y} with bank ${roll}`);
+}
+const flat = { roll: 0, pitch: 0, yaw: 0 };
+for (const plane of AIRCRAFT) {
+    const sweep = new AircraftSweep(plane.model);
+    const extent = sweep.prepare(flat, flat);
+    check(extent.x >= plane.span * .47 && extent.x < plane.span * .55, plane.model + ' full lateral coverage');
+    check(extent.z > plane.length * .4 && extent.z < Math.max(plane.length * .8, plane.span * .55), plane.model + ' nose and tail coverage');
+    const bank = sweep.prepare(flat, { ...flat, roll: .63 });
+    check(Number.isFinite(bank.y) && bank.y > plane.span * .17, plane.model + ' banked wing elevation');
+}
+const post = { x: 5.3, y: 24.85, z: 101, w: .25, h: .4, d: .1, drift: 0, phase: 0 };
+const frame = new AircraftSweep('cessna_skyhawk');
+frame.prepare(flat, flat);
+const start = { x: 0, y: 24, z: 100 };
+const end = { ...start, z: 102 };
+check(strikes(post, start, end, 1, 1/60, frame), 'Skyway wall catches outer wing');
+check(!strikes({...post, y: 23.2}, start, end, 1, 1/60, frame), 'Skyway preserves clear air under wing');
+const nose = Math.max(...shapes.cessna_skyhawk.map(([,,z,,,dz]) => dz - z));
+
 // Native obstacle arrays are built by encounter/model construction order, not
 // chronological impact time. Reversing that array must not change damage or
 // consume a shield on a feature that lies beyond an already-fatal impact.
 for (const shield of [false, true]) for (const reverse of [false, true]) {
-    const sim = flight(), r = { x: sim.plane.span * .34, y: 1.05, z: sim.plane.length * .25 };
+    const sim = flight(), r = { x: sim.plane.span * .34, y: 1.05, z: nose };
     const major = obstacle(1, sim.z + r.z + .15, false);
     const minor = obstacle(2, sim.z + r.z + .45);
     const a = { x: 0, y: 24, z: sim.z }, b = { ...a, z: sim.z + 2 / 3 };

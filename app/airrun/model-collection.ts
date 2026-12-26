@@ -102,7 +102,7 @@ export function populateThemeCollection(encounter: Encounter, catalog: Map<strin
         const widthCap = vessel && encounter.theme === 'korea' ? 7.5 : natural || flying ? 14 : 16;
         const nativeLength = Math.max(...meta.bounds.size, 1);
         const displayScale = nativeLength <= 12 ? Math.min(3.6, 1.75 + 5 / nativeLength) : 1.5;
-        const scale = Math.min(displayScale * variation, widthCap * variation / Math.max(.1, meta.bounds.size[0]), 26 * variation / Math.max(.1, meta.bounds.size[1]), 31 * variation / Math.max(.1, meta.bounds.size[2]));
+        const scale = Math.min(Math.max(8 / nativeLength, displayScale * variation), widthCap * variation / Math.max(.1, meta.bounds.size[0]), 26 * variation / Math.max(.1, meta.bounds.size[1]), 31 * variation / Math.max(.1, meta.bounds.size[2]));
         const first = Math.floor(hash(seed + meta.id.length * 937 + encounter.start) * 24);
         for (let attempt = 0; attempt < 48; attempt++) {
             const slot = (first + attempt) % 24, coastal = encounter.theme === 'coast' || encounter.theme === 'korea' && encounter.variant === 3;
@@ -135,7 +135,7 @@ export function populateThemeCollection(encounter: Encounter, catalog: Map<strin
             }
             plots.push(p);
             const boxes = plots.map(plot => bounds(plot, catalog));
-            if (boxes.some(box => reserved.some(r => overlaps(box, r)) || added.some(r => overlaps(box, r)) || knots.slice(1).some((to, i) => !!sweepAABB(knots[i], to, box, { x: span * .34 + 2.4, y: 5.5, z: 12 })))) continue;
+            if (boxes.some(box => reserved.some(r => overlaps(box, r)) || added.some(r => overlaps(box, r)) || knots.slice(1).some((to, i) => !!sweepAABB(knots[i], to, box, { x: Math.max(span * .5 + .8, span * .34 + 2.4), y: 5.5, z: 12 })))) continue;
             const removed = new Set<string>();
             encounter.placements = encounter.placements.filter(old => {
                 if (old.course || old.role === 'route shoulder' || old.role === 'cutting' || old.role === 'collection') return true;

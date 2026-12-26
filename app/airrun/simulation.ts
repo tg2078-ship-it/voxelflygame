@@ -1,3 +1,5 @@
+import { gateHold } from './turn-clearance';
+import { AircraftSweep } from './aircraft-sweep';
 import { festivalAt, type Festival } from './festivals';
 import { EXPRESS } from './aurora-express';
 import { SkyDirector } from './sky-events';
@@ -65,6 +67,7 @@ export class FlightSimulation {
     readonly difficulty: Difficulty;
     config: RunConfig;
     plane: Aircraft;
+    private readonly airframe: AircraftSweep;
     performance: ReturnType<typeof stats>;
     x = 0;
     y = 24;
@@ -215,6 +218,7 @@ export class FlightSimulation {
         }
         if(config.dispatch) this.dispatch=new DispatchRun(config.dispatch, config.winterStage,config.lap,config.seed);
         this.sortie = config.mode === 'sortie' ? new SortieDirector() : undefined; this.difficulty = config.mode === 'daily' || this.dispatch?.marked ? FLIGHT_PROFILE : config.profile ?? FLIGHT_PROFILE; this.plane = AIRCRAFT.find(p => p.id === config.plane) ?? AIRCRAFT[0]; this.performance = stats(this.plane, config.level); this.performance.speed *= DIFFICULTIES[this.difficulty].speedMultiplier; this.hp = this.maxHp = this.performance.hp; this.speed = cruiseSpeed(0, this.performance.speed); this.tour = config.mailRoute && !config.practice && !this.sortie ? postalTour(config.mailRoute) : undefined;
+        this.airframe = new AircraftSweep(this.plane.model);
         this.theme = config.practice?.theme ?? this.tour?.[0].id ?? 'coast'; this.variant = config.practice?.variant ?? 0; this.discoveredModels.add(this.plane.model);
         if (!this.dispatch?.marked && !this.scenic && (this.difficulty === 'standard' || this.difficulty === 'expert')) {
             this.rally = new PassageRally(this.performance.speed, (this.difficulty === 'expert' ? 1.12 : 1.06));
@@ -277,17 +281,17 @@ export class FlightSimulation {
         const start = tail ? { ...tail, z: tail.z + 60 } : { ...this.lastRequired, z: encounter.start };
         const samples: Vec[] = [start];
         for (const [i, gate] of encounter.route.entries()) {
-            const previousZ = encounter.route[i - 1]?.z ?? start.z;
-            const nextZ = encounter.route[i + 1]?.z ?? encounter.start + encounter.length;
+            const previousGate = encounter.route[i - 1] ?? start;
+            const nextGate = encounter.route[i + 1] ?? { ...gate, z: encounter.start + encounter.length };
             const from = samples[samples.length - 1];
-            const approachZ = Math.max(from.z, gate.z - Math.min(60, (gate.z - previousZ) * .32));
+            const approachZ = Math.max(from.z, gate.z - gateHold(previousGate, gate));
             for (let i = 1; i <= 6; i++) {
                 const t = i / 6, curve = smooth(t);
                 samples.push({ x: mix(from.x, gate.x, curve), y: mix(from.y, gate.y, curve), z: mix(from.z, approachZ, t) });
             }
-            samples.push({ x: gate.x, y: gate.y, z: gate.z + Math.min(60, (nextZ - gate.z) * .32) });
+            samples.push({ x: gate.x, y: gate.y, z: gate.z + gateHold(gate, nextGate) });
         }
-        const clearance = { x: this.plane.span * .34 + 3.5, y: 3.5, z: this.plane.length * .25 + 2 };
+        const clearance = { x: Math.max(this.plane.span * .34 + 3.5, this.plane.span * .5 + 1.5), y: 3.5, z: this.plane.length * .5 + 1 };
         const removed = new Set<string>();
         const key = (model: string, at: Vec) => [model, at.x, at.y, at.z].join('/');
         for (const sector of previous ? [previous, encounter] : [encounter]) {
@@ -301,6 +305,12 @@ export class FlightSimulation {
                 const box = transformBox(center, bounds.size, p, { x: p.sx, y: p.sy, z: p.sz }, p.yaw);
                 if (p.move) { box.min[p.move.axis] -= p.move.amplitude; box.max[p.move.axis] += p.move.amplitude; }
                 if (box.max.z < start.z - clearance.z || box.min.z > samples[samples.length - 1].z + clearance.z) continue;
+                // A pilot can still be banking away from the inside wall for
+                // a fraction of a second after a hard reversal. Protect the
+                // swept exit, without widening the whole lane or its gates.
+                if (p.role === 'cutting' || p.role === 'approach bend') {
+                    box.min.z -= Math.min(32, cruiseSpeed(p.z, this.performance.speed) * .45);
+                }
                 if (samples.some((b, i) => i > 0 && sweepAABB(samples[i - 1], b, box, clearance))) {
                     blocked.add(p);
                     if (p.group) plots.add(p.group);
@@ -421,7 +431,7 @@ export class FlightSimulation {
         const signal=this.nextSignal;
         if (input.rush && !this.scenic && !this.eRemaining && this.rush.activate()) { this.notify('러시 · 5초 가속 + 코인 자석', 'RUSH · 5s BOOST + COIN MAGNET', 'rush'); }
         input.rush = false;
-        const old = { x: this.x, y: this.y, z: this.z };
+        const old = { x: this.x, y: this.y, z: this.z, roll:this.roll, pitch:this.pitch, yaw:this.yaw };
         const damageBefore = this.damageCount;
         this.time += dt;
         this.shake = Math.max(0, this.shake - dt * 2);
@@ -568,9 +578,9 @@ export class FlightSimulation {
                 return;
             }
         }
-        const radius = { x: this.plane.span * .34, y: 1.05, z: this.plane.length * .25 };
+        const radius = this.airframe.prepare(old, this);
         if(this.skyway){
-            const event=this.skyway.transit(old,this,dt,radius.x);
+            const event=this.skyway.transit(old,this,dt,this.airframe);
             if(event==='impact'){
                 this.shake=.45;
                 this.combo=0;
@@ -584,7 +594,7 @@ export class FlightSimulation {
         }
         if (!this.skyway && !activeE && this.time >= this.hazardScanAt) {
             this.hazardScanAt = this.time + IMPACT.scanPeriod;
-            const danger = this.collisionAhead(radius, slow);
+            const danger = this.collisionAhead(slow);
             if(danger && !this.hazard && this.time>=this.graceUntil) this.config.onEvent?.('terrain-warning');
             this.hazard=danger;
         }
@@ -602,7 +612,7 @@ export class FlightSimulation {
             const shiftZ = oldPos.z - o.position.z;
             if (broad.max.z + Math.max(0, shiftZ) < old.z - radius.z || broad.min.z + Math.min(0, shiftZ) > this.z + radius.z)
                 continue;
-            contacts.push({ obstacle: o, meta, oldPosition: oldPos, hit: activeE ? null : obstacleContact(o, meta, this.config.proxies.get(o.model), old, { x: this.x, y: this.y, z: this.z }, radius, oldPos, this.motionTime) });
+            contacts.push({ obstacle: o, meta, oldPosition: oldPos, hit: activeE ? null : this.airframe.contact(o, meta, this.config.proxies.get(o.model), old, this, oldPos, this.motionTime) });
         }
         // Construction order is unrelated to impact order. Process the first
         // swept contact before any later damage, shield use or near-miss award.
@@ -639,7 +649,7 @@ export class FlightSimulation {
                 }
             }
             if (!this.scenic && !activeE && !hit && !o.hit && !o.scored && old.z < oldPosition.z && this.z >= o.position.z) {
-                const nearRadius = { x: radius.x + 1.8, y: radius.y + 1.8, z: radius.z };
+                const nearRadius = { x: radius.x + 1.8, y: 2.85, z: this.plane.length * .25 };
                 if (obstacleContact(o, meta, this.config.proxies.get(o.model), old, { x: this.x, y: this.y, z: this.z }, nearRadius, oldPosition, this.motionTime)) {
                     const narrowLine = this.encounters.some(e => e.route.some(r => Math.abs(r.z - o.position.z) < 35 && Math.hypot(this.x - r.dangerX, this.y - r.dangerY) < 6));
                     o.scored = true;
@@ -973,7 +983,7 @@ export class FlightSimulation {
         this.effects.set(kind, kind === 'shield' ? 10 : kind === 'multiplier' ? 12 : kind === 'slow' ? 6 : 5);
         this.notify({ shield: '보호막', multiplier: '점수 ×2', slow: '슬로우 타임', turbo: '터보' }[kind] ?? kind, kind.toUpperCase(), 'effect');
     }
-    private collisionAhead(radius: Vec, motionRate: number) {
+    private collisionAhead(motionRate: number) {
         const end = {
             x: this.x + this.vx * IMPACT.lookahead,
             y: this.y + this.vy * IMPACT.lookahead,
@@ -984,7 +994,7 @@ export class FlightSimulation {
             if (mix(this.y,end.y,fraction) < terrain + IMPACT.groundThreshold) return true;
         }
         return this.obstacles.some(obstacle => {
-            if (obstacle.hit || obstacle.position.z + obstacle.size.z < this.z || obstacle.position.z - obstacle.size.z > end.z
+            if (obstacle.hit || obstacle.position.z + obstacle.size.z < this.z - this.plane.length || obstacle.position.z - obstacle.size.z > end.z + this.plane.length
                 || this.config.isObstacleVisible && !this.config.isObstacleVisible(obstacle)) return false;
             const eta = clamp((obstacle.position.z - this.z) / Math.max(1,this.speed),0,IMPACT.lookahead);
             const poseTime = this.motionTime + motionRate * eta;
@@ -996,7 +1006,7 @@ export class FlightSimulation {
                 predicted = { ...obstacle, position };
             }
             const meta = this.config.catalog.get(obstacle.model)!;
-            return !!obstacleContact(predicted, meta, this.config.proxies.get(obstacle.model), this, end, radius, obstacle.position, poseTime);
+            return !!this.airframe.contact(predicted, meta, this.config.proxies.get(obstacle.model), this, end, obstacle.position, poseTime);
         });
     }
     private lethalImpact(ko:string,en:string,at:Vec) {
@@ -1150,7 +1160,7 @@ export class FlightSimulation {
             evading: Math.abs(this.vx) >= LIGHTNING.lateralEscapeSpeed,
         } : undefined,
         precisionLink: this.canLink ? this.link.cue(this.z, this.time) : undefined,
-        handling: { corner: this.corner.active(this.time) ? 'exit' : this.corner.ready(this.time) ? 'ready' : undefined, warning:this.hazard, rescue:this.time<this.rescueUntil }, regionEntry: !this.sortie && this.sectorEnteredAt>0 && this.time-this.sectorEnteredAt<2.5, coach:this.coach?.hud(this.time), module:this.module ? { id:this.module.id, name:this.module.name,en:this.module.en,strength:this.module.strength,active:this.time<this.moduleUntil,progress:this.module.id==='repair' ? this.repairPasses/2 : 0 } : undefined, relay:this.rally?.hud(this.time, this.z), attitude: { bank:this.roll+this.trickRoll, pitch:this.pitch+this.trickPitch, climb:this.eRemaining ? (sampleTrickPath(this.ePath, Math.min(15,this.eTime+.2),this.z).y-this.y)/.2 : this.vy }, ringPass: this.ringJudgement && this.time < this.ringJudgement.until ? { offset: this.ringJudgement.offset, award: this.ringJudgement.award, speedBonus: this.ringJudgement.speedBonus, streak: this.ringStreak } : undefined, recordLine: this.recordLine, rush: this.rush.hud(), journey: this.journeyHUD(), difficulty: this.difficulty, contract: this.contract?.result(), ghost: ghost && !this.eUsed ? { delta: this.z - ghost.z, score: this.config.rival!.score } : undefined, sortie: this.sortie?.hud(), choice: choice ? choiceHUD(choice, { x: this.x, y: this.y, z: this.z }, ROUTE_CHOICE_BONUS * (this.effects.has('multiplier') ? 2 : 1)) : undefined, adventure: this.adventure.hud(), collection: { found: themeCollection(this.theme, this.config.catalog).filter(meta => this.discoveredModels.has(meta.id)).length, total: themeCollection(this.theme, this.config.catalog).length, latest: this.latestModel }, navigation: next ? { distance: next.z - this.z, dx: next.x - this.x, dy: next.y - this.y, role: next.role, crossing:next.crossing } : undefined, distance: this.z, score: Math.floor(this.z) + this.bonus, bonus: this.bonus, coins: this.coins, combo: this.combo, maxCombo: this.metrics.maxCombo, speed: this.speed * 3.6, hp: Math.max(0, this.hp), maxHp: this.maxHp, altitude: this.y - groundAt(this.x, this.z, this.theme, this.config.seed, this.variant), time: this.time, theme: this.theme, variant: this.variant, weather: this.weather, braking: input.brake && !input.boost, boost: this.boost, eUsed: this.eUsed, eRemaining: this.eRemaining, effects: [...this.effects].map(([kind, remaining]) => ({ kind, remaining })), message: this.message, messageEn: this.messageEn, messageUntil: this.messageUntil, route: this.encounters.find(e => e.start + e.length > this.z)?.title ?? '', routeEn: this.encounters.find(e => e.start + e.length > this.z)?.en ?? '', fps: 0, draws: 0, triangles: 0, metrics: { ...this.metrics } }; }
+        handling: { corner: this.corner.active(this.time) ? 'exit' : this.corner.ready(this.time) ? 'ready' : undefined, warning:this.hazard, rescue:this.time<this.rescueUntil, protectedFor:Math.max(0, this.graceUntil-this.time) }, regionEntry: !this.sortie && this.sectorEnteredAt>0 && this.time-this.sectorEnteredAt<2.5, coach:this.coach?.hud(this.time), module:this.module ? { id:this.module.id, name:this.module.name,en:this.module.en,strength:this.module.strength,active:this.time<this.moduleUntil,progress:this.module.id==='repair' ? this.repairPasses/2 : 0 } : undefined, relay:this.rally?.hud(this.time, this.z), attitude: { bank:this.roll+this.trickRoll, pitch:this.pitch+this.trickPitch, climb:this.eRemaining ? (sampleTrickPath(this.ePath, Math.min(15,this.eTime+.2),this.z).y-this.y)/.2 : this.vy }, ringPass: this.ringJudgement && this.time < this.ringJudgement.until ? { offset: this.ringJudgement.offset, award: this.ringJudgement.award, speedBonus: this.ringJudgement.speedBonus, streak: this.ringStreak } : undefined, recordLine: this.recordLine, rush: this.rush.hud(), journey: this.journeyHUD(), difficulty: this.difficulty, contract: this.contract?.result(), ghost: ghost && !this.eUsed ? { delta: this.z - ghost.z, score: this.config.rival!.score } : undefined, sortie: this.sortie?.hud(), choice: choice ? choiceHUD(choice, { x: this.x, y: this.y, z: this.z }, ROUTE_CHOICE_BONUS * (this.effects.has('multiplier') ? 2 : 1)) : undefined, adventure: this.adventure.hud(), collection: { found: themeCollection(this.theme, this.config.catalog).filter(meta => this.discoveredModels.has(meta.id)).length, total: themeCollection(this.theme, this.config.catalog).length, latest: this.latestModel }, navigation: next ? { distance: next.z - this.z, dx: next.x - this.x, dy: next.y - this.y, role: next.role, crossing:next.crossing } : undefined, distance: this.z, score: Math.floor(this.z) + this.bonus, bonus: this.bonus, coins: this.coins, combo: this.combo, maxCombo: this.metrics.maxCombo, speed: this.speed * 3.6, hp: Math.max(0, this.hp), maxHp: this.maxHp, altitude: this.y - groundAt(this.x, this.z, this.theme, this.config.seed, this.variant), time: this.time, theme: this.theme, variant: this.variant, weather: this.weather, braking: input.brake && !input.boost, boost: this.boost, eUsed: this.eUsed, eRemaining: this.eRemaining, effects: [...this.effects].map(([kind, remaining]) => ({ kind, remaining })), message: this.message, messageEn: this.messageEn, messageUntil: this.messageUntil, route: this.encounters.find(e => e.start + e.length > this.z)?.title ?? '', routeEn: this.encounters.find(e => e.start + e.length > this.z)?.en ?? '', fps: 0, draws: 0, triangles: 0, metrics: { ...this.metrics } }; }
     result(interrupted = false): RunResult { const distance = Math.floor(this.z), bonus = this.bonus, practice = !!this.config.practice || this.scenic; const mode=this.config.mode ?? 'endless', level=this.config.level, seed=this.config.seed>>>0;
         const trace = !this.config.coach && !this.tour && !practice && !this.eUsed && !interrupted && (this.failed || this.completed) && this.time>=1 && this.controls.complete ? {
             edition:COURSE_EDITION, mode, level, seed, plane:this.plane.id, difficulty:this.difficulty, control:'hold' as const,

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import { ParticleTrace } from '../../app/airrun/particle-trace';
+import { FlightBursts } from '../../app/airrun/flight-bursts';
 import { FlightFX } from '../../app/airrun/fx';
 import { cloudField, buildCloudCells } from '../../app/airrun/cloud-field';
 import { themeCollection } from '../../app/airrun/model-collection';
@@ -8,6 +9,24 @@ import { catalog, createSim } from './fixtures';
 
 let checks = 0;
 const check = (condition: unknown, message: string) => { assert(condition, message); checks++; };
+const burst = new FlightBursts();
+const left = new T.Vector3(-5, 1, .5), right = new T.Vector3(5, 1, .5);
+for (const kind of ['ring', 'shield', 'damage', 'rescue', 'crash', 'e-start']) {
+    burst.trigger(kind, 0);
+    burst.update(.26, left, right, .2, false);
+    check(burst.mesh.visible && burst.mesh.count > 0 && burst.mesh.count <= 120, kind + ' active geometry fits its batch');
+    const matrices = burst.mesh.instanceMatrix.array.slice(0, burst.mesh.count * 16);
+    check(matrices.every(Number.isFinite), kind + ' finite transforms');
+    burst.update(.35, left, right, .2, false);
+    check(burst.mesh.instanceMatrix.array[12] !== matrices[12], kind + ' travels with effect age');
+    burst.update(.4, left, right, .2, true);
+    check(!burst.mesh.visible, kind + ' respects reduced motion');
+    burst.update(2, left, right, .2, false);
+    check(!burst.mesh.visible && !burst.mesh.count, kind + ' fully retired');
+}
+burst.mesh.geometry.dispose();
+burst.mesh.material.dispose();
+burst.mesh.dispose();
 const snapshots = [30, 60, 144].map(fps => {
     const sim = createSim(), fx = new FlightFX(new T.Scene()), plane = new T.Object3D();
     sim.boost = 1; sim.hp = sim.maxHp * .4;

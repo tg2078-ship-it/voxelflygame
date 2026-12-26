@@ -14,6 +14,21 @@ import { FlightGuidance } from './flight-guidance';
 import { JourneyRibbon, RushControl } from './ace-ui';
 import { SORTIE_STAGES } from './sortie';
 
+const dialTicks = Array.from({ length: 21 }, (_, i) =>
+    <path key={i} d={i % 5 ? 'M0 -23v2' : 'M0 -24v5'} transform={'rotate(' + (i * 12 - 120) + ')'} />);
+
+function AirspeedDial({ percent }: { percent: number }) {
+    return <svg className="airspeed-dial" viewBox="-27 -27 54 50" aria-hidden="true">
+        <g stroke="#cbd2dc" strokeWidth="1.45">{dialTicks}</g>
+        <g fill="none" strokeWidth="3" transform="rotate(150)">
+            <circle r="16" stroke="#475468" pathLength="150" strokeDasharray="100 50"/>
+            <circle r="16" stroke="currentColor" pathLength="150" strokeDasharray={percent + ' 150'}/>
+        </g>
+        <path className="needle" d="M-1.75 4 0-22 1.75 4Z" fill="#fff" style={{transform: 'rotate(' + (2.4 * percent - 120) + 'deg)'}}/>
+        <circle r="3" fill="currentColor"/>
+    </svg>;
+}
+
 export function FlightDeck({ bindings,rushKey,hud, ko, hyper, onPause, onRush, onCloseCoach, trackedObjective, detailReadouts }: { bindings?:import('./pilot-controls').Bindings; rushKey?:string; detailReadouts?:ReactNode; trackedObjective?:ReactNode; onCloseCoach?:()=>void; hud: HUD; ko: boolean; hyper: ReactNode; onPause: () => void; onRush?: () => void; }) {
     const [details, setDetails] = useState(false);
     const theme = THEMES.find(theme => theme.id === hud.theme)!;
@@ -116,14 +131,16 @@ export function FlightDeck({ bindings,rushKey,hud, ko, hyper, onPause, onRush, o
             </section>}
         </div>
         <div className="hud-instruments">
-        <section className={'f6-instruments ' + thrustMode}>{hud.attitude && <div className="bank-instrument"><div className="bank-dial" aria-hidden="true"><i style={{transform:`rotate(${-hud.attitude.bank}rad) translateY(${clamp(hud.attitude.pitch*16,-8,8)}px)`}}/><b/></div><div><span>{t('승강률','VERTICAL SPEED')}</span><strong>{hud.attitude.climb>0?'+':''}{hud.attitude.climb.toFixed(1)}<small>M/S</small></strong></div></div>}<div className="speed-window">
+        <section className={'f6-instruments ' + thrustMode}>{hud.attitude && <div className="bank-instrument"><div className="bank-dial" aria-hidden="true"><i style={{transform:`rotate(${-hud.attitude.bank}rad) translateY(${clamp(hud.attitude.pitch*16,-8,8)}px)`}}/><b/></div><div><span>{t('승강률','VERTICAL SPEED')}</span><strong>{hud.attitude.climb>0?'+':''}{hud.attitude.climb.toFixed(1)}<small>M/S</small></strong></div></div>}<AirspeedDial percent={speedPercent}/><div className="speed-window">
             <span key={thrustMode}>{thrustMode === 'braking' ? t('감속', 'BRAKE') : thrustMode === 'hyper' ? 'HYPER' : thrustMode === 'boosting' ? t('부스트', 'BOOST') : 'AIRSPEED'}</span>
             <strong>{Math.round(hud.speed)}<small>KM/H</small></strong>
             <i className="speed-tape" aria-hidden="true"><b style={{transform: 'scaleX(' + speedPercent / 100 + ')'}}/></i>
         </div><i/><div><span>{sky?t('중계소','RELAYS'):t('지면 고도', 'TERRAIN ALT')}</span><strong>{sky?hud.dispatch?.stage:Math.max(0, Math.round(hud.altitude))}<small>{sky?'/ 4':'M AGL'}</small></strong></div><i/><div className="f6-throttle"><span>{hud.boost > .1 && !hud.braking ? <><Zap size={10}/>HYPER BOOST</> : hud.braking ? t('감속', 'BRAKE') : t('순항', 'CRUISE')}</span><strong>{speedPercent}<small>% MAX</small></strong><div><b style={{ width: speedPercent + '%' }}/></div></div></section>
-        {hud.handling && (hud.handling.warning || hud.handling.rescue || hud.handling.corner) && <div className={'maneuver-strip '+(hud.handling.warning?'warning':'')} aria-label={t('기동 상태','Manoeuvres')}>
-            {hud.handling.corner && !(hud.handling.rescue || hud.handling.warning) && <strong className="apex-indicator">{hud.handling.corner === 'ready' ? (t('감속 해제 → 재가속', 'RELEASE BRAKE')) : t('코너 탈출 가속', 'CORNER EXIT BOOST')}</strong>}
-            {(hud.handling.rescue || hud.handling.warning) && <strong>{hud.handling.rescue?t('비상 복구 · 회피','RECOVERY · PULL CLEAR'):t('충돌 접근 · 회피','TERRAIN · PULL CLEAR')}</strong>}
+        {hud.handling && (hud.handling.warning || hud.handling.rescue || hud.handling.corner || !!hud.handling.protectedFor) && <div className={'maneuver-strip '+(hud.handling.warning?'warning':'')} aria-label={t('기동 상태','Manoeuvres')}>
+            {hud.handling.corner && !(hud.handling.rescue || hud.handling.warning || hud.handling.protectedFor) && <strong className="apex-indicator">{hud.handling.corner === 'ready' ? (t('감속 해제 → 재가속', 'RELEASE BRAKE')) : t('코너 탈출 가속', 'CORNER EXIT BOOST')}</strong>}
+            {hud.handling.protectedFor ? <strong className="impact-recovery">
+                {hud.handling.rescue ? t('비상 복구','RECOVERY') : t('보호막 소진','SHIELD HIT')} · {t('무적','SAFE')} {(Math.ceil(hud.handling.protectedFor * 10) / 10).toFixed(1)}s
+            </strong> : (hud.handling.rescue || hud.handling.warning) && <strong>{hud.handling.rescue?t('비상 복구 · 회피','RECOVERY · PULL CLEAR'):t('충돌 접근 · 회피','TERRAIN · PULL CLEAR')}</strong>}
         </div>}
         <section className={'f6-airframe ' + (integrity < .3 ? 'critical' : '')}><header><ShieldCheck size={14}/><span>{sky?t('남은 기회','CHANCES'):t('기체 상태', 'AIRFRAME')}</span><b>{sky?integrity*2:Math.ceil(integrity * 100)}<small>{sky?'/ 2':'%'}</small></b></header>{hud.effects.some(e => e.kind === 'shield') && <b className="shield-ready">{t('실드', 'Shield')}</b>}<div className="f6-hp">{Array.from({ length: 20 }, (_, i) => <i key={i} className={i / 20 < integrity ? 'full' : ''}/>)}</div><p>{hud.weather.rain > .1 ? <CloudRain size={11}/> : <Wind size={11}/>}<span>{t('바람', 'WIND')} {Math.round(hud.weather.wind * 100)}%</span>{hud.collection && <span><ScanLine size={11}/>{hud.collection.found}/{hud.collection.total}</span>}</p>{hud.module && <div className={'onboard-module '+(hud.module.active?'fired':'')}><Zap size={12}/><b>{ko?hud.module.name:hud.module.en}</b><small>{hud.module.active?t('발동','ACTIVE'):hud.module.id==='repair'?(hud.module.progress?'1/2':'0/2'):t('대기','ARMED')}</small></div>}</section>
         </div>

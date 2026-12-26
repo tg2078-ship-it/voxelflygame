@@ -1,3 +1,4 @@
+import type { AircraftSweep } from './aircraft-sweep';
 import { clamp, rng, smooth } from './data';
 import { planDistricts, strikes, type District, type Solid } from './sky-districts';
 import type { Encounter, RoutePoint, Vec } from './types';
@@ -73,7 +74,7 @@ export class Skyway {
     }
     // A strike shatters the obstacle and breaks the precision chain. The
     // pilot can still save the relay by reaching the ordinary aperture.
-    transit(from:Vec,to:Vec,dt:number,wing:number){
+    transit(from:Vec,to:Vec,dt:number,wing:number | AircraftSweep){
         const d=this.district;
         if(!d) return;
         for(const wall of d.walls){

@@ -63,7 +63,7 @@ export function createRouteChoice(route: RoutePoint, id: string, context: RouteC
     // ring drawn below or outside that passage must not advertise a payout.
     if (Math.abs(risk.x - route.x) + risk.radiusX > route.width / 2
         || Math.abs(risk.y - route.y) + risk.radiusY > route.height / 2) return null;
-    const body = { x: plane.span * .34, y: 1.05, z: plane.length * .25 };
+    const body = { x: plane.span * .5, y: 1.65, z: plane.length * .5 };
     if ([safe, risk].some(lane => Math.abs(lane.x) + lane.radiusX + body.x > AIRSPACE.halfWidth
         || lane.y + lane.radiusY + body.y >= AIRSPACE.ceiling)) return null;
 

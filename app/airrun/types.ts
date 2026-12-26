@@ -278,7 +278,7 @@ export interface HUD {
     fieldEvent?: {id:import('./field-course').Feature; passes:number; distance:number; won:boolean; paceDelta?:number};
     signal?: import('./field-course').Signal & {distance:number};
     stormStrike?: { seconds: number; evading: boolean };
-    handling?: {corner?:'ready'|'exit';warning:boolean;rescue:boolean};
+    handling?: {corner?:'ready'|'exit';warning:boolean;rescue:boolean;protectedFor?:number};
     ringPass?: { offset: number; award: number; streak: number; speedBonus?: number };
     coach?: import('./flight-school').CoachHUD;
     module?: import('./airframe-systems').ModuleHUD;

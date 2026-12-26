@@ -9,6 +9,7 @@ import type { AssetMeta, ItemKind, Vec, Settings } from './types';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { EnvironmentFX } from './environment-fx';
 import { makeRecordLine } from './record-line';
+import { FlightBursts } from './flight-bursts';
 import { WingSparks } from './wing-sparks';
 import { FlightWake } from './flight-wake';
 import { ParticleTrace } from './particle-trace';
@@ -78,6 +79,7 @@ export class FlightFX {
     private pulseOrigin: Vec | null = null;
     private pulseOpacity = .55;
     private tail = new T.Vector3();
+    private readonly bursts = new FlightBursts();
     private readonly sparks = new WingSparks();
     private wingLeft = new T.Vector3();
     private wingRight = new T.Vector3();
@@ -87,7 +89,7 @@ export class FlightFX {
     private readonly field = new FieldEffects();
     constructor(scene: T.Scene, private readonly catalog?: Map<string, AssetMeta>) {
         scene.add(this.root);
-        this.root.add(this.sparks.mesh, this.recordLine, this.field.root, this.postFx.root);
+        this.root.add(this.bursts.mesh, this.sparks.mesh, this.recordLine, this.field.root, this.postFx.root);
         this.environment = new EnvironmentFX(this.root, catalog);
         const specs: [
             ItemKind,
@@ -230,6 +232,7 @@ export class FlightFX {
         if (!sim)
             return;
         this.sparks.cue(kind, sim.time);
+        this.bursts.trigger(kind, this.time);
         const p = position ?? { x: sim.x, y: sim.y, z: sim.z };
         const spray = ['sky-core','sky-relay','sky-relic','festival-clear','express-pass','gift','starlight-unlock','lap-split','lap-finish','mail-express','mail-secret','mail-collect','speed-pass','apex-exit','corner-exit'].includes(kind);
         const success = spray || kind === 'relay' || kind === 'operation-complete' || kind === 'choice' || kind === 'sortie-complete';
@@ -386,6 +389,7 @@ export class FlightFX {
         const wingZ = sled ? 3.42 : wing?.z ?? 1.4;
         const left = this.wingLeft.set(-wingX, wingY, wingZ).applyQuaternion(q).add(origin), right = this.wingRight.set(wingX, wingY, wingZ).applyQuaternion(q).add(origin);
         this.sparks.update(sim.time, left, right, q, localZ, reduced);
+        this.bursts.update(this.time, left, right, localZ, reduced);
         const linkGlow = reduced ? 0 : Math.max(0, 1 - (sim.time - sim.link.finishedAt) / .95);
         this.trailHistory = this.wake.update(left, right, emitter.z, this.time, linkGlow > 0 || sim.boost > .12 || sim.eRemaining > 0 || sim.corner.active(sim.time));
         for (let side = 0; side < 2; side++) {

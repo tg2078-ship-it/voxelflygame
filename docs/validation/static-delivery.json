@@ -1,10 +1,10 @@
 {
-  "version": "21.2.0",
+  "version": "22.0.0",
   "type": "standalone-static",
   "requiresServer": false,
   "basePath": "/voxelflygame/",
   "files": 2725,
-  "bytes": 543808070,
+  "bytes": 543852321,
   "largestFileBytes": 15127210,
   "models": 403,
   "dioramaModels": 24,

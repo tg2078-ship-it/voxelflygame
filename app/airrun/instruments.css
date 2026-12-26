@@ -59,8 +59,8 @@
     .airrun:not(.reduced-motion) .aircraft-selector .aircraft-photo {transition:transform .34s cubic-bezier(.2,.78,.24,1)}
     .airrun:not(.reduced-motion) .aircraft-selector button:hover .aircraft-photo {transform:scale(1.055)}
 }
-.classic-bay .aircraft-selector button.selected {outline:2px solid #9fe4d8;outline-offset:-2px}
-.classic-bay .aircraft-selector button.selected .fleet-card-copy {background:#1b403f}
+.classic-bay .aircraft-selector button.selected {outline:2px solid var(--signal);outline-offset:-2px}
+.classic-bay .aircraft-selector button.selected .fleet-card-copy {background:#422b28}
 @media (min-width:1900px) and (min-height:900px) {
     .classic-bay .classic-hangar .ops-stage-footer .inspection-controls button {min-height:44px}
     .classic-bay .classic-hangar .ops-stage-footer .inspection-controls .control-test {min-width:116px}

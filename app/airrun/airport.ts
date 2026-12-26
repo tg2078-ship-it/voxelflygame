@@ -80,9 +80,7 @@ export class AirportView {
         }
         // Suspended service gantry and alternating ceiling light bays give depth.
         box(0, 18.6, 24, 78, .9, 1.8, steel);
-        box(-22, 17.8, 24, 5, .7, 3.4, orange);
-        box(-22, 14.6, 24, .09, 5.8, .09, rib);
-        box(-22, 11.7, 24, .9, .45, .3, gold);
+        // The powered carriage and its articulated load live in AirfieldDetail.
         for (const z of [-22, -4, 14]) {
             box(0, 20.15, z, 14, .18, 2.4, steel);
             box(0, 20.03, z, 11.8, .04, 1.3, led);

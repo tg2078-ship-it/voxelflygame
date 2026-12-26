@@ -37,7 +37,7 @@ class Projection {
         return Number.isFinite(value) ? value : undefined;
     }
 }
-export async function fitShell(meta, beam) {
+export async function fitShell(meta, beam, includeSkinnedHubs = false) {
     const bytes=gunzipSync(await readFile('public'+meta.exports.lod0));
     const {scene}=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
     scene.updateMatrixWorld(true);
@@ -82,7 +82,7 @@ export async function fitShell(meta, beam) {
     }
     const hubs=[];
     scene.traverse(pivot=>{
-        if(!/^(main_rotor(?:_\d+)?|tail_rotor|(?:tractor_)?propeller(?:_-?\d+)?|pusher_propeller|rear_pusher)$/.test(pivot.name))return;
+        if(!/^(main_rotor(?:_\d+)?|tail_rotor|(?:tractor_)?propeller(?:_-?\d+)?|pusher_propeller|rear_pusher)$/.test(pivot.name) && !(includeSkinnedHubs && /^proprotor_-?\d+$/.test(pivot.name)))return;
         const axis=pivot.name==='tail_rotor'?'x':pivot.name.startsWith('main_rotor')?'y':'z';
         const inverse=pivot.matrixWorld.clone().invert(), point=new T.Vector3();
         let radius=0, axialMin=Infinity, axialMax=-Infinity;
@@ -95,7 +95,26 @@ export async function fitShell(meta, beam) {
                 point[axis]=0;radius=Math.max(radius,point.length());
             }
         });
-        if(radius>.12)hubs.push({name:pivot.name,axis,radius,centre:(axialMin+axialMax)*.5});
+        // Optimised exports may bind the blades to a bone in one combined
+        // mesh at the scene root. The pivot has no Mesh children in that case.
+        if (includeSkinnedHubs && pivot.isBone) scene.traverse(mesh => {
+            if (!mesh.isSkinnedMesh) return;
+            const joints=mesh.geometry.getAttribute('skinIndex');
+            const attached=mesh.skeleton.bones.map(bone=>{
+                for(let p=bone; p; p=p.parent) if(p===pivot)return true;
+                return false;
+            });
+            if (!joints || !attached.includes(true)) return;
+            const transform=inverse.clone().multiply(mesh.matrixWorld);
+            mesh.skeleton.update();
+            for(let i=0;i<joints.count;i++){
+                if(!attached[joints.getX(i)])continue;
+                mesh.getVertexPosition(i,point).applyMatrix4(transform);
+                axialMin=Math.min(axialMin,point[axis]);axialMax=Math.max(axialMax,point[axis]);
+                point[axis]=0;radius=Math.max(radius,point.length());
+            }
+        });
+        if(radius>.12)hubs.push({name:pivot.name,axis,radius,centre:(axialMin+axialMax)*.5, position:pivot.getWorldPosition(new T.Vector3()).toArray()});
     });
     const eye=scene.getObjectByName('socket_pilot_eye')?.getWorldPosition(new T.Vector3());
     return {min,max,size,top,belly,hull,side,hubs,front,eye};

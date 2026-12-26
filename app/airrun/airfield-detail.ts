@@ -8,13 +8,14 @@ export class AirfieldDetail {
     readonly root = new T.Group();
     readonly apron = new Blocks(1300).shaded();
     readonly coast = new Blocks(480).shaded();
+    readonly gantry = new Blocks(76).shaded();
     readonly lamps = new Blocks(64);
     private clock = 0;
     private lastStep = -1;
 
     constructor() {
         const b = this.apron, steel = 0x344a58, edge = 0x6f8990, warm = 0xf8c477;
-        this.root.add(b.mesh, this.coast.mesh, this.lamps.mesh);
+        this.root.add(b.mesh, this.coast.mesh, this.lamps.mesh, this.gantry.mesh);
         // Glazed inspection gallery behind the tool racks. Offset the panes
         // and mullions in depth to keep the silhouettes clean at low angles.
         for (let bay = 0; bay < 6; bay++) {
@@ -88,8 +89,42 @@ export class AirfieldDetail {
         this.update(0, true);
     }
 
+    // Lift before traversing the rail. A delayed pendulum follows carriage
+    // acceleration and settles while lowering the crate at the opposite stop.
+    private moveGantry(time: number, reduced: boolean) {
+        const b = this.gantry;
+        b.mesh.count = 0;
+        const phase = time % 36, t = phase % 18, sign = phase < 18 ? 1 : -1;
+        const lift = T.MathUtils.smootherstep(t, .5, 4.7) - T.MathUtils.smootherstep(t, 13.6, 17.7);
+        const x = sign * (44 * T.MathUtils.smootherstep(t, 4, 14) - 22);
+        const sway = (t > 4 && t < 17) ? sign * Math.sin((t-4)*.73) * Math.sin(Math.PI*(t-4)/13) * .84 : 0;
+        const cx = x - sway, y = 1.65 + 7.4 * lift;
+        const orange = 0xf38c3c, ink = 0x203142, steel = 0x879ba1;
+        b.box(x,17.77,24,5,.72,3.46,orange);
+        b.box(x,17.16,24,3.8,.54,2.36,ink);
+        for (let j=-3;j<=3;j++) b.box(x+j*.52,17.76,22.23,.22,.72,.1,ink,-.33);
+        for (let i=-1;i<=1;i+=2) {
+            b.box(x+2.2*i,17.77,22.21,.36,.22,.16,reduced || Math.sin(time*6+i)>0 ? 0xffefac : orange);
+            b.box(x+1.72*i,18.56,23.22,.82,.86,.48,steel);
+            for (let j=-1;j<=1;j+=2) {
+                b.beam(x+i*.81,17,24+j*.5,cx+i*.57,y+3,24+j*.4,.072,ink);
+                b.beam(cx+i*.57,y+2.82,24+j*.4,cx+i*2.12,y+1.05,24+j*1.05,.086,orange);
+            }
+            b.box(cx+2.13*i,y,24,.18,2.43,2.56,steel);
+            b.box(cx+1.48*i,y,24,.17,2.37,2.65,ink);
+            b.box(cx,y+i*1.12,24,4.5,.15,2.62,steel);
+        }
+        b.box(cx,y+3,24,1.67,.43,1.21,orange);
+        b.box(cx,y,24,4.22,2.2,2.47,0x996440);
+        for (let i=-5;i<=5;i++) b.box(cx+i*.37,y,22.75,.29,2.09,.13,0xbe8252);
+        b.box(cx,y+.28,22.62,1.2,.89,.09,0xede2c1);
+        b.box(cx,y+.28,22.56,.71,.18,.05,ink);
+        b.commit();
+    }
+
     update(dt:number, reduced:boolean) {
-        this.clock += dt;
+        if (!reduced) this.clock += dt;
+        if (!reduced || this.lastStep !== -2) this.moveGantry(reduced ? 0 : this.clock, reduced);
         const step = reduced ? -2 : Math.floor(this.clock*12)%72;
         if (step === this.lastStep) return;
         this.lastStep=step;
@@ -109,6 +144,6 @@ export class AirfieldDetail {
 
     dispose() {
         this.root.removeFromParent();
-        for (const batch of [this.apron,this.coast,this.lamps]) batch.dispose();
+        for (const batch of [this.apron,this.coast,this.lamps,this.gantry]) batch.dispose();
     }
 }
